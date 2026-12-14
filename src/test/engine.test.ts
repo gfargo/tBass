@@ -2,7 +2,7 @@ import test from 'ava'
 import { line } from '../bank.js'
 import { BassEngine, CHANNELS, clampTempo } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
-import { emptyPattern, type Pattern } from '../pattern.js'
+import { emptyPattern, noteFrequency, type Pattern } from '../pattern.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
 import { RATE, rms } from './helpers.js'
 
@@ -164,6 +164,18 @@ test('a slide glides the pitch instead of starting the note again', (t) => {
   voice.render(out, 1000, 10)
   // A fresh note would open the filter again; a slide doesn't.
   t.true(voice.cutoffNow <= before * 1.05)
+})
+
+test('a step without a slide starts on its own pitch', (t) => {
+  // 120 BPM at 8 kHz: steps 1000 frames apart. The first note is still
+  // ringing out when the second starts.
+  const engine = engineFor(line('c2 c3'))
+  engine.start(0)
+  run(engine, 1000)
+  t.true(engine.voice.sounding)
+  run(engine, 40) // 5 ms into the second step
+  const pitch = Reflect.get(engine.voice, 'frequency') as number
+  t.true(Math.abs(pitch / noteFrequency(48) - 1) < 0.01)
 })
 
 test('a held key plays over the line', (t) => {
