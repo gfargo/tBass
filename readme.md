@@ -9,7 +9,7 @@ A bass synth for your terminal, built with TypeScript, React and [Ink](https://g
 
 Write a bass line on a step grid, with a pitch, an accent and a slide on every step, then sweep the filter while it plays. tBass makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano and tBand.
 
-![tBass playing a pattern while the cutoff is swept up](media/tbass-sweep.gif)
+![tBass playing a pattern while the cutoff is swept up, the resonance turned up, and the cutoff swept back down](media/tbass-sweep.gif)
 
 - **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
@@ -37,35 +37,35 @@ For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew 
 
 Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is C♯, `X` is D, up to `M` for B. Hold `Shift` for an accent. `[` and `]` move the keys an octave down or up.
 
-![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.png)
+![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.svg)
 
-| Keys                          | What they do                                            |
-| ----------------------------- | ------------------------------------------------------- |
-| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                           |
-| `[` `]`                       | Octave down / up                                        |
-| `Space`                       | Play or stop the pattern                                |
-| `Enter`                       | Record what you play into the pattern                   |
-| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                          |
-| `F` / `5`                     | Swing / click                                           |
-| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there |
-| `←` `→` (`Shift`: a beat)     | Move the cursor                                         |
-| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                 |
-| `.` / `,` / `;`               | Step on or off / accent / slide                         |
-| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                |
-| `<` `>`                       | Turn the pattern a step earlier / later                 |
-| `{` `}`                       | Transpose the pattern a semitone                        |
-| `Backspace`                   | Take back the last change                               |
-| `\`                           | Clear the pattern                                       |
-| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further) |
-| `A`                           | Saw, square or sample wave                              |
-| `K`                           | Pick a sample set to play                               |
-| `9`                           | Export the pattern as WAV and MIDI                      |
-| `?`                           | Show or hide the help (`Page Up` / `Page Down`: pages)  |
-| `Esc`                         | Silence, or close the help                              |
-| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)              |
-| `Ctrl+C`                      | Quit (your patterns are saved)                          |
+| Keys                          | What they do                                               |
+| ----------------------------- | ---------------------------------------------------------- |
+| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                              |
+| `[` `]`                       | Octave down / up                                           |
+| `Space`                       | Play or stop the pattern                                   |
+| `Enter`                       | Record what you play into the pattern                      |
+| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                             |
+| `F` / `5`                     | Swing / click                                              |
+| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there    |
+| `←` `→` (`Shift`: a beat)     | Move the cursor                                            |
+| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                    |
+| `.` / `,` / `;`               | Step on or off / accent / slide                            |
+| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                   |
+| `<` `>`                       | Turn the pattern a step earlier / later                    |
+| `{` `}`                       | Transpose the pattern a semitone                           |
+| `Backspace`                   | Take back the last change                                  |
+| `\`                           | Clear the pattern (press twice)                            |
+| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)    |
+| `A`                           | Saw, square or sample wave                                 |
+| `K`                           | Pick a sample set to play                                  |
+| `9`                           | Export the pattern as WAV and MIDI                         |
+| `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages) |
+| `Esc`                         | Silence everything, or close the help                      |
+| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                 |
+| `Ctrl+C`                      | Quit (your patterns are saved)                             |
 
-The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` do the same thing in each.
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
 ### The grid
 
@@ -75,9 +75,9 @@ Under the grid, a strip draws the line's shape: how high each note is, with acce
 
 ### Recording
 
-Press `Enter` to record, then `Space` to play. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
+Press `Enter` to record, then `Space` to play. The header shows `● REC`, dim until the pattern plays. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
 
-![Recording a line into pattern 4](media/tbass-recording.png)
+![Recording a line into pattern 4](media/tbass-recording.svg)
 
 ### Sound
 
@@ -102,9 +102,9 @@ The set plays through the same filter, envelope, accent and drive as the oscilla
 
 `A` then goes saw, square, sample. The set's name is saved with the sound, and tBass loads it again when it starts; if it has gone, the bass plays saw and says so. WAV export plays the set too. Sets are read from tSoundKit's shared slices folder (`~/.config/tsoundkit/slices` on Linux), or from `TSOUNDKIT_SLICES_DIR` when that is set to an absolute path.
 
-Press `?` at any time for the full list of keys.
+Press `?` at any time for the full list of keys. In a small window the list goes on over more pages: `Page Up` and `Page Down` turn them. tBass needs at least 46×20; anything smaller shows a note asking for more room while the line keeps playing.
 
-![The tBass help screen](media/tbass-help.png)
+![The tBass help screen](media/tbass-help.svg)
 
 ## Options
 
@@ -164,7 +164,7 @@ tdrums --sync   # in one terminal
 tbass --sync    # in another
 ```
 
-The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. A tempo change in any app reaches all of them. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `Sync: leading (tdrums)` or `Sync: following tdrums`. The apps link on the same computer, for the same user.
 
 ## Key releases and your terminal
 
@@ -179,6 +179,8 @@ tBass mixes its own audio and streams it to one long-running player, so every st
 - `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
 - `play` from SoX, or `ffplay`, anywhere
 
+With none of them, tBass still runs and keeps time, says so when it starts, and the header says `sound: no player found`.
+
 To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
 
 ```bash
@@ -191,10 +193,11 @@ If recorded notes land a little late, set your output's delay with `--latency 0.
 
 ```bash
 yarn install
-yarn build    # compile to dist
-yarn dev      # recompile on change
-yarn test     # build, then run the tests
-yarn lint     # prettier and xo
+yarn build        # compile to dist
+yarn dev          # recompile on change
+yarn test         # build, then run the tests
+yarn lint         # prettier and xo
+yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the GIF)
 ```
 
 - `src/pattern.ts` holds patterns and the edits on them; `src/bank.ts` saves and loads them.
@@ -202,6 +205,7 @@ yarn lint     # prettier and xo
 - `src/samples.ts` lists and loads sample sets for the voice to play.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
 - Key press and release, the shared key map, settings, sync, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
+- `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one.
 
 ## Releasing
 

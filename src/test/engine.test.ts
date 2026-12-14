@@ -1,8 +1,9 @@
+import { clickSounds } from '@gfargo/tsoundkit/click'
 import test from 'ava'
 import { line } from '../bank.js'
 import { BassEngine, CHANNELS, clampTempo } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
-import { emptyPattern, type Pattern } from '../pattern.js'
+import { emptyPattern, noteFrequency, type Pattern } from '../pattern.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
 import { RATE, rms } from './helpers.js'
 
@@ -104,6 +105,22 @@ test('alignBar moves the grid onto a bar without losing the place', (t) => {
   t.is(last.index, last.count % 16)
 })
 
+test('the click lands on its beat whatever the block size', (t) => {
+  // The bar's first click, wherever its sound starts.
+  const lead = clickSounds(RATE).high.findIndex((sample) => sample !== 0)
+  for (const block of [37, 64, 441, 2000]) {
+    const engine = engineFor(emptyPattern())
+    engine.click = true
+    engine.start(700)
+    const out = run(engine, 3000, block)
+    t.is(
+      out.findIndex((sample) => sample !== 0),
+      700 + lead,
+      `block of ${block}`
+    )
+  }
+})
+
 test('the bass sounds, and stays finite', (t) => {
   const engine = engineFor(line('c2! d#2~ g2 . c3~ a#1 f1! f2'))
   engine.start(0)
@@ -164,6 +181,18 @@ test('a slide glides the pitch instead of starting the note again', (t) => {
   voice.render(out, 1000, 10)
   // A fresh note would open the filter again; a slide doesn't.
   t.true(voice.cutoffNow <= before * 1.05)
+})
+
+test('a step without a slide starts on its own pitch', (t) => {
+  // 120 BPM at 8 kHz: steps 1000 frames apart. The first note is still
+  // ringing out when the second starts.
+  const engine = engineFor(line('c2 c3'))
+  engine.start(0)
+  run(engine, 1000)
+  t.true(engine.voice.sounding)
+  run(engine, 40) // 5 ms into the second step
+  const pitch = Reflect.get(engine.voice, 'frequency') as number
+  t.true(Math.abs(pitch / noteFrequency(48) - 1) < 0.01)
 })
 
 test('a held key plays over the line', (t) => {

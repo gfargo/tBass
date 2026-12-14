@@ -11,7 +11,7 @@ import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
-import Help from './help.js'
+import Help, { helpLayout, type HelpProps } from './help.js'
 import Knobs from './knobs.js'
 import Picker from './picker.js'
 import { COLORS } from './theme.js'
@@ -128,9 +128,15 @@ export default function App({
   const message = showNotice && notice !== undefined ? notice : state.message
   const cursorStep = pattern.steps[state.cursor]!
 
-  const footer = footerText(
+  const help = {
+    width: inner,
+    height: height - 3,
+    mode: keyRelease,
+    syncText: machine.syncText(inner),
+  }
+  const footer = footerFor(
     showHelp ? 'help' : picker === undefined ? 'main' : 'picker',
-    inner
+    help
   )
 
   return (
@@ -140,12 +146,7 @@ export default function App({
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
-          <Help
-            width={inner}
-            height={height - 3}
-            mode={keyRelease}
-            syncText={machine.syncText(inner)}
-          />
+          <Help {...help} />
         </Box>
       ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -235,15 +236,11 @@ function Header({
       >
         {state.playing ? '▶ playing' : '■ stopped'}
       </Text>
-      {state.recording ? (
-        <Text bold color={COLORS.record}>
-          {'  ● rec'}
-        </Text>
-      ) : null}
       <Text>
         {'  '}
         <Text bold>{Math.round(bank.tempo * 10) / 10}</Text> BPM
       </Text>
+      <RecordMark state={state} />
       {state.click ? <Text color={COLORS.accent}>{'  click'}</Text> : null}
       {swing === 50 && inner < 70 ? null : (
         <Text dimColor={swing === 50}>
@@ -255,11 +252,48 @@ function Header({
       ) : null}
       {inner < 76 ? null : (
         <Text dimColor>
-          {'  '}sound: {state.outputName}
+          {'  '}sound: {state.sound}
         </Text>
       )}
     </Text>
   )
+}
+
+/**
+REC in the header, as in tDrums and tBand: dim while armed, red while
+recording.
+*/
+function RecordMark({ state }: { readonly state: MachineState }) {
+  if (!state.recording) {
+    return null
+  }
+
+  return state.playing ? (
+    <Text bold color={COLORS.record}>
+      {'  ● REC'}
+    </Text>
+  ) : (
+    <Text dimColor>{'  ● REC'}</Text>
+  )
+}
+
+/**
+The keys line at the bottom: the main keys, or with the help open how to
+turn its pages (when it has more than one) and close it, as in tPiano, tDrums
+and tBand. Exported for tests.
+*/
+export const helpFooter = (
+  helpPages: number | undefined,
+  inner: number
+): string => {
+  if (helpPages !== undefined) {
+    return helpPages > 1
+      ? 'PgUp PgDn turn pages  ? or Esc closes help'
+      : '? or Esc closes help'
+  }
+
+  const wide = 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help'
+  return wide.length <= inner ? wide : 'Space play  Enter rec  ? help'
 }
 
 function PatternLine({ state }: { readonly state: MachineState }) {
@@ -332,22 +366,25 @@ const samplePlays = (state: MachineState, note: number): boolean => {
 }
 
 /**
-The keys line at the bottom, for what's open, in `inner` columns.
+The keys line while the sample set picker is open.
 */
-const footerText = (
+const PICKER_FOOTER = '↑↓ set  ←→ pitched/keys  Enter play  Esc close'
+
+/**
+The keys line for what's open: the help's, the picker's or the main keys,
+the last two with Ctrl+C where it fits.
+*/
+const footerFor = (
   view: 'main' | 'help' | 'picker',
-  inner: number
+  help: HelpProps
 ): string => {
-  let footer = {
-    main: 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help',
-    help: 'PgUp PgDn more  ? or Esc close',
-    picker: '↑↓ set  ←→ pitched/keys  Enter play  Esc close',
-  }[view]
-  if (view === 'main' && inner < footer.length) {
-    footer = 'Space play  Enter rec  ? help'
+  const inner = help.width
+  if (view === 'help') {
+    return helpFooter(helpLayout(help).pages.length, inner)
   }
 
-  return footer.length + 13 <= inner ? `${footer}  Ctrl+C quit` : footer
+  const keys = view === 'picker' ? PICKER_FOOTER : helpFooter(undefined, inner)
+  return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
 }
 
 /**

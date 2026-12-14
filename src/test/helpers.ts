@@ -17,6 +17,7 @@ frame heard is the frame rendered last, with no latency.
 export class FakeOutput implements AudioOutput {
   readonly kind = 'silent'
   readonly name = 'test'
+  noPlayer = false
   latency = 0
   onProblem?: (message: string) => void
   onNotice?: (message: string) => void

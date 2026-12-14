@@ -15,19 +15,35 @@ const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
   ...change,
 })
 
-const setup = (sampleDirectory?: string) => {
+const setup = ({
+  sampleDirectory,
+  onExport = () => 'exported',
+}: {
+  sampleDirectory?: string
+  onExport?: () => string | Promise<string>
+} = {}) => {
   const base = createBank()
   const bank = { ...base, patterns: base.patterns.map(() => emptyPattern()) }
   const { machine, engine } = makeMachine(bank, { sampleDirectory })
   let quit = 0
+  let suspend = 0
   const controls = new Controls({
     machine,
     onQuit() {
       quit++
     },
-    onExport: () => 'exported',
+    onSuspend() {
+      suspend++
+    },
+    onExport,
   })
-  return { machine, engine, controls, quits: () => quit }
+  return {
+    machine,
+    engine,
+    controls,
+    quits: () => quit,
+    suspends: () => suspend,
+  }
 }
 
 test('note keys write notes, Shift for an accent', (t) => {
@@ -121,7 +137,9 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
   saveToneSet(directory, 'hits', [undefined], { kind: 'hits' })
   saveToneSet(directory, 'hum', [45])
   saveToneSet(directory, 'row', [36, 38])
-  const { machine, engine, controls, quits } = setup(directory)
+  const { machine, engine, controls, quits } = setup({
+    sampleDirectory: directory,
+  })
   controls.handle(press('k'))
   const picker = controls.getState().picker!
   t.deepEqual(
@@ -167,8 +185,62 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
 
 test('K with no sets saved says where it looked', (t) => {
   const directory = sampleFolder()
-  const { machine, controls } = setup(directory)
+  const { machine, controls } = setup({ sampleDirectory: directory })
   controls.handle(press('k'))
   t.is(controls.getState().picker, undefined)
   t.regex(machine.getState().message ?? '', /No sample sets in .+tSampler/v)
+})
+
+test('/ opens the help too, and Ctrl+Z suspends with the help open', (t) => {
+  const { controls, suspends } = setup()
+  controls.handle(press('/'))
+  t.true(controls.getState().showHelp)
+  controls.handle(press('z', { ctrl: true }))
+  t.is(suspends(), 1)
+  t.true(controls.getState().showHelp)
+  controls.handle(press('/'))
+  t.false(controls.getState().showHelp)
+})
+
+test('\\ asks before it clears the pattern', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('\\'))
+  t.is(machine.getState().message, 'Pattern 1 is empty already')
+  controls.handle(press('.'))
+  controls.handle(press('\\'))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Press \\ again to clear pattern 1')
+  // A held key's repeat doesn't count as the second press.
+  controls.handle(press('\\', { type: 'repeat' }))
+  t.true(machine.pattern.steps[0]!.on)
+  controls.handle(press('\\'))
+  t.false(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Cleared pattern 1')
+})
+
+test('another key between the two presses of \\ keeps the pattern', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('.'))
+  controls.handle(press('\\'))
+  controls.handle(press('', { name: 'right' }))
+  t.is(machine.getState().message, undefined)
+  controls.handle(press('\\'))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Press \\ again to clear pattern 1')
+})
+
+test('the export key says when it is still exporting', async (t) => {
+  const exported = Promise.withResolvers<string>()
+  const { machine, controls } = setup({
+    onExport: async () => exported.promise,
+  })
+  controls.handle(press('9'))
+  t.is(machine.getState().message, 'Exporting…')
+  controls.handle(press('9'))
+  t.is(machine.getState().message, 'Still exporting…')
+  exported.resolve('done')
+  await new Promise((resolve) => {
+    setTimeout(resolve, 10)
+  })
+  t.is(machine.getState().message, 'done')
 })

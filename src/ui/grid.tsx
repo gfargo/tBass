@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { memo } from 'react'
 import { Box, Text } from '@gfargo/tsoundkit/ink'
 import { noColor } from '@gfargo/tsoundkit/terminal'
 import {
@@ -61,9 +61,10 @@ export type GridProps = {
 /**
 The pattern as rows of steps. Each step shows its note, with `!` under it
 for an accent and `~` for a slide; the cursor is drawn inverted and the
-step being heard in green.
+step being heard in green. Drawn again only when one of its props changes,
+not each time the filter marker moves.
 */
-export default function Grid({
+function Grid({
   pattern,
   cursor,
   playhead,
@@ -125,6 +126,8 @@ export default function Grid({
   )
 }
 
+export default memo(Grid)
+
 const gap = (index: number, row: readonly number[]): string =>
   (index + 1) % STEPS_PER_BEAT === 0 && index !== row.at(-1) ? ' ' : ''
 
@@ -180,7 +183,7 @@ The line's shape: one column a step, the higher the note the higher the
 block, so a pattern's rise and fall reads at a glance. A slide joins its
 note to the next one.
 */
-export function Contour({
+function LineContour({
   pattern,
   playhead,
   height = 4,
@@ -214,6 +217,8 @@ export function Contour({
     </Box>
   )
 }
+
+export const Contour = memo(LineContour)
 
 const BLOCKS = ' ▁▂▃▄▅▆▇█'
 

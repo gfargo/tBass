@@ -72,6 +72,33 @@ test('recording puts a note on the step being heard', (t) => {
   t.is(machine.pattern.steps.filter((step) => step.on).length, 2)
 })
 
+test('a note recorded just before its step is heard once', (t) => {
+  const { machine, engine, advance } = makeMachine({
+    ...bankWith(),
+    tempo: 60,
+  })
+  const played: number[] = []
+  const noteOn = engine.voice.noteOn.bind(engine.voice)
+  engine.voice.noteOn = (note, accent) => {
+    played.push(note)
+    noteOn(note, accent)
+  }
+
+  machine.toggleRecord()
+  // 60 BPM: a step is 0.25 s, so step 5 starts at 1 s. A short tap just
+  // before it goes on step 5 and isn't played again when step 5 comes.
+  advance(0.95)
+  machine.noteDown(40, false)
+  advance(0.02)
+  machine.noteUp(40)
+  advance(0.5)
+  t.true(machine.pattern.steps[4]!.on)
+  t.deepEqual(played, [40])
+  // The next time round, the step plays it.
+  advance(4)
+  t.deepEqual(played, [40, 40])
+})
+
 test('playing without recording, notes are only heard', (t) => {
   const { machine, advance } = makeMachine(bankWith())
   machine.play()
@@ -154,4 +181,31 @@ test('the screen sees the step being heard', (t) => {
   t.is(machine.getState().step, 2)
   machine.stop()
   t.is(machine.getState().step, undefined)
+})
+
+test('the filter alone redraws the screen about 30 times a second', (t) => {
+  const bank = bankWith('c2! d#2 g2 c3! a#1 f1! f2 c2')
+  let clock = 0
+  const { machine, output } = makeMachine(
+    // A filter that sweeps on every note.
+    { ...bank, sound: { ...bank.sound, cutoff: 0.1, envMod: 0.5, decay: 0.8 } },
+    { now: () => clock }
+  )
+  let draws = 0
+  machine.subscribe(() => {
+    draws++
+  })
+  machine.play()
+  draws = 0
+  // Two seconds of 15 ms polls, as the app makes, with the filter moving
+  // at nearly every one.
+  for (let poll = 0; poll < 133; poll++) {
+    output.advance(0.015)
+    clock += 0.015
+    machine.tick()
+  }
+
+  // The 16 steps and about 30 filter moves a second, not every poll.
+  t.true(draws >= 2 * 25)
+  t.true(draws <= 2 * (34 + 8))
 })

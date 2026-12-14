@@ -151,15 +151,12 @@ export class BassVoice {
   }
 
   /**
-  Start a note: the filter envelope starts again from the top.
+  Start a note: on pitch at once, and the filter envelope starts again
+  from the top. Only a slide glides.
   */
   noteOn(note: number, accent: boolean): void {
     this.target = noteFrequency(note)
-    // A sample starts at its own pitch: a note still ringing doesn't bend
-    // it on the way in.
-    if (!this.sounding || this.sampling) {
-      this.frequency = this.target
-    }
+    this.frequency = this.target
 
     this.startSample(note)
 

@@ -29,3 +29,16 @@ test('the shared keys do what they do in the other apps', (t) => {
   t.is(sharedAction(press('9')), 'exportMidi')
   t.is(sharedAction(press('z')), undefined)
 })
+
+test('? and plain / open the help, as in tPiano and tDrums', (t) => {
+  const press = (shift: boolean) => ({
+    char: '/',
+    name: undefined,
+    shift,
+    ctrl: false,
+    meta: false,
+    type: undefined,
+  })
+  t.is(sharedAction(press(true)), 'help')
+  t.is(sharedAction(press(false)), 'help')
+})

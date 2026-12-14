@@ -29,13 +29,19 @@ import {
   MAX_LOOPS,
   patternToMidi,
   patternToWav,
+  patternToWavInSlices,
   timestamp,
 } from './export.js'
 import { FLAGS } from './flags.js'
 import { BassMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
-import { sourceForSound } from './samples.js'
-import { defaultSettingsPath, readSettings, startOptions } from './settings.js'
+import { sourceForSound, type SampleSource } from './samples.js'
+import {
+  defaultSettingsPath,
+  latencyProblem,
+  readSettings,
+  startOptions,
+} from './settings.js'
 import { joinOthers, type SyncPort } from './sync.js'
 import App from './ui/app.js'
 import { HELP_SECTIONS } from './ui/help.js'
@@ -55,7 +61,7 @@ const cli = meow(
     --stream         Custom command that plays raw audio from stdin,
                      e.g. "pacat --raw --rate={rate} --channels={channels}"
     --latency        Output latency in seconds, to line up recorded notes
-    --undo           Recorded notes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
     --loops          With export: how many times to play the pattern,
@@ -83,6 +89,12 @@ const cli = meow(
     Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
     The first one leads and the others follow its beat; play starts on the
     next bar, and a tempo change in any of them reaches all of them.
+
+  Holding notes
+    A note sounds for as long as you hold its key in a terminal that reports
+    key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
+    Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
+    are estimated.
 
   Colors
     Set NO_COLOR to draw without colors. The playing step then shows
@@ -123,12 +135,7 @@ const flagProblem =
   (cli.flags.undo === undefined
     ? undefined
     : undoBudgetProblem(cli.flags.undo)) ??
-  (cli.flags.latency === undefined ||
-  (Number.isFinite(cli.flags.latency) &&
-    cli.flags.latency >= 0 &&
-    cli.flags.latency <= 2)
-    ? undefined
-    : '--latency needs a number of seconds from 0 to 2') ??
+  latencyProblem(cli.flags.latency) ??
   outputNameProblem(cli.flags.output) ??
   commandProblem('--stream', cli.flags.stream)
 if (flagProblem !== undefined) {
@@ -164,6 +171,17 @@ if (loaded.problem !== undefined) {
 }
 
 /**
+What to say when the set a WAV should play couldn't be loaded.
+*/
+const wavProblem = (sampled: {
+  source?: SampleSource
+  problem?: string
+}): string | undefined =>
+  sampled.problem === undefined
+    ? undefined
+    : `${sampled.problem}, so the WAV plays saw`
+
+/**
 Write the current pattern, `--loops` times through. `replace` false
 refuses to write over a file that's there. A WAV plays the sample set the
 sample wave plays, loaded at the export's rate; when the set can't be
@@ -186,10 +204,7 @@ const writeExport = (
       current.sound.wave === 'sample'
         ? sourceForSound(current.sound, { sampleRate: EXPORT_RATE })
         : {}
-    problem =
-      sampled.problem === undefined
-        ? undefined
-        : `${sampled.problem}, so the WAV plays saw`
+    problem = wavProblem(sampled)
     data = patternToWav(current, { loops, source: sampled.source })
   }
 
@@ -318,11 +333,18 @@ const onExport = async (): Promise<string> => {
   )
   // The exportFolder setting may name a folder that isn't there yet.
   await fs.promises.mkdir(exportFolder, { recursive: true })
-  const problem = writeExport(
-    path.resolve(exportFolder, `${base}.wav`),
-    current,
-    { loops: 1 }
-  )
+  // The set playing now, when the export plays one: already loaded and its
+  // notes made, so the line doesn't stall for it.
+  const sampled = machine.exportSource(current.sound, EXPORT_RATE)
+  const problem = wavProblem(sampled)
+  // Rendered a slice at a time, so the line keeps playing while it exports.
+  const wav = await patternToWavInSlices(current, {
+    loops: 1,
+    source: sampled.source,
+  })
+  await fs.promises.writeFile(path.resolve(exportFolder, `${base}.wav`), wav, {
+    flag: 'wx',
+  })
   writeExport(path.resolve(exportFolder, `${base}.mid`), current, { loops: 1 })
   const saved = `Saved ${base}.wav and .mid in ${exportFolder}`
   return problem === undefined ? saved : `${saved}. ${problem}.`

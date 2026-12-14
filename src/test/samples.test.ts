@@ -5,7 +5,7 @@ import { detectPitch } from '@gfargo/tsoundkit/instrument'
 import { createBank, line, parseBank, serializeBank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
-import { patternToWav, renderPattern } from '../export.js'
+import { patternToWav, patternToWavInSlices, renderPattern } from '../export.js'
 import { emptyPattern } from '../pattern.js'
 import {
   isSetName,
@@ -412,6 +412,51 @@ test('a pattern plays through the set, and the WAV export renders it', (t) => {
   engine.start(0)
   const live = engine.render(2600).filter((_, index) => index % CHANNELS === 0)
   t.is(pitchOf(live.subarray(2100, 2500)), 40)
+})
+
+test('the export key renders the set playing, a slice at a time', async (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  const base = createBank()
+  const bank = {
+    ...base,
+    patterns: [line('a2 . e2 .'), ...base.patterns.slice(1)],
+  }
+  const { machine } = makeMachine(bank, { sampleDirectory: directory })
+  t.deepEqual(machine.exportSource(machine.bank.sound, RATE), {})
+  machine.pickSampleSet('hum')
+  const { sound } = machine.bank
+  // The set playing is used as it is at its own rate, and loaded afresh at
+  // another.
+  const live = machine.exportSource(sound, RATE)
+  t.is(live.source, machine.exportSource(sound, RATE).source)
+  t.is(live.source?.name, 'hum')
+  const other = machine.exportSource(sound, RATE * 2).source
+  t.not(other, live.source)
+  t.is(other?.instrument.sampleRate, RATE * 2)
+  const options = { sampleRate: RATE, source: live.source }
+  let pauses = 0
+  t.deepEqual(
+    await patternToWavInSlices(machine.bank, {
+      ...options,
+      async pause() {
+        pauses++
+      },
+    }),
+    patternToWav(machine.bank, options)
+  )
+  t.true(pauses > 0)
+  t.notDeepEqual(
+    patternToWav(machine.bank, options),
+    patternToWav(machine.bank, { sampleRate: RATE })
+  )
+  // A set that has gone since is said, and the WAV plays saw.
+  fs.rmSync(path.join(directory, 'hum'), { recursive: true })
+  t.regex(
+    machine.exportSource(sound, RATE * 2).problem ?? '',
+    /Couldn't load the sample set "hum"/v
+  )
+  machine.dispose()
 })
 
 test('an empty bank still plays when a set is picked', (t) => {

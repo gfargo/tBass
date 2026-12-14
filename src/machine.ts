@@ -27,6 +27,7 @@ import {
 import {
   listSampleSets,
   loadSampleSource,
+  sourceForSound,
   sourcePlays,
   sourceText,
   type SampleSetInfo,
@@ -69,7 +70,11 @@ export type MachineState = {
   */
   readonly queued: number | undefined
   readonly message: string | undefined
-  readonly outputName: string
+  /**
+  Where the sound goes, for the header: the player, "off", or "no player
+  found (see --help)".
+  */
+  readonly sound: string
   /**
   The filter's cutoff as heard now, envelope included, 0 to 1 on the
   cutoff knob's scale.
@@ -127,6 +132,12 @@ export type MachineOptions = {
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
 
 /**
+Seconds the screen waits between redraws for the filter alone: every other
+15 ms poll, about 30 a second, smooth to the eye at half the drawing.
+*/
+export const FILTER_REDRAW_GAP = 0.025
+
+/**
 The whole of tBass apart from the screen: the bank of patterns, the engine
 that plays them, the cursor, recording, the knobs and the link to the other
 apps. The screen reads `getState` and calls the methods; the methods never
@@ -149,12 +160,21 @@ export class BassMachine {
   private readonly onBankChange?: (bank: Bank) => void
   private readonly poll: ReturnType<typeof setInterval> | undefined
   private readonly now: () => number
+  /**
+  When `tick` last redrew, on the `now` clock.
+  */
+  private lastTickDraw = -Infinity
   private sync: BassSync | undefined
   private lastStep: number | undefined
   private lastFilter = 0
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
   private warmTimer: ReturnType<typeof setTimeout> | undefined
+  /**
+  A step a note was just recorded on before it was reached: the note is
+  already sounding from the key, so the step stays quiet when it comes.
+  */
+  private skipOnce: { slot: number; index: number } | undefined
 
   constructor(options: MachineOptions) {
     this.bankValue = options.bank
@@ -170,6 +190,16 @@ export class BassMachine {
     this.engine.swing = this.bankValue.swing
     this.engine.onPatternEnd = () => {
       this.patternEnded()
+    }
+
+    // A skip only ever waits on the next step, so it can't swallow a later
+    // loop's note.
+    this.engine.skipStep = (index) => {
+      const skip =
+        this.skipOnce?.slot === this.bankValue.current &&
+        this.skipOnce.index === index
+      this.skipOnce = undefined
+      return skip
     }
 
     if (options.sync) {
@@ -211,20 +241,24 @@ export class BassMachine {
 
   /**
   Look at where the line is, and redraw if the heard step or the filter
-  moved.
+  moved: at once for a step, and no sooner than `FILTER_REDRAW_GAP` after
+  the last for the filter alone.
   */
   tick(): void {
     const step = this.heardStep()
     const filter = this.filterPosition()
+    const now = this.now()
     if (
       step === this.lastStep &&
-      !(Math.abs(filter - this.lastFilter) > 0.01)
+      (!(Math.abs(filter - this.lastFilter) > 0.01) ||
+        now - this.lastTickDraw < FILTER_REDRAW_GAP)
     ) {
       return
     }
 
     this.lastStep = step
     this.lastFilter = filter
+    this.lastTickDraw = now
     this.changed()
   }
 
@@ -244,6 +278,7 @@ export class BassMachine {
     }
 
     const start = this.sync?.startFrame() ?? this.output.playFrame()
+    this.skipOnce = undefined
     this.engine.start(start)
     this.changed()
   }
@@ -492,9 +527,13 @@ export class BassMachine {
   noteDown(note: number, accent: boolean): void {
     this.engine.noteDown(note, accent, this.output.playFrame())
     if (this.playing && this.recordingValue) {
-      const index = this.recordStep()
-      if (index !== undefined) {
-        this.writeNote(index, note, accent)
+      const target = this.recordStep()
+      if (target !== undefined) {
+        this.writeNote(target.index, note, accent)
+        // Played a little early: the key is heard now, not again on the step.
+        this.skipOnce = target.upcoming
+          ? { slot: this.bankValue.current, index: target.index }
+          : undefined
       }
 
       return
@@ -634,6 +673,34 @@ export class BassMachine {
         12
       )
     }
+  }
+
+  /**
+  The set `sound`'s sample wave plays, at `sampleRate`, for an export: the set already playing when it's the same set at the same rate
+  (its notes already made), else loaded afresh. Nothing for an oscillator
+  wave; the reason when the set can't be loaded.
+  */
+  exportSource(
+    sound: Sound,
+    sampleRate: number
+  ): { source?: SampleSource; problem?: string } {
+    if (sound.wave !== 'sample' || sound.sample === undefined) {
+      return {}
+    }
+
+    const live = this.source
+    if (
+      live?.name === sound.sample.set &&
+      live.mode === sound.sample.mode &&
+      live.instrument.sampleRate === sampleRate
+    ) {
+      return { source: live }
+    }
+
+    return sourceForSound(sound, {
+      directory: this.sampleFolder,
+      sampleRate,
+    })
   }
 
   private loadSource(name: string, mode: SampleMode): SampleSource {
@@ -789,17 +856,18 @@ export class BassMachine {
   The step a note played now belongs on: the step nearest the moment heard,
   the next one if it's closer.
   */
-  private recordStep(): number | undefined {
+  private recordStep(): { index: number; upcoming: boolean } | undefined {
     const heard = this.output.heardFrame()
     const { started } = this.engine
-    let best: { index: number; distance: number } | undefined
+    let best: { index: number; distance: number; upcoming: boolean } | undefined
     for (const start of started) {
       const distance = Math.abs(start.frame - heard)
       if (best === undefined || distance < best.distance) {
-        best = { index: start.index, distance }
+        best = { index: start.index, distance, upcoming: false }
       }
     }
 
+    // The step still to come, when the key went down just before it.
     const last = started.at(-1)
     if (last !== undefined) {
       const next = last.frame + this.engine.stepFrames
@@ -807,11 +875,12 @@ export class BassMachine {
         best = {
           index: (last.index + 1) % this.pattern.length,
           distance: Math.abs(next - heard),
+          upcoming: true,
         }
       }
     }
 
-    return best?.index
+    return best
   }
 
   private writeNote(index: number, note: number, accent: boolean): void {
@@ -865,7 +934,9 @@ export class BassMachine {
       click: this.engine.click,
       queued: this.queuedValue,
       message: this.messageValue,
-      outputName: this.output.name,
+      sound: this.output.noPlayer
+        ? 'no player found (see --help)'
+        : this.output.name,
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
       sample:
