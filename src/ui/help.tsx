@@ -5,6 +5,7 @@ import type { KeyMap } from '@gfargo/tsoundkit/keymap'
 import {
   HelpScreen,
   helpPageStep,
+  type HelpPageKeys,
   KEY_RELEASE_TEXT,
   layoutHelp,
   type HelpLayout,
@@ -115,6 +116,12 @@ export const helpLayout = ({
   })
 
 /**
+The keys that turn the help's pages, as its page line names them. The arrows
+stay out of it, as in tPiano, tDrums and tBand.
+*/
+export const HELP_PAGE_KEYS: HelpPageKeys = ['PgUp', 'PgDn']
+
+/**
 Every key, in as many columns as fit, on as many pages as the height needs.
 Page Up and Page Down turn the pages.
 */
@@ -143,6 +150,7 @@ export default function Help(props: HelpProps) {
       keyRelease={mode}
       notes={helpNotes(syncText)}
       page={page}
+      pageKeys={HELP_PAGE_KEYS}
     />
   )
 }
