@@ -1,3 +1,4 @@
+import { encodeWav } from '@gfargo/tsoundkit/wav'
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import {
@@ -7,6 +8,7 @@ import {
   midiNotes,
   patternToMidi,
   patternToWav,
+  patternToWavInSlices,
   renderPattern,
   timestamp,
 } from '../export.js'
@@ -75,4 +77,25 @@ test('the WAV starts on the first note, with the limiter delay taken out', (t) =
   }
 
   t.true(first < EXPORT_RATE * 0.005)
+})
+
+test('the WAV made a slice at a time is the same file, with pauses', async (t) => {
+  const bank = { ...bankWith('c2! d#2~ g2 . c3 . a#1 .', 0.6), tempo: 97 }
+  const once = patternToWav(bank, { loops: 2 })
+  // Encoded in slices, the file is what encoding in one go makes.
+  t.deepEqual(
+    once,
+    encodeWav(renderPattern(bank, { loops: 2 }), EXPORT_RATE, 2)
+  )
+  let pauses = 0
+  const sliced = await patternToWavInSlices(bank, {
+    loops: 2,
+    async pause() {
+      pauses++
+    },
+  })
+  t.deepEqual(sliced, once)
+  // Two and a half seconds of audio, rendered then encoded a fifth of a
+  // second at a time.
+  t.true(pauses > 20)
 })
