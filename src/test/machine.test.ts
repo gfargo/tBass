@@ -72,6 +72,33 @@ test('recording puts a note on the step being heard', (t) => {
   t.is(machine.pattern.steps.filter((step) => step.on).length, 2)
 })
 
+test('a note recorded just before its step is heard once', (t) => {
+  const { machine, engine, advance } = makeMachine({
+    ...bankWith(),
+    tempo: 60,
+  })
+  const played: number[] = []
+  const noteOn = engine.voice.noteOn.bind(engine.voice)
+  engine.voice.noteOn = (note, accent) => {
+    played.push(note)
+    noteOn(note, accent)
+  }
+
+  machine.toggleRecord()
+  // 60 BPM: a step is 0.25 s, so step 5 starts at 1 s. A short tap just
+  // before it goes on step 5 and isn't played again when step 5 comes.
+  advance(0.95)
+  machine.noteDown(40, false)
+  advance(0.02)
+  machine.noteUp(40)
+  advance(0.5)
+  t.true(machine.pattern.steps[4]!.on)
+  t.deepEqual(played, [40])
+  // The next time round, the step plays it.
+  advance(4)
+  t.deepEqual(played, [40, 40])
+})
+
 test('playing without recording, notes are only heard', (t) => {
   const { machine, advance } = makeMachine(bankWith())
   machine.play()

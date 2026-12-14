@@ -67,6 +67,11 @@ export class BassEngine {
   */
   onPatternEnd?: () => void
   /**
+  Asked as each step is reached: true leaves the step out this once, for a
+  note recorded just before it that is already sounding.
+  */
+  skipStep?: (index: number) => boolean
+  /**
   Each step as it starts, for the screen and for recording.
   */
   readonly started: StepStart[] = []
@@ -275,6 +280,13 @@ export class BassEngine {
     this.started.push({ frame: this.frame, index, count })
     if (this.started.length > 64) {
       this.started.splice(0, this.started.length - 64)
+    }
+
+    // A step already heard from the key that recorded it stays quiet. Asked
+    // at every step, so a skip only ever waits on this one.
+    if (this.skipStep?.(index) === true && this.live === undefined) {
+      this.holding = false
+      return
     }
 
     // A key held down plays over the line.
