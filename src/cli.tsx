@@ -27,6 +27,7 @@ import {
   MAX_LOOPS,
   patternToMidi,
   patternToWav,
+  patternToWavInSlices,
   timestamp,
 } from './export.js'
 import { FLAGS } from './flags.js'
@@ -292,7 +293,11 @@ const onExport = async (): Promise<string> => {
   )
   // The exportFolder setting may name a folder that isn't there yet.
   await fs.promises.mkdir(exportFolder, { recursive: true })
-  writeExport(path.resolve(exportFolder, `${base}.wav`), current, { loops: 1 })
+  // Rendered a slice at a time, so the line keeps playing while it exports.
+  const wav = await patternToWavInSlices(current, { loops: 1 })
+  await fs.promises.writeFile(path.resolve(exportFolder, `${base}.wav`), wav, {
+    flag: 'wx',
+  })
   writeExport(path.resolve(exportFolder, `${base}.mid`), current, { loops: 1 })
   return `Saved ${base}.wav and .mid in ${exportFolder}`
 }
