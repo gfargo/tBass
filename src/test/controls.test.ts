@@ -137,6 +137,33 @@ test('/ opens the help too, and Ctrl+Z suspends with the help open', (t) => {
   t.false(controls.getState().showHelp)
 })
 
+test('\\ asks before it clears the pattern', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('\\'))
+  t.is(machine.getState().message, 'Pattern 1 is empty already')
+  controls.handle(press('.'))
+  controls.handle(press('\\'))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Press \\ again to clear pattern 1')
+  // A held key's repeat doesn't count as the second press.
+  controls.handle(press('\\', { type: 'repeat' }))
+  t.true(machine.pattern.steps[0]!.on)
+  controls.handle(press('\\'))
+  t.false(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Cleared pattern 1')
+})
+
+test('another key between the two presses of \\ keeps the pattern', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('.'))
+  controls.handle(press('\\'))
+  controls.handle(press('', { name: 'right' }))
+  t.is(machine.getState().message, undefined)
+  controls.handle(press('\\'))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Press \\ again to clear pattern 1')
+})
+
 test('the export key says when it is still exporting', async (t) => {
   const exported = Promise.withResolvers<string>()
   const { machine, controls } = setup(async () => exported.promise)

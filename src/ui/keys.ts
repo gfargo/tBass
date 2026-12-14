@@ -20,6 +20,8 @@ map. What tBass does differently, on purpose:
   free.
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
   stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
+- \ asks to be pressed again before it clears the pattern, as in tPiano and
+  tBand: a pattern cleared can't be taken back.
 - `/` opens the help as well as `?`, as in tPiano and tDrums. tBand keeps
   `/` for its scenes.
 - With the help open, only ? / Esc, Ctrl+Z, Ctrl+C and Page Up and Page
@@ -36,7 +38,7 @@ export const KEYS = keyMap({
     label: 'take back the last change',
   },
   takeBackLayer: undefined,
-  clear: { label: 'clear the pattern' },
+  clear: { label: 'clear the pattern (press twice)' },
   tempoDown: { label: 'tempo down (Shift: 5)' },
   tempoUp: { label: 'tempo up (Shift: 5)' },
   tapTempo: { label: 'tap the tempo' },
