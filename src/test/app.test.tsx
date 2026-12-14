@@ -4,9 +4,10 @@ import React from 'react'
 import { createBank, line } from '../bank.js'
 import { DEFAULT_SOUND } from '../sound.js'
 import App, { screenLayout, stepText } from '../ui/app.js'
+import { pickerWindow } from '../ui/picker.js'
 import { cellText, contourLines, rowWidth } from '../ui/grid.js'
 import { knobBar } from '../ui/knobs.js'
-import { makeMachine } from './helpers.js'
+import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
 
 /**
 The frame's text without its colours and styles.
@@ -88,4 +89,54 @@ test('knob bars fill in eighths', (t) => {
   t.is(knobBar(1, 4), '████')
   t.is(knobBar(0.5, 4), '██··')
   t.is(knobBar(DEFAULT_SOUND.cutoff, 10).length, 10)
+})
+
+test('K lists the sample sets, and the wave row names the one in use', async (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  saveToneSet(directory, 'chop', [undefined, undefined], { kind: 'hits' })
+  const { machine } = makeMachine(createBank(), { sampleDirectory: directory })
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /sample \(K picks a set\)/v)
+  app.stdin.write('k')
+  await delay(20)
+  const list = strip(app.lastFrame())
+  t.regex(list, /Sample sets/v)
+  t.regex(list, /hum\s+instrument, 1 slice, at A2/v)
+  t.regex(list, /chop\s+hits, 2 slices/v)
+  t.regex(list, /pitched.+keys/v)
+  t.regex(list, /Enter play/v)
+  app.stdin.write('\r')
+  await delay(20)
+  const frame = strip(app.lastFrame())
+  t.regex(frame, /sample "hum"/v)
+  t.regex(frame, /Sample set "hum": pitched from A2/v)
+  app.unmount()
+  machine.dispose()
+})
+
+test('the step line says when the set does not reach a note', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'high', [72])
+  const bank = {
+    ...createBank(),
+    patterns: [line('c1'), ...createBank().patterns.slice(1)],
+  }
+  const { machine } = makeMachine(bank, { sampleDirectory: directory })
+  machine.pickSampleSet('high')
+  const app = render(<App machine={machine} />)
+  t.regex(
+    strip(app.lastFrame()),
+    /step 1: C1 \(the sample set doesn't reach it\)/v
+  )
+  app.unmount()
+  machine.dispose()
+})
+
+test('the picker shows the sets around the one picked', (t) => {
+  t.deepEqual(pickerWindow(3, 2, 10), { first: 0, count: 3 })
+  t.deepEqual(pickerWindow(20, 0, 5), { first: 0, count: 5 })
+  t.deepEqual(pickerWindow(20, 10, 5), { first: 8, count: 5 })
+  t.deepEqual(pickerWindow(20, 19, 5), { first: 15, count: 5 })
 })

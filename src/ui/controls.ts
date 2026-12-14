@@ -2,8 +2,15 @@ import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
-import { KNOB_BIG_STEP, KNOB_INFO, KNOB_STEP, KNOBS } from '../sound.js'
-import { noteOffset, sharedAction } from './keys.js'
+import type { SampleSetInfo } from '../samples.js'
+import {
+  KNOB_BIG_STEP,
+  KNOB_INFO,
+  KNOB_STEP,
+  KNOBS,
+  type SampleMode,
+} from '../sound.js'
+import { noteOffset, PICKER_KEY, sharedAction } from './keys.js'
 
 /**
 What the arrows do: ← → move the cursor (Shift: a beat), ↑ ↓ change the
@@ -16,9 +23,20 @@ const ARROWS: Partial<Record<string, readonly ['cursor' | 'pitch', number]>> = {
   down: ['pitch', -1],
 }
 
+/**
+The sample set picker, while it's open: the sets, the one picked and how
+it will play.
+*/
+export type PickerState = {
+  readonly sets: readonly SampleSetInfo[]
+  readonly index: number
+  readonly mode: SampleMode
+}
+
 export type ControlsState = {
   readonly showHelp: boolean
   readonly keyRelease: InputMode
+  readonly picker: PickerState | undefined
 }
 
 export type ControlsOptions = {
@@ -57,6 +75,7 @@ export class Controls {
     this.state = {
       showHelp: false,
       keyRelease: this.tracker.mode,
+      picker: undefined,
     }
   }
 
@@ -91,7 +110,11 @@ export class Controls {
   handle(press: KeyPress): void {
     const { machine } = this.options
     const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
-    if (offset !== undefined && !this.state.showHelp) {
+    if (
+      offset !== undefined &&
+      !this.state.showHelp &&
+      this.state.picker === undefined
+    ) {
       this.accents.set(press.char, press.shift)
       this.tracker.handle(press.char, press.type)
       this.syncMode()
@@ -109,6 +132,11 @@ export class Controls {
 
     const repeat = press.type === 'repeat'
     const shared = sharedAction(press)
+    if (this.state.picker !== undefined) {
+      this.pickerKey(this.state.picker, press, shared)
+      return
+    }
+
     if (this.state.showHelp) {
       if (shared === 'help' || shared === 'silence') {
         this.set({ showHelp: false })
@@ -228,6 +256,11 @@ export class Controls {
         break
       }
 
+      case PICKER_KEY: {
+        this.openPicker()
+        break
+      }
+
       case 'f': {
         machine.cycleSwing()
         machine.say(
@@ -239,6 +272,77 @@ export class Controls {
       default: {
         break
       }
+    }
+  }
+
+  /**
+  Open the sample set picker on the set playing now, or say there are none.
+  */
+  private openPicker(): void {
+    const { machine } = this.options
+    const sets = machine.sampleSets()
+    if (sets.length === 0) {
+      machine.say(
+        `No sample sets in ${machine.sampleFolder} yet. Cut some in tSampler.`,
+        8
+      )
+      return
+    }
+
+    const chosen = machine.bank.sound.sample
+    const index = Math.max(
+      0,
+      sets.findIndex((set) => set.name === chosen?.set)
+    )
+    this.set({
+      picker: { sets, index, mode: chosen?.mode ?? 'pitched' },
+    })
+  }
+
+  /**
+  A key while the picker is open: ↑ ↓ pick a set, ← → pitched or keys,
+  Enter plays it, Esc or K closes.
+  */
+  private pickerKey(
+    picker: PickerState,
+    press: KeyPress,
+    shared: ReturnType<typeof sharedAction>
+  ): void {
+    const { machine } = this.options
+    if (shared === 'quit') {
+      this.options.onQuit?.()
+      return
+    }
+
+    if (press.name === 'up' || press.name === 'down') {
+      const by = press.name === 'up' ? -1 : 1
+      const { length } = picker.sets
+      this.set({
+        picker: {
+          ...picker,
+          index: (((picker.index + by) % length) + length) % length,
+        },
+      })
+      return
+    }
+
+    // The rest act once per press.
+    if (press.type === 'repeat') {
+      return
+    }
+
+    if (press.name === 'left' || press.name === 'right') {
+      this.set({
+        picker: {
+          ...picker,
+          mode: picker.mode === 'pitched' ? 'keys' : 'pitched',
+        },
+      })
+    } else if (press.name === 'return') {
+      this.set({ picker: undefined })
+      machine.pickSampleSet(picker.sets[picker.index]!.name, picker.mode)
+    } else if (shared === 'silence' || press.char === PICKER_KEY) {
+      this.set({ picker: undefined })
     }
   }
 

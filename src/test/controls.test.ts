@@ -3,7 +3,7 @@ import type { KeyPress } from '@gfargo/tsoundkit/keys'
 import { createBank } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
 import { Controls } from '../ui/controls.js'
-import { makeMachine } from './helpers.js'
+import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
 
 const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
   char,
@@ -15,10 +15,10 @@ const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
   ...change,
 })
 
-const setup = () => {
+const setup = (sampleDirectory?: string) => {
   const base = createBank()
   const bank = { ...base, patterns: base.patterns.map(() => emptyPattern()) }
-  const { machine, engine } = makeMachine(bank)
+  const { machine, engine } = makeMachine(bank, { sampleDirectory })
   let quit = 0
   const controls = new Controls({
     machine,
@@ -114,4 +114,61 @@ test('the export key reports what it saved', async (t) => {
     setTimeout(resolve, 10)
   })
   t.is(machine.getState().message, 'exported')
+})
+
+test('K opens the sample set picker; Enter plays the set picked', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hits', [undefined], { kind: 'hits' })
+  saveToneSet(directory, 'hum', [45])
+  saveToneSet(directory, 'row', [36, 38])
+  const { machine, engine, controls, quits } = setup(directory)
+  controls.handle(press('k'))
+  const picker = controls.getState().picker!
+  t.deepEqual(
+    picker.sets.map((set) => set.kind),
+    ['instrument', 'instrument', 'hits']
+  )
+  t.is(picker.index, 0)
+  t.is(picker.mode, 'pitched')
+  // Arrows pick a set and how it plays; note keys and Enter's recording
+  // don't reach the pattern while it's open.
+  controls.handle(press('', { name: 'up' }))
+  t.is(controls.getState().picker!.index, 2)
+  controls.handle(press('', { name: 'down', type: 'repeat' }))
+  t.is(controls.getState().picker!.index, 0)
+  const row = picker.sets.findIndex((set) => set.name === 'row')
+  for (let at = 0; at < row; at++) {
+    controls.handle(press('', { name: 'down' }))
+  }
+
+  controls.handle(press('', { name: 'right' }))
+  t.is(controls.getState().picker!.mode, 'keys')
+  controls.handle(press('z'))
+  t.false(machine.pattern.steps[0]!.on)
+  controls.handle(press('', { name: 'return' }))
+  t.is(controls.getState().picker, undefined)
+  t.false(machine.getState().recording)
+  t.deepEqual(machine.bank.sound.sample, { set: 'row', mode: 'keys' })
+  t.is(machine.bank.sound.wave, 'sample')
+  t.is(engine.voice.source?.name, 'row')
+  // Opened again, it starts on the set in use, as it plays.
+  controls.handle(press('k'))
+  t.like(controls.getState().picker, { index: row, mode: 'keys' })
+  controls.handle(press('', { name: 'escape' }))
+  t.is(controls.getState().picker, undefined)
+  controls.handle(press('k'))
+  controls.handle(press('k'))
+  t.is(controls.getState().picker, undefined)
+  controls.handle(press('k'))
+  controls.handle(press('c', { ctrl: true }))
+  t.is(quits(), 1)
+  machine.dispose()
+})
+
+test('K with no sets saved says where it looked', (t) => {
+  const directory = sampleFolder()
+  const { machine, controls } = setup(directory)
+  controls.handle(press('k'))
+  t.is(controls.getState().picker, undefined)
+  t.regex(machine.getState().message ?? '', /No sample sets in .+tSampler/v)
 })

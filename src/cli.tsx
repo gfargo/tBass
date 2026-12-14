@@ -6,6 +6,7 @@ import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { commandProblem } from '@gfargo/tsoundkit/players'
+import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -66,6 +67,11 @@ const cli = meow(
     pacat or aplay on Linux, SoX (play) or ffplay anywhere. Install SoX
     for the best sound: brew install sox, apt install sox, or
     winget install sox.
+
+  Sample sets
+    K picks a sample set cut in tSampler for the bass to play, through
+    its filter: sets are read from ${slicesDirectory()}
+    (TSOUNDKIT_SLICES_DIR moves it). The set is saved with your sound.
 
   Settings
     Defaults for --output, --stream, --latency and --undo can be kept in

@@ -18,6 +18,14 @@ export const knobBar = (value: number, width: number): string => {
 }
 
 /**
+A set's name cut to `room` characters.
+*/
+const sampleLabel = (name: string, room: number): string =>
+  name.length <= Math.max(4, room)
+    ? name
+    : `${name.slice(0, Math.max(4, room) - 1)}…`
+
+/**
 Where the filter stands now, as a column of the cutoff bar: the envelope
 opens it past the knob on each note and lets it fall back.
 */
@@ -31,13 +39,17 @@ export type KnobsProps = {
   */
   readonly filter: number
   readonly width: number
+  /**
+  The sample set loaded for the sample wave, if any.
+  */
+  readonly sample?: string
 }
 
 /**
 The five knobs, each with its keys, a bar and its value. The cutoff row
 also marks where the filter is right now, so a sweep shows as it plays.
 */
-export default function Knobs({ sound, filter, width }: KnobsProps) {
+export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
   // Keys, name and value take 26 columns; the bar gets the rest.
   const bar = Math.max(8, Math.min(32, width - 27))
   return (
@@ -51,7 +63,7 @@ export default function Knobs({ sound, filter, width }: KnobsProps) {
           filter={knob === 'cutoff' ? filter : undefined}
         />
       ))}
-      <Text>
+      <Text wrap="truncate-end">
         <Text bold color={COLORS.brand}>
           {'A  '}
         </Text>
@@ -62,6 +74,12 @@ export default function Knobs({ sound, filter, width }: KnobsProps) {
         <Text dimColor> / </Text>
         <Text bold={sound.wave === 'square'} dimColor={sound.wave !== 'square'}>
           square
+        </Text>
+        <Text dimColor> / </Text>
+        <Text bold={sound.wave === 'sample'} dimColor={sound.wave !== 'sample'}>
+          {sample === undefined
+            ? 'sample (K picks a set)'
+            : `sample "${sampleLabel(sample, width - 30)}"`}
         </Text>
       </Text>
     </Box>

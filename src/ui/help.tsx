@@ -61,7 +61,8 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['U I', 'decay'],
       ['O P', 'drive'],
       ['Shift', 'turn knobs further'],
-      ['A', 'saw / square'],
+      ['A', 'saw / square / sample'],
+      ['K', 'pick a sample set'],
     ],
   ],
   [

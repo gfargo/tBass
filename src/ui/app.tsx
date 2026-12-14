@@ -13,6 +13,7 @@ import { Controls } from './controls.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
 import Help from './help.js'
 import Knobs from './knobs.js'
+import Picker from './picker.js'
 import { COLORS } from './theme.js'
 
 /**
@@ -65,7 +66,7 @@ export default function App({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [machine]
   )
-  const { showHelp, keyRelease } = useSyncExternalStore(
+  const { showHelp, keyRelease, picker } = useSyncExternalStore(
     controls.subscribe,
     controls.getState
   )
@@ -127,16 +128,10 @@ export default function App({
   const message = showNotice && notice !== undefined ? notice : state.message
   const cursorStep = pattern.steps[state.cursor]!
 
-  let footer = showHelp
-    ? 'PgUp PgDn more  ? or Esc close'
-    : 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help'
-  if (!showHelp && inner < footer.length) {
-    footer = 'Space play  Enter rec  ? help'
-  }
-
-  if (footer.length + 13 <= inner) {
-    footer += '  Ctrl+C quit'
-  }
+  const footer = footerText(
+    showHelp ? 'help' : picker === undefined ? 'main' : 'picker',
+    inner
+  )
 
   return (
     <Box flexDirection="column" paddingX={1} height={height}>
@@ -152,7 +147,7 @@ export default function App({
             syncText={machine.syncText(inner)}
           />
         </Box>
-      ) : (
+      ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
             <PatternLine state={state} />
@@ -169,7 +164,11 @@ export default function App({
           </Box>
           <Box flexShrink={0}>
             <Text dimColor wrap="truncate-end">
-              {stepText(state.cursor, cursorStep)}
+              {stepText(
+                state.cursor,
+                cursorStep,
+                samplePlays(state, cursorStep.note)
+              )}
               {`   keys play ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
             </Text>
           </Box>
@@ -179,7 +178,24 @@ export default function App({
             </Box>
           ) : null}
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
-            <Knobs sound={bank.sound} filter={state.filter} width={inner} />
+            <Knobs
+              sound={bank.sound}
+              filter={state.filter}
+              width={inner}
+              sample={state.sample?.name}
+            />
+          </Box>
+        </Box>
+      ) : (
+        <Box flexDirection="column" flexGrow={1} overflow="hidden">
+          <Box marginTop={1} flexShrink={0}>
+            <Picker
+              picker={picker}
+              folder={machine.sampleFolder}
+              inUse={state.sample}
+              width={inner}
+              height={height - 6}
+            />
           </Box>
         </Box>
       )}
@@ -303,11 +319,48 @@ function MessageLine({
 }
 
 /**
-What the step under the cursor holds, in words.
+Whether the sound plays `note`: always with saw and square, and with the
+sample wave only where its set reaches.
 */
-export const stepText = (index: number, step: Step): string => {
+const samplePlays = (state: MachineState, note: number): boolean => {
+  const { sample } = state
+  return (
+    state.bank.sound.wave !== 'sample' ||
+    sample === undefined ||
+    (note >= sample.lowest && note <= sample.highest)
+  )
+}
+
+/**
+The keys line at the bottom, for what's open, in `inner` columns.
+*/
+const footerText = (
+  view: 'main' | 'help' | 'picker',
+  inner: number
+): string => {
+  let footer = {
+    main: 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help',
+    help: 'PgUp PgDn more  ? or Esc close',
+    picker: '↑↓ set  ←→ pitched/keys  Enter play  Esc close',
+  }[view]
+  if (view === 'main' && inner < footer.length) {
+    footer = 'Space play  Enter rec  ? help'
+  }
+
+  return footer.length + 13 <= inner ? `${footer}  Ctrl+C quit` : footer
+}
+
+/**
+What the step under the cursor holds, in words, and whether the sample
+set reaches its note when `plays` is false.
+*/
+export const stepText = (index: number, step: Step, plays = true): string => {
   if (!step.on) {
     return `step ${index + 1}: rest`
+  }
+
+  if (!plays) {
+    return `${stepText(index, step)} (the sample set doesn't reach it)`
   }
 
   const marks = [step.accent ? 'accent' : '', step.slide ? 'slide' : '']
