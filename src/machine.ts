@@ -97,6 +97,12 @@ export type MachineOptions = {
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
 
 /**
+Seconds the screen waits between redraws for the filter alone: every other
+15 ms poll, about 30 a second, smooth to the eye at half the drawing.
+*/
+export const FILTER_REDRAW_GAP = 0.025
+
+/**
 The whole of tBass apart from the screen: the bank of patterns, the engine
 that plays them, the cursor, recording, the knobs and the link to the other
 apps. The screen reads `getState` and calls the methods; the methods never
@@ -119,6 +125,10 @@ export class BassMachine {
   private readonly onBankChange?: (bank: Bank) => void
   private readonly poll: ReturnType<typeof setInterval> | undefined
   private readonly now: () => number
+  /**
+  When `tick` last redrew, on the `now` clock.
+  */
+  private lastTickDraw = -Infinity
   private sync: BassSync | undefined
   private lastStep: number | undefined
   private lastFilter = 0
@@ -176,20 +186,24 @@ export class BassMachine {
 
   /**
   Look at where the line is, and redraw if the heard step or the filter
-  moved.
+  moved: at once for a step, and no sooner than `FILTER_REDRAW_GAP` after
+  the last for the filter alone.
   */
   tick(): void {
     const step = this.heardStep()
     const filter = this.filterPosition()
+    const now = this.now()
     if (
       step === this.lastStep &&
-      !(Math.abs(filter - this.lastFilter) > 0.01)
+      (!(Math.abs(filter - this.lastFilter) > 0.01) ||
+        now - this.lastTickDraw < FILTER_REDRAW_GAP)
     ) {
       return
     }
 
     this.lastStep = step
     this.lastFilter = filter
+    this.lastTickDraw = now
     this.changed()
   }
 
