@@ -12,11 +12,15 @@ import {
   type Pattern,
   type Step,
 } from './pattern.js'
+import { isSetName } from './samples.js'
 import {
   clampKnob,
   DEFAULT_SOUND,
   KNOBS,
+  SAMPLE_MODES,
   WAVES,
+  type SampleChoice,
+  type SampleMode,
   type Sound,
   type Wave,
 } from './sound.js'
@@ -28,7 +32,7 @@ export const PATTERN_SLOTS = 4
 
 /**
 Everything tBass keeps between runs: the four patterns, the one playing,
-the tempo, the swing and the sound.
+the tempo, the swing and the sound, with the sample set it plays by name.
 */
 export type Bank = {
   readonly patterns: readonly Pattern[]
@@ -177,24 +181,49 @@ const readPattern = (value: unknown): Pattern => {
   }
 }
 
+/**
+The sample set a sound names: a plain folder name and how it plays
+(`pitched` unless it says `keys`).
+*/
+const readSample = (value: unknown): SampleChoice | undefined => {
+  if (!isRecord(value) || !isSetName(value['set'])) {
+    return undefined
+  }
+
+  const mode = SAMPLE_MODES.includes(value['mode'] as SampleMode)
+    ? (value['mode'] as SampleMode)
+    : 'pitched'
+  return { set: value['set'], mode }
+}
+
 const readSound = (value: unknown): Sound => {
   if (!isRecord(value)) {
     return DEFAULT_SOUND
   }
 
-  const sound: Record<string, number | Wave> = { ...DEFAULT_SOUND }
+  const knobs: Record<string, number> = {}
   for (const knob of KNOBS) {
     const number = value[knob]
     if (typeof number === 'number' && Number.isFinite(number)) {
-      sound[knob] = clampKnob(number)
+      knobs[knob] = clampKnob(number)
     }
   }
 
-  if (WAVES.includes(value['wave'] as Wave)) {
-    sound['wave'] = value['wave'] as Wave
+  const sample = readSample(value['sample'])
+  let wave = WAVES.includes(value['wave'] as Wave)
+    ? (value['wave'] as Wave)
+    : DEFAULT_SOUND.wave
+  // The sample wave with no set to play is the saw.
+  if (wave === 'sample' && sample === undefined) {
+    wave = 'saw'
   }
 
-  return sound as Sound
+  return {
+    ...DEFAULT_SOUND,
+    ...knobs,
+    wave,
+    ...(sample !== undefined && { sample }),
+  }
 }
 
 /**

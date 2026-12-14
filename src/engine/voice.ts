@@ -5,6 +5,7 @@ import {
   type Sound,
 } from '../sound.js'
 import { noteFrequency } from '../pattern.js'
+import type { SampleSource } from '../samples.js'
 
 /**
 Seconds a slide takes to reach the next note (to about two thirds of the
@@ -77,9 +78,20 @@ new note, accents that hit harder and open it further, slides that glide
 between notes without starting the envelope again, and drive after the
 filter. Everything is worked out sample by sample, so a knob turned while
 the line plays is heard at once.
+
+With the `sample` wave and a `source`, a sample set takes the
+oscillator's place and goes through the same filter, envelope, accent and
+drive. Each note starts the set's sound made for that note. A slide keeps
+the sound going and bends it to the next note as it plays (in `keys` mode,
+where each note is its own slice, it moves to the next note's slice
+instead). A note the set doesn't reach is silent.
 */
 export class BassVoice {
   sound: Sound = DEFAULT_SOUND
+  /**
+  The sample set the `sample` wave plays. Without one, that wave plays saw.
+  */
+  source: SampleSource | undefined
   /**
   The cutoff the filter is at right now, in hertz, with the envelope on
   it. For the screen.
@@ -99,6 +111,13 @@ export class BassVoice {
   */
   private charge = 0
   private readonly stages = [0, 0, 0, 0]
+  /**
+  The sample sound playing, the note it was made for, and where in it the
+  voice is (between samples, as a slide bends it).
+  */
+  private buffer: Float32Array | undefined
+  private bufferNote = 0
+  private position = 0
   private readonly smooth: Record<
     'cutoff' | 'resonance' | 'envMod' | 'drive',
     number
@@ -136,9 +155,13 @@ export class BassVoice {
   */
   noteOn(note: number, accent: boolean): void {
     this.target = noteFrequency(note)
-    if (!this.sounding) {
+    // A sample starts at its own pitch: a note still ringing doesn't bend
+    // it on the way in.
+    if (!this.sounding || this.sampling) {
       this.frequency = this.target
     }
+
+    this.startSample(note)
 
     // A note starting from silence starts its wave from the same place, so
     // every hit sounds alike.
@@ -173,6 +196,8 @@ export class BassVoice {
     if (accent) {
       this.accent = Math.max(this.accent, 0.6)
     }
+
+    this.slideSample(note)
   }
 
   noteOff(): void {
@@ -189,6 +214,70 @@ export class BassVoice {
   }
 
   /**
+  Whether the sample set plays in place of the oscillator.
+  */
+  get sampling(): boolean {
+    return this.sound.wave === 'sample' && this.source !== undefined
+  }
+
+  /**
+  Start the sample sound for `note`, from its beginning.
+  */
+  private startSample(note: number): void {
+    this.position = 0
+    this.bufferNote = note
+    this.buffer = this.sampling
+      ? this.source!.instrument.soundFor(note)
+      : undefined
+  }
+
+  /**
+  A slide to `note`: the sound playing bends there as the pitch glides, or
+  in `keys` mode the note's own slice takes over. A note the set doesn't
+  reach goes silent.
+  */
+  private slideSample(note: number): void {
+    if (!this.sampling) {
+      return
+    }
+
+    const { source } = this
+    if (source!.mode === 'keys' || this.buffer === undefined) {
+      this.startSample(note)
+      return
+    }
+
+    if (note < source!.lowest || note > source!.highest) {
+      this.buffer = undefined
+    }
+  }
+
+  /**
+  The next sample of the sample sound, read between samples at the rate
+  the glide asks for. Silence once it has run out.
+  */
+  private sampleWave(): number {
+    const { buffer } = this
+    if (buffer === undefined) {
+      return 0
+    }
+
+    const at = Math.floor(this.position)
+    if (at + 1 >= buffer.length) {
+      this.buffer = undefined
+      return 0
+    }
+
+    const fraction = this.position - at
+    const value = buffer[at]! + (buffer[at + 1]! - buffer[at]!) * fraction
+    this.position +=
+      this.source!.mode === 'keys'
+        ? 1
+        : this.frequency / noteFrequency(this.bufferNote)
+    return value * this.source!.gain
+  }
+
+  /**
   Add `count` samples of the voice into `out` from `offset`.
   */
   render(out: Float32Array, offset: number, count: number): void {
@@ -200,6 +289,7 @@ export class BassVoice {
     const nyquistLimit = sampleRate * 0.45
     const { smooth } = this
     const square = sound.wave === 'square'
+    const { sampling } = this
     const decayFall = this.decayFor(sound.decay)
     for (let index = offset; index < offset + count; index++) {
       smooth.cutoff += (sound.cutoff - smooth.cutoff) * this.knob
@@ -212,8 +302,10 @@ export class BassVoice {
       const increment = this.frequency / sampleRate
 
       // The wave.
-      let wave = 2 * this.phase - 1 - blep(this.phase, increment)
-      if (square) {
+      let wave = sampling
+        ? this.sampleWave()
+        : 2 * this.phase - 1 - blep(this.phase, increment)
+      if (square && !sampling) {
         let half = this.phase + 0.5
         if (half >= 1) {
           half -= 1

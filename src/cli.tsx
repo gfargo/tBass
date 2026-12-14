@@ -22,6 +22,7 @@ import {
 } from './bank.js'
 import { BassEngine, clampTempo } from './engine/engine.js'
 import {
+  EXPORT_RATE,
   exportFormat,
   freeExportBase,
   MAX_LOOPS,
@@ -32,6 +33,7 @@ import {
 import { FLAGS } from './flags.js'
 import { BassMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
+import { sourceForSound } from './samples.js'
 import { defaultSettingsPath, readSettings, startOptions } from './settings.js'
 import { joinOthers, type SyncPort } from './sync.js'
 import App from './ui/app.js'
@@ -157,21 +159,36 @@ if (loaded.problem !== undefined) {
 
 /**
 Write the current pattern, `--loops` times through. `replace` false
-refuses to write over a file that's there.
+refuses to write over a file that's there. A WAV plays the sample set the
+sample wave plays, loaded at the export's rate; when the set can't be
+loaded it renders with the saw, and the reason comes back.
 */
 const writeExport = (
   file: string,
   current: Bank,
   { replace = false, loops = cli.flags.loops } = {}
-) => {
-  const data =
-    exportFormat(file) === 'mid'
-      ? patternToMidi(current, {
-          loops,
-          name: `tBass pattern ${current.current + 1}`,
-        })
-      : patternToWav(current, { loops })
+): string | undefined => {
+  let problem: string | undefined
+  let data: Uint8Array
+  if (exportFormat(file) === 'mid') {
+    data = patternToMidi(current, {
+      loops,
+      name: `tBass pattern ${current.current + 1}`,
+    })
+  } else {
+    const sampled =
+      current.sound.wave === 'sample'
+        ? sourceForSound(current.sound, { sampleRate: EXPORT_RATE })
+        : {}
+    problem =
+      sampled.problem === undefined
+        ? undefined
+        : `${sampled.problem}, so the WAV plays saw`
+    data = patternToWav(current, { loops, source: sampled.source })
+  }
+
   fs.writeFileSync(file, data, { flag: replace ? 'w' : 'wx' })
+  return problem
 }
 
 if (cli.input[0] === 'export') {
@@ -189,7 +206,10 @@ if (cli.input[0] === 'export') {
   }
 
   try {
-    writeExport(file, bank, { replace: cli.flags.force })
+    const problem = writeExport(file, bank, { replace: cli.flags.force })
+    if (problem !== undefined) {
+      console.error(problem)
+    }
   } catch (error) {
     fail(`Couldn't write ${file}: ${(error as Error).message}`)
   }
@@ -292,9 +312,14 @@ const onExport = async (): Promise<string> => {
   )
   // The exportFolder setting may name a folder that isn't there yet.
   await fs.promises.mkdir(exportFolder, { recursive: true })
-  writeExport(path.resolve(exportFolder, `${base}.wav`), current, { loops: 1 })
+  const problem = writeExport(
+    path.resolve(exportFolder, `${base}.wav`),
+    current,
+    { loops: 1 }
+  )
   writeExport(path.resolve(exportFolder, `${base}.mid`), current, { loops: 1 })
-  return `Saved ${base}.wav and .mid in ${exportFolder}`
+  const saved = `Saved ${base}.wav and .mid in ${exportFolder}`
+  return problem === undefined ? saved : `${saved}. ${problem}.`
 }
 
 // Ink asks the terminal about key-release support as soon as it starts,
