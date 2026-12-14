@@ -52,7 +52,7 @@ const cli = meow(
     --stream         Custom command that plays raw audio from stdin,
                      e.g. "pacat --raw --rate={rate} --channels={channels}"
     --latency        Output latency in seconds, to line up recorded notes
-    --undo           Recorded notes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
     --loops          With export: how many times to play the pattern,
@@ -75,6 +75,12 @@ const cli = meow(
     Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
     The first one leads and the others follow its beat; play starts on the
     next bar, and a tempo change in any of them reaches all of them.
+
+  Holding notes
+    A note sounds for as long as you hold its key in a terminal that reports
+    key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
+    Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
+    are estimated.
 
   Colors
     Set NO_COLOR to draw without colors. The playing step then shows

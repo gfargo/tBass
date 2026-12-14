@@ -28,7 +28,7 @@ export const HELP_SECTIONS: ReadonlyArray<
   [
     'Play',
     [
-      ['Z S X D C V … M', 'play a note (Shift: accent)'],
+      ['Z–M  S–J', 'play (Shift: accent)'],
       ['[ ]', 'octave down / up'],
       shared('playStop'),
       shared('record'),

@@ -26,6 +26,10 @@ export type AudioOutput = {
   */
   readonly name: string
   /**
+  No player was found to play the sound, as opposed to `--output none`.
+  */
+  readonly noPlayer?: boolean
+  /**
   Seconds between asking for a sound and hearing it.
   */
   readonly latency: number
@@ -55,7 +59,8 @@ export class StreamOutput implements AudioOutput {
 
   constructor(
     readonly stream: AudioStream,
-    readonly kind: AudioOutput['kind'] = 'stream'
+    readonly kind: AudioOutput['kind'] = 'stream',
+    readonly noPlayer = false
   ) {}
 
   get name(): string {
@@ -96,7 +101,8 @@ No sound, but the engine keeps running on the clock.
 */
 export const silentOutput = (
   renderer: Renderer,
-  options: Partial<Omit<AudioStreamOptions, 'renderer'>> = {}
+  options: Partial<Omit<AudioStreamOptions, 'renderer'>> = {},
+  noPlayer = false
 ): StreamOutput =>
   new StreamOutput(
     new AudioStream({
@@ -108,7 +114,8 @@ export const silentOutput = (
       renderer,
       sink: undefined,
     }),
-    'silent'
+    'silent',
+    noPlayer
   )
 
 export type OpenOutputOptions = {
@@ -205,5 +212,5 @@ export const openOutput = async (
     }
   }
 
-  return { output: silentOutput(renderer), problems }
+  return { output: silentOutput(renderer, {}, true), problems }
 }

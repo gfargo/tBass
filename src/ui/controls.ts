@@ -2,6 +2,7 @@ import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
+import { isEmpty } from '../pattern.js'
 import { KNOB_BIG_STEP, KNOB_INFO, KNOB_STEP, KNOBS } from '../sound.js'
 import { noteOffset, sharedAction } from './keys.js'
 
@@ -44,6 +45,10 @@ export class Controls {
   private readonly held = new Map<string, number>()
   private readonly accents = new Map<string, boolean>()
   private exporting = false
+  /**
+  The message asking for \ again, while the first press waits for it.
+  */
+  private clearAsk: string | undefined
 
   constructor(private readonly options: ControlsOptions) {
     this.tracker = new KeyTracker({
@@ -90,6 +95,15 @@ export class Controls {
   */
   handle(press: KeyPress): void {
     const { machine } = this.options
+    if (
+      this.clearAsk !== undefined &&
+      press.type !== 'release' &&
+      press.type !== 'repeat' &&
+      sharedAction(press) !== 'clear'
+    ) {
+      this.cancelClear()
+    }
+
     const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
     if (offset !== undefined && !this.state.showHelp) {
       this.accents.set(press.char, press.shift)
@@ -112,8 +126,8 @@ export class Controls {
     if (this.state.showHelp) {
       if (shared === 'help' || shared === 'silence') {
         this.set({ showHelp: false })
-      } else if (shared === 'quit') {
-        this.options.onQuit?.()
+      } else if (shared === 'suspend' || shared === 'quit') {
+        this.shared(shared, press)
       }
 
       return
@@ -264,7 +278,7 @@ export class Controls {
       }
 
       case 'clear': {
-        machine.clearPattern()
+        this.clear()
         break
       }
 
@@ -324,6 +338,38 @@ export class Controls {
     }
   }
 
+  /**
+  \ clears the pattern on its second press: a cleared pattern can't be
+  taken back.
+  */
+  private clear(): void {
+    const { machine } = this.options
+    if (this.clearAsk !== undefined && machine.message === this.clearAsk) {
+      this.clearAsk = undefined
+      machine.clearPattern()
+      return
+    }
+
+    const slot = machine.bank.current + 1
+    if (isEmpty(machine.pattern)) {
+      this.clearAsk = undefined
+      machine.say(`Pattern ${slot} is empty already`)
+      return
+    }
+
+    this.clearAsk = String.raw`Press \ again to clear pattern ${slot}`
+    machine.say(this.clearAsk)
+  }
+
+  private cancelClear(): void {
+    const { machine } = this.options
+    if (machine.message === this.clearAsk) {
+      machine.say(undefined)
+    }
+
+    this.clearAsk = undefined
+  }
+
   private export(): void {
     const { machine, onExport } = this.options
     if (onExport === undefined) {
@@ -332,6 +378,7 @@ export class Controls {
     }
 
     if (this.exporting) {
+      machine.say('Still exporting…', 3)
       return
     }
 

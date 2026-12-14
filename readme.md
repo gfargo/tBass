@@ -38,32 +38,32 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 ![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.png)
 
-| Keys                          | What they do                                            |
-| ----------------------------- | ------------------------------------------------------- |
-| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                           |
-| `[` `]`                       | Octave down / up                                        |
-| `Space`                       | Play or stop the pattern                                |
-| `Enter`                       | Record what you play into the pattern                   |
-| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                          |
-| `F` / `5`                     | Swing / click                                           |
-| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there |
-| `←` `→` (`Shift`: a beat)     | Move the cursor                                         |
-| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                 |
-| `.` / `,` / `;`               | Step on or off / accent / slide                         |
-| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                |
-| `<` `>`                       | Turn the pattern a step earlier / later                 |
-| `{` `}`                       | Transpose the pattern a semitone                        |
-| `Backspace`                   | Take back the last change                               |
-| `\`                           | Clear the pattern                                       |
-| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further) |
-| `A`                           | Saw or square wave                                      |
-| `9`                           | Export the pattern as WAV and MIDI                      |
-| `?`                           | Show or hide the help (`Page Up` / `Page Down`: pages)  |
-| `Esc`                         | Silence, or close the help                              |
-| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)              |
-| `Ctrl+C`                      | Quit (your patterns are saved)                          |
+| Keys                          | What they do                                               |
+| ----------------------------- | ---------------------------------------------------------- |
+| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                              |
+| `[` `]`                       | Octave down / up                                           |
+| `Space`                       | Play or stop the pattern                                   |
+| `Enter`                       | Record what you play into the pattern                      |
+| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                             |
+| `F` / `5`                     | Swing / click                                              |
+| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there    |
+| `←` `→` (`Shift`: a beat)     | Move the cursor                                            |
+| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                    |
+| `.` / `,` / `;`               | Step on or off / accent / slide                            |
+| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                   |
+| `<` `>`                       | Turn the pattern a step earlier / later                    |
+| `{` `}`                       | Transpose the pattern a semitone                           |
+| `Backspace`                   | Take back the last change                                  |
+| `\`                           | Clear the pattern (press twice)                            |
+| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)    |
+| `A`                           | Saw or square wave                                         |
+| `9`                           | Export the pattern as WAV and MIDI                         |
+| `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages) |
+| `Esc`                         | Silence everything, or close the help                      |
+| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                 |
+| `Ctrl+C`                      | Quit (your patterns are saved)                             |
 
-The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` do the same thing in each.
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
 ### The grid
 
@@ -73,7 +73,7 @@ Under the grid, a strip draws the line's shape: how high each note is, with acce
 
 ### Recording
 
-Press `Enter` to record, then `Space` to play. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
+Press `Enter` to record, then `Space` to play. The header shows `● REC`, dim until the pattern plays. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
 
 ![Recording a line into pattern 4](media/tbass-recording.png)
 
@@ -89,7 +89,7 @@ The five knobs shape one voice:
 
 Hold a knob's key to sweep it while the pattern plays. The bars show where each knob sits, and the cutoff bar marks where the filter is right now as notes open it. The sound is saved with your patterns.
 
-Press `?` at any time for the full list of keys.
+Press `?` at any time for the full list of keys. In a small window the list goes on over more pages: `Page Up` and `Page Down` turn them. tBass needs at least 46×20; anything smaller shows a note asking for more room while the line keeps playing.
 
 ![The tBass help screen](media/tbass-help.png)
 
@@ -151,7 +151,7 @@ tdrums --sync   # in one terminal
 tbass --sync    # in another
 ```
 
-The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. A tempo change in any app reaches all of them. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `Sync: leading (tdrums)` or `Sync: following tdrums`. The apps link on the same computer, for the same user.
 
 ## Key releases and your terminal
 
@@ -165,6 +165,8 @@ tBass mixes its own audio and streams it to one long-running player, so every st
 
 - `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
 - `play` from SoX, or `ffplay`, anywhere
+
+With none of them, tBass still runs and keeps time, says so when it starts, and the header says `sound: no player found`.
 
 To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
 
