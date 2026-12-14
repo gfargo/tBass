@@ -11,15 +11,22 @@ import { KNOB_INFO, KNOBS } from '../sound.js'
 
 /**
 The keys tBass shares with tPiano, tDrums and tBand, from tSoundKit's key
-map, with tBass's changes:
+map. What tBass does differently, on purpose:
 
-- Backspace takes back the last note written, as it takes back the last
-  note in the other apps. tBass has no layers, so Shift+Backspace and
-  Delete do nothing of their own.
+- Backspace takes back the last change, typed or recorded, where the other
+  apps take back the last note or hit. tBass has no layers, so
+  Shift+Backspace and Delete do nothing of their own.
 - There's no snap to a grid: every note is on a step already, so 8 is
   free.
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
-  stay on the shared 5, 0 and 9.
+  stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
+- `/` opens the help as well as `?`, as in tPiano and tDrums. tBand keeps
+  `/` for its scenes.
+- With the help open, only ? / Esc, Ctrl+Z, Ctrl+C and Page Up and Page
+  Down do anything, so a key can't change the pattern out of sight. tDrums
+  lets every key through.
+- Knobs on Q to P, the slide and accent marks and four patterns are tBass's
+  own.
 */
 export const KEYS = keyMap({
   record: { label: 'record what you play' },
@@ -36,7 +43,13 @@ export const KEYS = keyMap({
   click: { label: 'click on / off' },
   quantize: undefined,
   exportMidi: { label: 'export WAV and MIDI' },
-  help: { label: 'this help' },
+  help: {
+    keys: [
+      { char: '/', shift: true },
+      { char: '/', shift: false },
+    ],
+    label: 'this help',
+  },
   silence: { label: 'silence, or close help' },
   suspend: { label: 'suspend (fg comes back)' },
   quit: { label: 'quit (saves patterns)' },

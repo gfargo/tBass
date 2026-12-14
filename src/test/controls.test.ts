@@ -15,19 +15,29 @@ const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
   ...change,
 })
 
-const setup = () => {
+const setup = (onExport: () => string | Promise<string> = () => 'exported') => {
   const base = createBank()
   const bank = { ...base, patterns: base.patterns.map(() => emptyPattern()) }
   const { machine, engine } = makeMachine(bank)
   let quit = 0
+  let suspend = 0
   const controls = new Controls({
     machine,
     onQuit() {
       quit++
     },
-    onExport: () => 'exported',
+    onSuspend() {
+      suspend++
+    },
+    onExport,
   })
-  return { machine, engine, controls, quits: () => quit }
+  return {
+    machine,
+    engine,
+    controls,
+    quits: () => quit,
+    suspends: () => suspend,
+  }
 }
 
 test('note keys write notes, Shift for an accent', (t) => {
@@ -114,4 +124,29 @@ test('the export key reports what it saved', async (t) => {
     setTimeout(resolve, 10)
   })
   t.is(machine.getState().message, 'exported')
+})
+
+test('/ opens the help too, and Ctrl+Z suspends with the help open', (t) => {
+  const { controls, suspends } = setup()
+  controls.handle(press('/'))
+  t.true(controls.getState().showHelp)
+  controls.handle(press('z', { ctrl: true }))
+  t.is(suspends(), 1)
+  t.true(controls.getState().showHelp)
+  controls.handle(press('/'))
+  t.false(controls.getState().showHelp)
+})
+
+test('the export key says when it is still exporting', async (t) => {
+  const exported = Promise.withResolvers<string>()
+  const { machine, controls } = setup(async () => exported.promise)
+  controls.handle(press('9'))
+  t.is(machine.getState().message, 'Exporting…')
+  controls.handle(press('9'))
+  t.is(machine.getState().message, 'Still exporting…')
+  exported.resolve('done')
+  await new Promise((resolve) => {
+    setTimeout(resolve, 10)
+  })
+  t.is(machine.getState().message, 'done')
 })

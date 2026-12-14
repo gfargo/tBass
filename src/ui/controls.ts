@@ -112,8 +112,8 @@ export class Controls {
     if (this.state.showHelp) {
       if (shared === 'help' || shared === 'silence') {
         this.set({ showHelp: false })
-      } else if (shared === 'quit') {
-        this.options.onQuit?.()
+      } else if (shared === 'suspend' || shared === 'quit') {
+        this.shared(shared, press)
       }
 
       return
@@ -332,6 +332,7 @@ export class Controls {
     }
 
     if (this.exporting) {
+      machine.say('Still exporting…', 3)
       return
     }
 
