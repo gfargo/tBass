@@ -132,6 +132,11 @@ export class BassMachine {
   private sync: BassSync | undefined
   private lastStep: number | undefined
   private lastFilter = 0
+  /**
+  A step a note was just recorded on before it was reached: the note is
+  already sounding from the key, so the step stays quiet when it comes.
+  */
+  private skipOnce: { slot: number; index: number } | undefined
 
   constructor(options: MachineOptions) {
     this.bankValue = options.bank
@@ -146,6 +151,16 @@ export class BassMachine {
     this.engine.swing = this.bankValue.swing
     this.engine.onPatternEnd = () => {
       this.patternEnded()
+    }
+
+    // A skip only ever waits on the next step, so it can't swallow a later
+    // loop's note.
+    this.engine.skipStep = (index) => {
+      const skip =
+        this.skipOnce?.slot === this.bankValue.current &&
+        this.skipOnce.index === index
+      this.skipOnce = undefined
+      return skip
     }
 
     if (options.sync) {
@@ -223,6 +238,7 @@ export class BassMachine {
     }
 
     const start = this.sync?.startFrame() ?? this.output.playFrame()
+    this.skipOnce = undefined
     this.engine.start(start)
     this.changed()
   }
@@ -471,9 +487,13 @@ export class BassMachine {
   noteDown(note: number, accent: boolean): void {
     this.engine.noteDown(note, accent, this.output.playFrame())
     if (this.playing && this.recordingValue) {
-      const index = this.recordStep()
-      if (index !== undefined) {
-        this.writeNote(index, note, accent)
+      const target = this.recordStep()
+      if (target !== undefined) {
+        this.writeNote(target.index, note, accent)
+        // Played a little early: the key is heard now, not again on the step.
+        this.skipOnce = target.upcoming
+          ? { slot: this.bankValue.current, index: target.index }
+          : undefined
       }
 
       return
@@ -627,17 +647,18 @@ export class BassMachine {
   The step a note played now belongs on: the step nearest the moment heard,
   the next one if it's closer.
   */
-  private recordStep(): number | undefined {
+  private recordStep(): { index: number; upcoming: boolean } | undefined {
     const heard = this.output.heardFrame()
     const { started } = this.engine
-    let best: { index: number; distance: number } | undefined
+    let best: { index: number; distance: number; upcoming: boolean } | undefined
     for (const start of started) {
       const distance = Math.abs(start.frame - heard)
       if (best === undefined || distance < best.distance) {
-        best = { index: start.index, distance }
+        best = { index: start.index, distance, upcoming: false }
       }
     }
 
+    // The step still to come, when the key went down just before it.
     const last = started.at(-1)
     if (last !== undefined) {
       const next = last.frame + this.engine.stepFrames
@@ -645,11 +666,12 @@ export class BassMachine {
         best = {
           index: (last.index + 1) % this.pattern.length,
           distance: Math.abs(next - heard),
+          upcoming: true,
         }
       }
     }
 
-    return best?.index
+    return best
   }
 
   private writeNote(index: number, note: number, accent: boolean): void {
