@@ -86,6 +86,11 @@ export class BassEngine {
   private events: Event[] = []
   private readonly clicks: { high: Float32Array; low: Float32Array }
   private clickVoices: Array<{ sound: Float32Array; at: number }> = []
+  /**
+  The first frame of the block being rendered, which a click's place in the
+  block is counted from.
+  */
+  private blockStart = 0
   private mono = new Float32Array(2048)
   /**
   A note held from the keyboard, for which no step should be cut off.
@@ -260,7 +265,7 @@ export class BassEngine {
     if (this.click && count % STEPS_PER_BEAT === 0) {
       const sound =
         count % STEPS_PER_BAR === 0 ? this.clicks.high : this.clicks.low
-      this.clickVoices.push({ sound, at: Math.round(at) - this.frame })
+      this.clickVoices.push({ sound, at: Math.round(at) - this.blockStart })
     }
 
     this.nextLine += this.stepFrames
@@ -323,6 +328,7 @@ export class BassEngine {
     mono.fill(0, 0, frames)
     const from = this.frame
     const to = from + frames
+    this.blockStart = from
     let cursor = from
     for (;;) {
       const lineAt = this.playingValue
