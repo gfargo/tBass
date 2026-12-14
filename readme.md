@@ -9,7 +9,7 @@ A bass synth for your terminal, built with TypeScript, React and [Ink](https://g
 
 Write a bass line on a step grid, with a pitch, an accent and a slide on every step, then sweep the filter while it plays. tBass makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano and tBand.
 
-![tBass playing a pattern while the cutoff is swept up](media/tbass-sweep.gif)
+![tBass playing a pattern while the cutoff is swept up, the resonance turned up, and the cutoff swept back down](media/tbass-sweep.gif)
 
 - **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
@@ -36,7 +36,7 @@ For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew 
 
 Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is C♯, `X` is D, up to `M` for B. Hold `Shift` for an accent. `[` and `]` move the keys an octave down or up.
 
-![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.png)
+![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.svg)
 
 | Keys                          | What they do                                            |
 | ----------------------------- | ------------------------------------------------------- |
@@ -75,7 +75,7 @@ Under the grid, a strip draws the line's shape: how high each note is, with acce
 
 Press `Enter` to record, then `Space` to play. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
 
-![Recording a line into pattern 4](media/tbass-recording.png)
+![Recording a line into pattern 4](media/tbass-recording.svg)
 
 ### Sound
 
@@ -91,7 +91,7 @@ Hold a knob's key to sweep it while the pattern plays. The bars show where each 
 
 Press `?` at any time for the full list of keys.
 
-![The tBass help screen](media/tbass-help.png)
+![The tBass help screen](media/tbass-help.svg)
 
 ## Options
 
@@ -178,16 +178,18 @@ If recorded notes land a little late, set your output's delay with `--latency 0.
 
 ```bash
 yarn install
-yarn build    # compile to dist
-yarn dev      # recompile on change
-yarn test     # build, then run the tests
-yarn lint     # prettier and xo
+yarn build        # compile to dist
+yarn dev          # recompile on change
+yarn test         # build, then run the tests
+yarn lint         # prettier and xo
+yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the GIF)
 ```
 
 - `src/pattern.ts` holds patterns and the edits on them; `src/bank.ts` saves and loads them.
 - `src/engine` is the sound: `voice.ts` is the bass voice and `engine.ts` is the sequencer, which renders every note on its exact sample.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
 - Key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
+- `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one.
 
 ## Releasing
 
