@@ -70,6 +70,15 @@ test('transpose moves the whole line and stops at the edges', (t) => {
   t.is(noteRange(transpose(pattern, -100))!.low, LOWEST_NOTE)
 })
 
+test('transpose keeps steps past the length on the keys too', (t) => {
+  let pattern = setStep(line('c2'), 12, { on: true, note: 60 })
+  pattern = { ...pattern, length: 8 }
+  pattern = transpose(transpose(pattern, 24), 12)
+  t.is(pattern.steps[12]!.note, HIGHEST_NOTE)
+  pattern = transpose(transpose(pattern, -36), -36)
+  t.true(pattern.steps.every((step) => step.note >= LOWEST_NOTE))
+})
+
 test('rotate turns the steps within the length', (t) => {
   const pattern = line('c2 . . e2')
   const turned = rotate(pattern, 1)

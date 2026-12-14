@@ -129,9 +129,13 @@ export const transpose = (pattern: Pattern, semitones: number): Pattern => {
     return pattern
   }
 
+  // Steps past the length, and rests, move too, but never off the keys.
   return {
     ...pattern,
-    steps: pattern.steps.map((step) => ({ ...step, note: step.note + room })),
+    steps: pattern.steps.map((step) => ({
+      ...step,
+      note: clampNote(step.note + room),
+    })),
   }
 }
 
