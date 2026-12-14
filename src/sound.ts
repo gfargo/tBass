@@ -1,9 +1,25 @@
 /**
 The bass voice's settings: the shape of the wave and the five knobs that
-shape the filter and the tone. Knobs run from 0 to 1.
+shape the filter and the tone. Knobs run from 0 to 1. The `sample` wave
+plays a saved sample set in place of the oscillator.
 */
-export const WAVES = ['saw', 'square'] as const
+export const WAVES = ['saw', 'square', 'sample'] as const
 export type Wave = (typeof WAVES)[number]
+
+/**
+How a sample set plays: `pitched` moves a slice up and down to every note;
+`keys` puts each slice on a note of its own, at its own pitch.
+*/
+export const SAMPLE_MODES = ['pitched', 'keys'] as const
+export type SampleMode = (typeof SAMPLE_MODES)[number]
+
+/**
+The sample set the voice plays, by its folder's name in the slices folder.
+*/
+export type SampleChoice = {
+  readonly set: string
+  readonly mode: SampleMode
+}
 
 export const KNOBS = [
   'cutoff',
@@ -16,6 +32,11 @@ export type Knob = (typeof KNOBS)[number]
 
 export type Sound = Readonly<Record<Knob, number>> & {
   readonly wave: Wave
+  /**
+  The sample set last picked. Kept when the wave moves back to saw or
+  square, so the sample wave can come back to it.
+  */
+  readonly sample?: SampleChoice
 }
 
 export const DEFAULT_SOUND: Sound = {

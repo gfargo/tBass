@@ -1,3 +1,4 @@
+import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
 import { UndoHistory } from '@gfargo/tsoundkit/undo'
 import { PATTERN_SLOTS, type Bank } from './bank.js'
@@ -24,11 +25,22 @@ import {
   type Step,
 } from './pattern.js'
 import {
+  listSampleSets,
+  loadSampleSource,
+  sourceForSound,
+  sourcePlays,
+  sourceText,
+  type SampleSetInfo,
+  type SampleSource,
+} from './samples.js'
+import {
   clampKnob,
   KNOB_INFO,
   knobText,
   type Knob,
+  type SampleMode,
   type Sound,
+  type Wave,
 } from './sound.js'
 import { BassSync, type SyncPort } from './sync.js'
 
@@ -69,6 +81,24 @@ export type MachineState = {
   */
   readonly filter: number
   readonly sync: string | undefined
+  /**
+  The sample set loaded for the sample wave, if any.
+  */
+  readonly sample:
+    | {
+        readonly name: string
+        readonly mode: SampleMode
+        /**
+        How it plays, in words.
+        */
+        readonly text: string
+        /**
+        The lowest and highest notes it plays.
+        */
+        readonly lowest: number
+        readonly highest: number
+      }
+    | undefined
 }
 
 type Recorded = {
@@ -92,6 +122,11 @@ export type MachineOptions = {
   */
   readonly pollMs?: number
   readonly now?: () => number
+  /**
+  Where saved sample sets are found. tSoundKit's shared slices folder
+  unless given.
+  */
+  readonly sampleDirectory?: string
 }
 
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
@@ -132,6 +167,9 @@ export class BassMachine {
   private sync: BassSync | undefined
   private lastStep: number | undefined
   private lastFilter = 0
+  private readonly sampleDirectory: string | undefined
+  private source: SampleSource | undefined
+  private warmTimer: ReturnType<typeof setTimeout> | undefined
   /**
   A step a note was just recorded on before it was reached: the note is
   already sounding from the key, so the step stays quiet when it comes.
@@ -145,6 +183,7 @@ export class BassMachine {
     this.onBankChange = options.onBankChange
     this.history = new UndoHistory(options.undo)
     this.now = options.now ?? (() => performance.now() / 1000)
+    this.sampleDirectory = options.sampleDirectory
     this.engine.pattern = () => this.pattern
     this.engine.voice.sound = this.bankValue.sound
     this.engine.setTempo(this.bankValue.tempo)
@@ -167,6 +206,7 @@ export class BassMachine {
       this.sync = new BassSync(this, options.sync)
     }
 
+    this.restoreSample()
     this.state = this.makeState()
     if (options.pollMs === 0) {
       return
@@ -544,10 +584,175 @@ export class BassMachine {
     this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`, 1.5)
   }
 
+  /**
+  Saw, then square, then the sample set when one is loaded, then saw again.
+  */
   toggleWave(): void {
-    const wave = this.bankValue.sound.wave === 'saw' ? 'square' : 'saw'
+    const order: Wave[] =
+      this.source === undefined
+        ? ['saw', 'square']
+        : ['saw', 'square', 'sample']
+    const at = order.indexOf(this.bankValue.sound.wave)
+    const wave = order[(at + 1) % order.length]!
     this.setSound({ ...this.bankValue.sound, wave })
-    this.say(`Wave: ${wave}`)
+    this.say(
+      wave === 'sample' && this.source !== undefined
+        ? `Wave: sample set "${this.source.name}"`
+        : `Wave: ${wave}`
+    )
+  }
+
+  // Sample sets
+
+  /**
+  The saved sample sets, for the picker: instrument sets first.
+  */
+  sampleSets(): SampleSetInfo[] {
+    return listSampleSets(this.sampleFolder)
+  }
+
+  /**
+  Where the sample sets are looked for.
+  */
+  get sampleFolder(): string {
+    return this.sampleDirectory ?? slicesDirectory()
+  }
+
+  /**
+  Play the set `name` from the slices folder with the sample wave. Says why
+  and changes nothing when it can't be loaded.
+  */
+  pickSampleSet(name: string, mode: SampleMode = 'pitched'): boolean {
+    let source: SampleSource
+    try {
+      source = this.loadSource(name, mode)
+    } catch (error) {
+      this.say(
+        `Couldn't load the sample set "${name}": ${(error as Error).message}`,
+        8
+      )
+      return false
+    }
+
+    this.setSource(source)
+    this.setSound({
+      ...this.bankValue.sound,
+      wave: 'sample',
+      sample: { set: name, mode },
+    })
+    const skipped =
+      source.problems.length > 0
+        ? ` (${source.problems.length} slice${source.problems.length === 1 ? '' : 's'} couldn't be read)`
+        : ''
+    this.say(`Sample set "${name}": ${sourceText(source)}${skipped}`, 6)
+    return true
+  }
+
+  /**
+  Load the set the saved sound names. A set that has gone is said, and the
+  sample wave falls back to saw.
+  */
+  private restoreSample(): void {
+    const { sound } = this.bankValue
+    if (sound.sample === undefined) {
+      return
+    }
+
+    try {
+      this.setSource(this.loadSource(sound.sample.set, sound.sample.mode))
+    } catch (error) {
+      // Kept for the sample wave to come back to; only said when it was
+      // playing.
+      if (sound.wave !== 'sample') {
+        return
+      }
+
+      this.setSound({ ...sound, wave: 'saw' })
+      this.say(
+        `Couldn't load the sample set "${sound.sample.set}" (${(error as Error).message}), so the bass plays saw. K picks a set.`,
+        12
+      )
+    }
+  }
+
+  /**
+  The set `sound`'s sample wave plays, at `sampleRate`, for an export: the set already playing when it's the same set at the same rate
+  (its notes already made), else loaded afresh. Nothing for an oscillator
+  wave; the reason when the set can't be loaded.
+  */
+  exportSource(
+    sound: Sound,
+    sampleRate: number
+  ): { source?: SampleSource; problem?: string } {
+    if (sound.wave !== 'sample' || sound.sample === undefined) {
+      return {}
+    }
+
+    const live = this.source
+    if (
+      live?.name === sound.sample.set &&
+      live.mode === sound.sample.mode &&
+      live.instrument.sampleRate === sampleRate
+    ) {
+      return { source: live }
+    }
+
+    return sourceForSound(sound, {
+      directory: this.sampleFolder,
+      sampleRate,
+    })
+  }
+
+  private loadSource(name: string, mode: SampleMode): SampleSource {
+    return loadSampleSource(
+      { set: name, mode },
+      { directory: this.sampleFolder, sampleRate: this.engine.sampleRate }
+    )
+  }
+
+  private setSource(source: SampleSource): void {
+    this.source = source
+    this.engine.voice.source = source
+    this.warm(source)
+  }
+
+  /**
+  Make the set's sound for every note ahead of time, a note at a time, so a
+  note played for the first time doesn't hold up the sound. The notes in
+  the patterns go first.
+  */
+  private warm(source: SampleSource): void {
+    if (this.warmTimer !== undefined) {
+      clearTimeout(this.warmTimer)
+      this.warmTimer = undefined
+    }
+
+    const used = this.bankValue.patterns.flatMap((pattern) =>
+      pattern.steps.filter((step) => step.on).map((step) => step.note)
+    )
+    const notes = [
+      ...new Set([
+        ...used,
+        ...Array.from(
+          { length: HIGHEST_NOTE - LOWEST_NOTE + 1 },
+          (_, index) => LOWEST_NOTE + index
+        ),
+      ]),
+    ].filter((note) => sourcePlays(source, note))
+    const next = () => {
+      this.warmTimer = undefined
+      const note = notes.shift()
+      if (note === undefined || this.source !== source) {
+        return
+      }
+
+      source.instrument.soundFor(note)
+      this.warmTimer = setTimeout(next, 5)
+      this.warmTimer.unref?.()
+    }
+
+    this.warmTimer = setTimeout(next, 5)
+    this.warmTimer.unref?.()
   }
 
   setSound(sound: Sound): void {
@@ -601,6 +806,10 @@ export class BassMachine {
 
     if (this.messageTimer !== undefined) {
       clearTimeout(this.messageTimer)
+    }
+
+    if (this.warmTimer !== undefined) {
+      clearTimeout(this.warmTimer)
     }
 
     this.sync?.close()
@@ -730,6 +939,16 @@ export class BassMachine {
         : this.output.name,
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
+      sample:
+        this.source === undefined
+          ? undefined
+          : {
+              name: this.source.name,
+              mode: this.source.mode,
+              text: sourceText(this.source),
+              lowest: this.source.lowest,
+              highest: this.source.highest,
+            },
     }
   }
 }

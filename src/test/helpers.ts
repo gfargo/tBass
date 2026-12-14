@@ -1,7 +1,12 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { saveSliceSet } from '@gfargo/tsoundkit/slices'
 import { createBank, type Bank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
 import { BassMachine, type MachineOptions } from '../machine.js'
 import type { AudioOutput } from '../output.js'
+import { noteFrequency } from '../pattern.js'
 
 export const RATE = 8000
 
@@ -99,4 +104,59 @@ export const rms = (
   }
 
   return Math.sqrt(sum / Math.max(1, to - from))
+}
+
+/**
+A new, empty folder for sample sets.
+*/
+export const sampleFolder = (): string =>
+  fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-sets-'))
+
+/**
+A tone at `note`, fading over `seconds`, as a sampler would record it.
+*/
+export const tone = (note: number, seconds = 0.6, sampleRate = RATE) => {
+  const hertz = noteFrequency(note)
+  return Float32Array.from(
+    { length: Math.round(seconds * sampleRate) },
+    (_, index) =>
+      0.5 *
+      Math.sin((2 * Math.PI * hertz * index) / sampleRate) *
+      Math.exp((-2 * index) / (seconds * sampleRate))
+  )
+}
+
+/**
+Save a set in `directory` with one slice for each of `notes`, each a tone
+at its note. A note given as undefined is a slice with no note.
+*/
+export const saveToneSet = (
+  directory: string,
+  name: string,
+  notes: ReadonlyArray<number | undefined>,
+  {
+    kind = 'instrument',
+    seconds = 0.6,
+  }: { kind?: 'hits' | 'instrument'; seconds?: number } = {}
+) => {
+  const parts = notes.map((note = 60) => tone(note, seconds))
+  const data = new Float32Array(
+    parts.reduce((sum, part) => sum + part.length, 0)
+  )
+  const markers: number[] = []
+  let at = 0
+  for (const part of parts) {
+    if (at > 0) {
+      markers.push(at)
+    }
+
+    data.set(part, at)
+    at += part.length
+  }
+
+  return saveSliceSet(
+    name,
+    { data, sampleRate: RATE, trim: { start: 0, end: data.length }, markers },
+    { directory, kind, notes, fadeIn: 0, fadeOut: 0 }
+  )
 }

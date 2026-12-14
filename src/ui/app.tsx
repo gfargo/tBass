@@ -11,8 +11,9 @@ import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
-import Help, { helpLayout } from './help.js'
+import Help, { helpLayout, type HelpProps } from './help.js'
 import Knobs from './knobs.js'
+import Picker from './picker.js'
 import { COLORS } from './theme.js'
 
 /**
@@ -65,7 +66,7 @@ export default function App({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [machine]
   )
-  const { showHelp, keyRelease } = useSyncExternalStore(
+  const { showHelp, keyRelease, picker } = useSyncExternalStore(
     controls.subscribe,
     controls.getState
   )
@@ -133,13 +134,10 @@ export default function App({
     mode: keyRelease,
     syncText: machine.syncText(inner),
   }
-  let footer = helpFooter(
-    showHelp ? helpLayout(help).pages.length : undefined,
-    inner
+  const footer = footerFor(
+    showHelp ? 'help' : picker === undefined ? 'main' : 'picker',
+    help
   )
-  if (!showHelp && footer.length + 13 <= inner) {
-    footer += '  Ctrl+C quit'
-  }
 
   return (
     <Box flexDirection="column" paddingX={1} height={height}>
@@ -150,7 +148,7 @@ export default function App({
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
           <Help {...help} />
         </Box>
-      ) : (
+      ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
             <PatternLine state={state} />
@@ -167,7 +165,11 @@ export default function App({
           </Box>
           <Box flexShrink={0}>
             <Text dimColor wrap="truncate-end">
-              {stepText(state.cursor, cursorStep)}
+              {stepText(
+                state.cursor,
+                cursorStep,
+                samplePlays(state, cursorStep.note)
+              )}
               {`   keys play ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
             </Text>
           </Box>
@@ -177,7 +179,24 @@ export default function App({
             </Box>
           ) : null}
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
-            <Knobs sound={bank.sound} filter={state.filter} width={inner} />
+            <Knobs
+              sound={bank.sound}
+              filter={state.filter}
+              width={inner}
+              sample={state.sample?.name}
+            />
+          </Box>
+        </Box>
+      ) : (
+        <Box flexDirection="column" flexGrow={1} overflow="hidden">
+          <Box marginTop={1} flexShrink={0}>
+            <Picker
+              picker={picker}
+              folder={machine.sampleFolder}
+              inUse={state.sample}
+              width={inner}
+              height={height - 6}
+            />
           </Box>
         </Box>
       )}
@@ -334,11 +353,51 @@ function MessageLine({
 }
 
 /**
-What the step under the cursor holds, in words.
+Whether the sound plays `note`: always with saw and square, and with the
+sample wave only where its set reaches.
 */
-export const stepText = (index: number, step: Step): string => {
+const samplePlays = (state: MachineState, note: number): boolean => {
+  const { sample } = state
+  return (
+    state.bank.sound.wave !== 'sample' ||
+    sample === undefined ||
+    (note >= sample.lowest && note <= sample.highest)
+  )
+}
+
+/**
+The keys line while the sample set picker is open.
+*/
+const PICKER_FOOTER = '↑↓ set  ←→ pitched/keys  Enter play  Esc close'
+
+/**
+The keys line for what's open: the help's, the picker's or the main keys,
+the last two with Ctrl+C where it fits.
+*/
+const footerFor = (
+  view: 'main' | 'help' | 'picker',
+  help: HelpProps
+): string => {
+  const inner = help.width
+  if (view === 'help') {
+    return helpFooter(helpLayout(help).pages.length, inner)
+  }
+
+  const keys = view === 'picker' ? PICKER_FOOTER : helpFooter(undefined, inner)
+  return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
+}
+
+/**
+What the step under the cursor holds, in words, and whether the sample
+set reaches its note when `plays` is false.
+*/
+export const stepText = (index: number, step: Step, plays = true): string => {
   if (!step.on) {
     return `step ${index + 1}: rest`
+  }
+
+  if (!plays) {
+    return `${stepText(index, step)} (the sample set doesn't reach it)`
   }
 
   const marks = [step.accent ? 'accent' : '', step.slide ? 'slide' : '']

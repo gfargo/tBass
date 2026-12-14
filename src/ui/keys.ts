@@ -68,6 +68,11 @@ export const noteOffset = (char: string): number | undefined => {
   return index === -1 || char.length !== 1 ? undefined : index
 }
 
+/**
+The key that opens and closes the sample set picker.
+*/
+export const PICKER_KEY = 'k'
+
 const chars = (text: string, shift?: boolean) =>
   [...text].map((char) => ({ char, shift }))
 
@@ -85,7 +90,8 @@ export const APP_KEYS: Record<string, ActionKeys> = {
     ),
     label: 'turn a knob',
   },
-  wave: { keys: chars('a'), label: 'saw / square' },
+  wave: { keys: chars('a'), label: 'saw / square / sample' },
+  samples: { keys: chars(PICKER_KEY), label: 'pick a sample set' },
   swing: { keys: chars('f'), label: 'swing' },
   length: { keys: chars('l'), label: 'pattern length' },
   step: { keys: chars('.', false), label: 'step on / off' },

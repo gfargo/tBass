@@ -13,6 +13,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 
 - **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
+- **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
 - **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive
 - **Recording** that puts the notes you play on the step you heard
 - **Swing, tap tempo and a click**, on the same keys as the other apps
@@ -56,7 +57,8 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `Backspace`                   | Take back the last change                                  |
 | `\`                           | Clear the pattern (press twice)                            |
 | `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)    |
-| `A`                           | Saw or square wave                                         |
+| `A`                           | Saw, square or sample wave                                 |
+| `K`                           | Pick a sample set to play                                  |
 | `9`                           | Export the pattern as WAV and MIDI                         |
 | `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages) |
 | `Esc`                         | Silence everything, or close the help                      |
@@ -89,6 +91,17 @@ The five knobs shape one voice:
 
 Hold a knob's key to sweep it while the pattern plays. The bars show where each knob sits, and the cutoff bar marks where the filter is right now as notes open it. The sound is saved with your patterns.
 
+### Sample sets
+
+The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `K` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. `↑` `↓` pick one, `←` `→` choose how it plays, and `Enter` plays it:
+
+- **Pitched** (the default) bends a slice up or down to every note. A set with slices at several notes uses the nearest one for each note, and a set with no notes plays its first slice as if it were C4. Notes more than three octaves from every slice stay silent.
+- **Keys** puts each slice on a note of its own, at its own pitch: the first on C2 (the `Z` key at the starting octave), the next on C♯2 and so on. Notes with no slice stay silent.
+
+The set plays through the same filter, envelope, accent and drive as the oscillator, so the knobs shape it the same way. A slide bends the sound playing into the next note without starting it again (in keys mode it moves to the next note's slice). The step line says when the set doesn't reach the note under the cursor.
+
+`A` then goes saw, square, sample. The set's name is saved with the sound, and tBass loads it again when it starts; if it has gone, the bass plays saw and says so. WAV export plays the set too. Sets are read from tSoundKit's shared slices folder (`~/.config/tsoundkit/slices` on Linux), or from `TSOUNDKIT_SLICES_DIR` when that is set to an absolute path.
+
 Press `?` at any time for the full list of keys. In a small window the list goes on over more pages: `Page Up` and `Page Down` turn them. tBass needs at least 46×20; anything smaller shows a note asking for more room while the line keeps playing.
 
 ![The tBass help screen](media/tbass-help.svg)
@@ -108,7 +121,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --force          With export: replace the file if it already exists
 ```
 
-Your four patterns, the tempo, the swing and the sound are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass keeps it as `patterns.json.bak`, says so, and starts with the starter patterns.
+Your four patterns, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass keeps it as `patterns.json.bak`, says so, and starts with the starter patterns.
 
 ### Settings
 
@@ -189,8 +202,9 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 
 - `src/pattern.ts` holds patterns and the edits on them; `src/bank.ts` saves and loads them.
 - `src/engine` is the sound: `voice.ts` is the bass voice and `engine.ts` is the sequencer, which renders every note on its exact sample.
+- `src/samples.ts` lists and loads sample sets for the voice to play.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
-- Key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
+- Key press and release, the shared key map, settings, sync, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
 - `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one.
 
 ## Releasing

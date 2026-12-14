@@ -5,6 +5,7 @@ import { encodeWav, Pcm16Encoder } from '@gfargo/tsoundkit/wav'
 import type { Bank } from './bank.js'
 import { BassEngine, CHANNELS } from './engine/engine.js'
 import { playedNotes, STEPS_PER_BEAT, type Pattern } from './pattern.js'
+import type { SampleSource } from './samples.js'
 
 export const EXPORT_RATE = 44_100
 export const MAX_LOOPS = 64
@@ -102,6 +103,16 @@ export const patternToMidi = (
   )
 }
 
+export type RenderOptions = {
+  readonly loops?: number
+  readonly sampleRate?: number
+  /**
+  The sample set the sample wave plays, loaded at `sampleRate`. Without
+  one, that wave renders as saw.
+  */
+  readonly source?: SampleSource
+}
+
 /**
 Frames rendered, then encoded, between pauses: about a fifth of a second
 of audio, a few milliseconds of work, so the app keeps drawing and playing
@@ -114,18 +125,23 @@ pausing changes nothing in the file.
 */
 const BLOCK_FRAMES = 1024
 
-type RenderOptions = { loops?: number; sampleRate?: number }
-
 /**
 Render the pattern a slice at a time, yielding between slices; returns the
 whole of it.
 */
 function* renderSlices(
   bank: Bank,
-  { loops = 1, sampleRate = EXPORT_RATE }: RenderOptions = {}
+  { loops = 1, sampleRate = EXPORT_RATE, source }: RenderOptions = {}
 ): Generator<void, Float32Array> {
+  if (source !== undefined && source.instrument.sampleRate !== sampleRate) {
+    throw new RangeError(
+      `the sample set is loaded at ${source.instrument.sampleRate} Hz, not ${sampleRate} Hz`
+    )
+  }
+
   const pattern = bank.patterns[bank.current]!
   const engine = new BassEngine(sampleRate, () => pattern, bank.sound)
+  engine.voice.source = source
   engine.setTempo(bank.tempo)
   engine.swing = bank.swing
   // Stop at the end, so the last note rings out rather than starting over.

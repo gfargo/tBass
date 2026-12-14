@@ -6,6 +6,7 @@ import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { commandProblem } from '@gfargo/tsoundkit/players'
+import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -22,6 +23,7 @@ import {
 } from './bank.js'
 import { BassEngine, clampTempo } from './engine/engine.js'
 import {
+  EXPORT_RATE,
   exportFormat,
   freeExportBase,
   MAX_LOOPS,
@@ -33,6 +35,7 @@ import {
 import { FLAGS } from './flags.js'
 import { BassMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
+import { sourceForSound, type SampleSource } from './samples.js'
 import {
   defaultSettingsPath,
   latencyProblem,
@@ -70,6 +73,11 @@ const cli = meow(
     pacat or aplay on Linux, SoX (play) or ffplay anywhere. Install SoX
     for the best sound: brew install sox, apt install sox, or
     winget install sox.
+
+  Sample sets
+    K picks a sample set cut in tSampler for the bass to play, through
+    its filter: sets are read from ${slicesDirectory()}
+    (TSOUNDKIT_SLICES_DIR moves it). The set is saved with your sound.
 
   Settings
     Defaults for --output, --stream, --latency and --undo can be kept in
@@ -163,22 +171,45 @@ if (loaded.problem !== undefined) {
 }
 
 /**
+What to say when the set a WAV should play couldn't be loaded.
+*/
+const wavProblem = (sampled: {
+  source?: SampleSource
+  problem?: string
+}): string | undefined =>
+  sampled.problem === undefined
+    ? undefined
+    : `${sampled.problem}, so the WAV plays saw`
+
+/**
 Write the current pattern, `--loops` times through. `replace` false
-refuses to write over a file that's there.
+refuses to write over a file that's there. A WAV plays the sample set the
+sample wave plays, loaded at the export's rate; when the set can't be
+loaded it renders with the saw, and the reason comes back.
 */
 const writeExport = (
   file: string,
   current: Bank,
   { replace = false, loops = cli.flags.loops } = {}
-) => {
-  const data =
-    exportFormat(file) === 'mid'
-      ? patternToMidi(current, {
-          loops,
-          name: `tBass pattern ${current.current + 1}`,
-        })
-      : patternToWav(current, { loops })
+): string | undefined => {
+  let problem: string | undefined
+  let data: Uint8Array
+  if (exportFormat(file) === 'mid') {
+    data = patternToMidi(current, {
+      loops,
+      name: `tBass pattern ${current.current + 1}`,
+    })
+  } else {
+    const sampled =
+      current.sound.wave === 'sample'
+        ? sourceForSound(current.sound, { sampleRate: EXPORT_RATE })
+        : {}
+    problem = wavProblem(sampled)
+    data = patternToWav(current, { loops, source: sampled.source })
+  }
+
   fs.writeFileSync(file, data, { flag: replace ? 'w' : 'wx' })
+  return problem
 }
 
 if (cli.input[0] === 'export') {
@@ -196,7 +227,10 @@ if (cli.input[0] === 'export') {
   }
 
   try {
-    writeExport(file, bank, { replace: cli.flags.force })
+    const problem = writeExport(file, bank, { replace: cli.flags.force })
+    if (problem !== undefined) {
+      console.error(problem)
+    }
   } catch (error) {
     fail(`Couldn't write ${file}: ${(error as Error).message}`)
   }
@@ -299,13 +333,21 @@ const onExport = async (): Promise<string> => {
   )
   // The exportFolder setting may name a folder that isn't there yet.
   await fs.promises.mkdir(exportFolder, { recursive: true })
+  // The set playing now, when the export plays one: already loaded and its
+  // notes made, so the line doesn't stall for it.
+  const sampled = machine.exportSource(current.sound, EXPORT_RATE)
+  const problem = wavProblem(sampled)
   // Rendered a slice at a time, so the line keeps playing while it exports.
-  const wav = await patternToWavInSlices(current, { loops: 1 })
+  const wav = await patternToWavInSlices(current, {
+    loops: 1,
+    source: sampled.source,
+  })
   await fs.promises.writeFile(path.resolve(exportFolder, `${base}.wav`), wav, {
     flag: 'wx',
   })
   writeExport(path.resolve(exportFolder, `${base}.mid`), current, { loops: 1 })
-  return `Saved ${base}.wav and .mid in ${exportFolder}`
+  const saved = `Saved ${base}.wav and .mid in ${exportFolder}`
+  return problem === undefined ? saved : `${saved}. ${problem}.`
 }
 
 // Ink asks the terminal about key-release support as soon as it starts,
