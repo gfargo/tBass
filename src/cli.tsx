@@ -33,7 +33,12 @@ import {
 import { FLAGS } from './flags.js'
 import { BassMachine } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
-import { defaultSettingsPath, readSettings, startOptions } from './settings.js'
+import {
+  defaultSettingsPath,
+  latencyProblem,
+  readSettings,
+  startOptions,
+} from './settings.js'
 import { joinOthers, type SyncPort } from './sync.js'
 import App from './ui/app.js'
 import { HELP_SECTIONS } from './ui/help.js'
@@ -122,12 +127,7 @@ const flagProblem =
   (cli.flags.undo === undefined
     ? undefined
     : undoBudgetProblem(cli.flags.undo)) ??
-  (cli.flags.latency === undefined ||
-  (Number.isFinite(cli.flags.latency) &&
-    cli.flags.latency >= 0 &&
-    cli.flags.latency <= 2)
-    ? undefined
-    : '--latency needs a number of seconds from 0 to 2') ??
+  latencyProblem(cli.flags.latency) ??
   outputNameProblem(cli.flags.output) ??
   commandProblem('--stream', cli.flags.stream)
 if (flagProblem !== undefined) {
