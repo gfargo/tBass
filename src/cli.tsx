@@ -1,0 +1,354 @@
+#!/usr/bin/env node
+import fs from 'node:fs'
+import path from 'node:path'
+import process from 'node:process'
+import { render } from 'ink'
+import { Autosaver } from '@gfargo/tsoundkit/autosave'
+import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
+import { commandProblem } from '@gfargo/tsoundkit/players'
+import {
+  DEFAULT_UNDO_STEPS,
+  MAX_UNDO_STEPS,
+  undoBudgetProblem,
+} from '@gfargo/tsoundkit/undo'
+import meow from 'meow'
+import React from 'react'
+import {
+  defaultBankPath,
+  loadBank,
+  PATTERN_SLOTS,
+  serializeBank,
+  type Bank,
+} from './bank.js'
+import { BassEngine, clampTempo } from './engine/engine.js'
+import {
+  exportFormat,
+  freeExportBase,
+  MAX_LOOPS,
+  patternToMidi,
+  patternToWav,
+  timestamp,
+} from './export.js'
+import { FLAGS } from './flags.js'
+import { BassMachine } from './machine.js'
+import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
+import { defaultSettingsPath, readSettings, startOptions } from './settings.js'
+import { joinOthers, type SyncPort } from './sync.js'
+import App from './ui/app.js'
+import { HELP_SECTIONS } from './ui/help.js'
+
+/* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
+const cli = meow(
+  `
+  Usage
+    $ tbass                    Play
+    $ tbass export [file]      Write the current pattern to a .wav or .mid file
+
+  Options
+    --tempo, -t      Tempo in BPM
+    --pattern, -p    Pattern to start on, 1-${PATTERN_SLOTS}
+    --bank           Where patterns are saved (default: ${defaultBankPath()})
+    --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
+    --stream         Custom command that plays raw audio from stdin,
+                     e.g. "pacat --raw --rate={rate} --channels={channels}"
+    --latency        Output latency in seconds, to line up recorded notes
+    --undo           Recorded notes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --sync           Play in time with tPiano, tDrums or tBand running with
+                     --sync in another terminal
+    --loops          With export: how many times to play the pattern,
+                     1-${MAX_LOOPS} (default 1)
+    --force          With export: replace the file if it already exists
+
+  Sound
+    tBass makes its own audio and streams it to a player on your PATH:
+    pacat or aplay on Linux, SoX (play) or ffplay anywhere. Install SoX
+    for the best sound: brew install sox, apt install sox, or
+    winget install sox.
+
+  Settings
+    Defaults for --output, --stream, --latency and --undo can be kept in
+    ${defaultSettingsPath()}
+    as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
+    where the export key saves. Flags typed on the command line win.
+
+  Playing together
+    Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
+    The first one leads and the others follow its beat; play starts on the
+    next bar, and a tempo change in any of them reaches all of them.
+
+  Colors
+    Set NO_COLOR to draw without colors. The playing step then shows
+    in reverse video and the cursor is underlined.
+${HELP_SECTIONS.map(
+  ([title, keys]) =>
+    `\n  Keys: ${title.toLowerCase()}\n${keys
+      .map(([key, what]) => `    ${key.padEnd(17)}${what}`)
+      .join('\n')}`
+).join('\n')}
+`,
+  {
+    importMeta: import.meta,
+    flags: FLAGS,
+  }
+)
+/* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
+
+const fail = (message: string): never => {
+  console.error(message)
+  process.exit(1)
+}
+
+const wholeNumberProblem = (
+  name: string,
+  value: number | undefined,
+  low: number,
+  high: number
+): string | undefined =>
+  value === undefined ||
+  (Number.isSafeInteger(value) && value >= low && value <= high)
+    ? undefined
+    : `--${name} needs a whole number from ${low} to ${high}`
+
+const flagProblem =
+  wholeNumberProblem('pattern', cli.flags.pattern, 1, PATTERN_SLOTS) ??
+  wholeNumberProblem('loops', cli.flags.loops, 1, MAX_LOOPS) ??
+  (cli.flags.undo === undefined
+    ? undefined
+    : undoBudgetProblem(cli.flags.undo)) ??
+  (cli.flags.latency === undefined ||
+  (Number.isFinite(cli.flags.latency) &&
+    cli.flags.latency >= 0 &&
+    cli.flags.latency <= 2)
+    ? undefined
+    : '--latency needs a number of seconds from 0 to 2') ??
+  outputNameProblem(cli.flags.output) ??
+  commandProblem('--stream', cli.flags.stream)
+if (flagProblem !== undefined) {
+  fail(flagProblem)
+}
+
+if (cli.flags.tempo !== undefined && !Number.isFinite(cli.flags.tempo)) {
+  fail('--tempo needs a number of beats per minute')
+}
+
+const { values: settings, problems: settingsProblems } = readSettings()
+const options = startOptions(settings, {
+  output: cli.flags.output,
+  stream: cli.flags.stream,
+  latency: cli.flags.latency,
+  undo: cli.flags.undo,
+})
+
+const bankFile = path.resolve(cli.flags.bank ?? defaultBankPath())
+const loaded = loadBank(bankFile)
+let { bank } = loaded
+if (cli.flags.tempo !== undefined) {
+  bank = { ...bank, tempo: clampTempo(cli.flags.tempo) }
+}
+
+if (cli.flags.pattern !== undefined) {
+  bank = { ...bank, current: cli.flags.pattern - 1 }
+}
+
+const notices: string[] = [...settingsProblems]
+if (loaded.problem !== undefined) {
+  notices.push(loaded.problem)
+}
+
+/**
+Write the current pattern, `--loops` times through. `replace` false
+refuses to write over a file that's there.
+*/
+const writeExport = (
+  file: string,
+  current: Bank,
+  { replace = false, loops = cli.flags.loops } = {}
+) => {
+  const data =
+    exportFormat(file) === 'mid'
+      ? patternToMidi(current, {
+          loops,
+          name: `tBass pattern ${current.current + 1}`,
+        })
+      : patternToWav(current, { loops })
+  fs.writeFileSync(file, data, { flag: replace ? 'w' : 'wx' })
+}
+
+if (cli.input[0] === 'export') {
+  const file = path.resolve(
+    cli.input[1] ?? `tbass-pattern-${bank.current + 1}-${timestamp()}.wav`
+  )
+  if (exportFormat(file) === undefined) {
+    fail(
+      `Can't export to ${path.basename(file)}: tBass writes .wav or .mid files.`
+    )
+  }
+
+  if (!cli.flags.force && fs.existsSync(file)) {
+    fail(`${file} already exists. Add --force to replace it.`)
+  }
+
+  try {
+    writeExport(file, bank, { replace: cli.flags.force })
+  } catch (error) {
+    fail(`Couldn't write ${file}: ${(error as Error).message}`)
+  }
+
+  console.log(`Wrote pattern ${bank.current + 1} to ${file}`)
+  process.exit(0)
+} else if (cli.input.length > 0) {
+  fail(`Unknown command "${cli.input[0]}". Run tbass --help.`)
+}
+
+/**
+Join tPiano, tDrums and tBand (`--sync`). Without them, play on its own.
+*/
+const joinSync = async (): Promise<SyncPort | undefined> => {
+  if (!cli.flags.sync) {
+    return undefined
+  }
+
+  try {
+    return await joinOthers(bank.tempo)
+  } catch {
+    notices.push("Sync: couldn't reach the other apps; playing on its own")
+    return undefined
+  }
+}
+
+const engine = new BassEngine(
+  SAMPLE_RATE,
+  () => bank.patterns[bank.current]!,
+  bank.sound
+)
+const [{ output, problems }, link] = await Promise.all([
+  openOutput(engine, {
+    prefer: options.output,
+    streamCommand: options.stream,
+    latency: options.latency,
+  }),
+  joinSync(),
+])
+if (output.kind !== 'stream' && problems.length > 0) {
+  notices.push(`Sound: ${problems.join('; ')}`)
+}
+
+let latestBank = bank
+const saveProblem = (error: Error) =>
+  `Couldn't save patterns to ${bankFile}: ${error.message}`
+// Replaced once the machine exists, to show the problem on screen.
+let showSaveProblem = (_message: string): void => undefined
+// Saves a moment after a change, and on quit. A file that couldn't be read
+// or copied aside is left alone.
+const saver = new Autosaver({
+  file: bankFile,
+  content: () => (loaded.keepFile ? undefined : serializeBank(latestBank)),
+  saved: loaded.isNew ? undefined : serializeBank(bank),
+  onError(error) {
+    showSaveProblem(saveProblem(error))
+  },
+})
+
+const machine = new BassMachine({
+  bank,
+  engine,
+  output,
+  undo: options.undo,
+  sync: link,
+  onBankChange(next) {
+    latestBank = next
+    saver.change()
+  },
+})
+latestBank = machine.bank
+
+output.onProblem = (message) => {
+  machine.say(message, 30)
+}
+
+output.onNotice = (message) => {
+  machine.changed()
+  machine.say(message, 6)
+}
+
+showSaveProblem = (message) => {
+  machine.say(message, 30)
+}
+
+// Where the export key saves: the exportFolder setting, or the folder tBass
+// started in.
+const exportFolder = settings.exportFolder ?? process.cwd()
+
+/**
+The export key: the current pattern once through, as WAV and MIDI.
+*/
+const onExport = async (): Promise<string> => {
+  const current = machine.bank
+  // Two presses in the same second get their own files.
+  const base = freeExportBase(
+    `tbass-pattern-${current.current + 1}-${timestamp()}`,
+    ['wav', 'mid'],
+    (file) => fs.existsSync(path.resolve(exportFolder, file))
+  )
+  // The exportFolder setting may name a folder that isn't there yet.
+  await fs.promises.mkdir(exportFolder, { recursive: true })
+  writeExport(path.resolve(exportFolder, `${base}.wav`), current, { loops: 1 })
+  writeExport(path.resolve(exportFolder, `${base}.mid`), current, { loops: 1 })
+  return `Saved ${base}.wav and .mid in ${exportFolder}`
+}
+
+// Ink asks the terminal about key-release support as soon as it starts,
+// before its input hook switches the terminal to raw mode. Switching early
+// keeps the terminal's answer from being echoed onto the screen.
+if (process.stdin.isTTY) {
+  process.stdin.setRawMode(true)
+}
+
+const app = render(
+  <App
+    machine={machine}
+    notice={notices.length > 0 ? notices.join('\n') : undefined}
+    onExport={onExport}
+  />,
+  {
+    alternateScreen: true,
+    exitOnCtrlC: false,
+    kittyKeyboard: KITTY_KEYBOARD,
+    // Rewrite only the lines that changed: while playing, most of the
+    // screen stays as it was from one step to the next.
+    incrementalRendering: true,
+  }
+)
+
+const shutDown = (): boolean => {
+  machine.dispose()
+  output.close()
+  saver.close()
+  const { problem } = saver
+  if (problem === undefined) {
+    return true
+  }
+
+  try {
+    console.error(saveProblem(problem))
+  } catch {
+    // The terminal may already be gone.
+  }
+
+  return false
+}
+
+// Closing the terminal window or a kill sends these. Ink restores the
+// terminal on its own; save the patterns before the process ends.
+for (const [signal, code] of [
+  ['SIGHUP', 129],
+  ['SIGTERM', 143],
+] as const) {
+  process.once(signal, () => {
+    app.unmount()
+    process.exit(shutDown() ? code : 1)
+  })
+}
+
+await app.waitUntilExit()
+process.exit(shutDown() ? 0 : 1)

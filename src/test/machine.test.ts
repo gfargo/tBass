@@ -1,0 +1,157 @@
+import test from 'ava'
+import { createBank, line } from '../bank.js'
+import { emptyPattern } from '../pattern.js'
+import { makeMachine } from './helpers.js'
+
+const bankWith = (...lines: string[]) => {
+  const base = createBank()
+  return {
+    ...base,
+    tempo: 120,
+    patterns: base.patterns.map((_pattern, index) =>
+      lines[index] === undefined ? emptyPattern() : line(lines[index])
+    ),
+  }
+}
+
+test('stopped, a note key writes at the cursor and moves on', (t) => {
+  const { machine, changes } = makeMachine(bankWith())
+  machine.noteDown(40, true)
+  machine.noteUp(40)
+  machine.noteDown(43, false)
+  const { steps } = machine.pattern
+  t.deepEqual(steps[0], { on: true, note: 40, accent: true, slide: false })
+  t.is(steps[1]!.note, 43)
+  t.is(machine.getState().cursor, 2)
+  t.true(changes.length >= 2)
+})
+
+test('step, accent and slide toggle at the cursor', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.setCursor(5)
+  machine.toggleStep()
+  t.true(machine.pattern.steps[5]!.on)
+  machine.toggleAccent()
+  machine.toggleSlide()
+  t.true(machine.pattern.steps[5]!.accent)
+  t.true(machine.pattern.steps[5]!.slide)
+  machine.nudgePitch(12)
+  t.is(machine.pattern.steps[5]!.note, machine.keyNote(0) + 12)
+  machine.toggleStep()
+  t.false(machine.pattern.steps[5]!.on)
+})
+
+test('backspace takes back changes, newest first', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.noteDown(36, false)
+  machine.noteDown(38, false)
+  machine.takeBack()
+  t.false(machine.pattern.steps[1]!.on)
+  t.true(machine.pattern.steps[0]!.on)
+  machine.takeBack()
+  t.false(machine.pattern.steps[0]!.on)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
+})
+
+test('recording puts a note on the step being heard', (t) => {
+  const { machine, advance } = makeMachine(bankWith())
+  machine.toggleRecord()
+  t.true(machine.playing)
+  // 120 BPM: a step is 0.125 s. A little after step 3 starts.
+  advance(0.27)
+  machine.noteDown(41, false)
+  machine.noteUp(41)
+  // Just before step 6: it goes on step 6, not 5.
+  advance(0.33)
+  machine.noteDown(43, true)
+  t.true(machine.pattern.steps[2]!.on)
+  t.is(machine.pattern.steps[2]!.note, 41)
+  t.true(machine.pattern.steps[5]!.on)
+  t.true(machine.pattern.steps[5]!.accent)
+  t.is(machine.pattern.steps.filter((step) => step.on).length, 2)
+})
+
+test('playing without recording, notes are only heard', (t) => {
+  const { machine, advance } = makeMachine(bankWith())
+  machine.play()
+  advance(0.2)
+  machine.noteDown(41, false)
+  t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('a pattern picked while playing waits for the end of this one', (t) => {
+  const { machine, advance } = makeMachine(bankWith('c2 c2 c2 c2', 'g1 g1'))
+  machine.play()
+  advance(0.1)
+  machine.selectPattern(1)
+  t.is(machine.getState().queued, 1)
+  t.is(machine.bank.current, 0)
+  advance(0.5)
+  t.is(machine.bank.current, 1)
+  t.is(machine.getState().queued, undefined)
+})
+
+test('stopped, a pattern switch is at once; Shift copies', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2'))
+  machine.selectPattern(2)
+  t.is(machine.bank.current, 2)
+  machine.selectPattern(0)
+  machine.copyPatternTo(3)
+  t.is(machine.bank.current, 3)
+  t.deepEqual(machine.bank.patterns[3], machine.bank.patterns[0])
+})
+
+test('length, transpose and turning the pattern', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2 e2 f2'))
+  machine.changeLength(2)
+  t.is(machine.pattern.length, 6)
+  machine.transpose(12)
+  t.is(machine.pattern.steps[0]!.note, 48)
+  machine.rotate(1)
+  t.is(machine.pattern.steps[1]!.note, 48)
+  machine.clearPattern()
+  t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('knobs turn within range and reach the voice', (t) => {
+  const { machine, engine } = makeMachine(bankWith())
+  machine.turnKnob('cutoff', 5)
+  t.is(machine.bank.sound.cutoff, 1)
+  t.is(engine.voice.sound.cutoff, 1)
+  machine.turnKnob('cutoff', -0.25)
+  t.is(machine.bank.sound.cutoff, 0.75)
+  t.regex(machine.getState().message ?? '', /Cutoff/v)
+  machine.toggleWave()
+  t.is(engine.voice.sound.wave, 'square')
+})
+
+test('tempo and swing', (t) => {
+  const { machine, engine } = makeMachine(bankWith())
+  machine.changeTempo(5)
+  t.is(machine.bank.tempo, 125)
+  t.is(engine.tempo, 125)
+  machine.changeTempo(500)
+  t.is(machine.bank.tempo, 240)
+  machine.cycleSwing()
+  t.is(machine.bank.swing, 0.54)
+  t.is(engine.swing, 0.54)
+})
+
+test('the octave keys move where the note keys play', (t) => {
+  const { machine } = makeMachine(bankWith())
+  t.is(machine.keyNote(0), 36)
+  machine.changeOctave(1)
+  t.is(machine.keyNote(0), 48)
+  machine.changeOctave(-9)
+  t.is(machine.keyNote(0), 16)
+})
+
+test('the screen sees the step being heard', (t) => {
+  const { machine, advance } = makeMachine(bankWith('c2 . c2 .'))
+  machine.play()
+  advance(0.3)
+  t.is(machine.getState().step, 2)
+  machine.stop()
+  t.is(machine.getState().step, undefined)
+})

@@ -1,0 +1,389 @@
+import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
+import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
+import type { Key } from 'ink'
+import type { BassMachine } from '../machine.js'
+import { KNOB_BIG_STEP, KNOB_INFO, KNOB_STEP, KNOBS } from '../sound.js'
+import { noteOffset, sharedAction } from './keys.js'
+
+/**
+What the arrows do: ← → move the cursor (Shift: a beat), ↑ ↓ change the
+step's pitch (Shift: an octave).
+*/
+const ARROWS: Partial<Record<string, readonly ['cursor' | 'pitch', number]>> = {
+  left: ['cursor', -1],
+  right: ['cursor', 1],
+  up: ['pitch', 1],
+  down: ['pitch', -1],
+}
+
+export type ControlsState = {
+  readonly showHelp: boolean
+  readonly keyRelease: InputMode
+}
+
+export type ControlsOptions = {
+  readonly machine: BassMachine
+  readonly onExport?: () => string | Promise<string>
+  readonly onQuit?: () => void
+  readonly onSuspend?: () => void
+}
+
+/**
+Turns key presses into what tBass does. Note keys go through a key
+tracker, so a held key holds its note where the terminal reports key
+releases and is estimated where it doesn't. Knob keys turn on each press
+and each repeat, so holding one sweeps the knob.
+*/
+export class Controls {
+  private state: ControlsState
+  private readonly listeners = new Set<() => void>()
+  private readonly tracker: KeyTracker
+  /**
+  The note each held key started, and whether Shift was down.
+  */
+  private readonly held = new Map<string, number>()
+  private readonly accents = new Map<string, boolean>()
+  private exporting = false
+
+  constructor(private readonly options: ControlsOptions) {
+    this.tracker = new KeyTracker({
+      onDown: (char) => {
+        this.noteDown(char)
+      },
+      onUp: (char) => {
+        this.noteUp(char)
+      },
+    })
+    this.state = {
+      showHelp: false,
+      keyRelease: this.tracker.mode,
+    }
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  getState = (): ControlsState => this.state
+
+  dispose(): void {
+    this.tracker.releaseAll()
+    this.tracker.dispose()
+    this.listeners.clear()
+  }
+
+  /**
+  Ink's `useInput` arguments. Keys that reached the app in one read, as a
+  chord or while a frame was drawing, are taken one at a time.
+  */
+  handleInput(input: string, key: Key): void {
+    for (const [each, flags] of splitKeys(input, key)) {
+      this.handle(normalizeKey(each, flags))
+    }
+  }
+
+  /**
+  One key press, repeat or release.
+  */
+  handle(press: KeyPress): void {
+    const { machine } = this.options
+    const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
+    if (offset !== undefined && !this.state.showHelp) {
+      this.accents.set(press.char, press.shift)
+      this.tracker.handle(press.char, press.type)
+      this.syncMode()
+      return
+    }
+
+    if (press.type === 'release') {
+      return
+    }
+
+    if (press.type === undefined) {
+      this.tracker.noteLegacyInput()
+      this.syncMode()
+    }
+
+    const repeat = press.type === 'repeat'
+    const shared = sharedAction(press)
+    if (this.state.showHelp) {
+      if (shared === 'help' || shared === 'silence') {
+        this.set({ showHelp: false })
+      } else if (shared === 'quit') {
+        this.options.onQuit?.()
+      }
+
+      return
+    }
+
+    if (shared !== undefined) {
+      // Tempo keys may repeat; the rest act once per press.
+      if (repeat && shared !== 'tempoDown' && shared !== 'tempoUp') {
+        return
+      }
+
+      this.shared(shared, press)
+      return
+    }
+
+    // Knobs turn on every press and repeat, so holding sweeps.
+    for (const knob of KNOBS) {
+      const { down, up } = KNOB_INFO[knob]
+      if (press.char === down || press.char === up) {
+        const size = press.shift ? KNOB_BIG_STEP : KNOB_STEP
+        machine.turnKnob(knob, press.char === up ? size : -size)
+        return
+      }
+    }
+
+    const move = press.name === undefined ? undefined : ARROWS[press.name]
+    if (move !== undefined) {
+      const [kind, by] = move
+      const size = press.shift ? by * (kind === 'cursor' ? 4 : 12) : by
+      if (kind === 'cursor') {
+        machine.moveCursor(size)
+      } else {
+        machine.nudgePitch(size)
+      }
+
+      return
+    }
+
+    if (repeat) {
+      return
+    }
+
+    this.other(press)
+  }
+
+  private other(press: KeyPress): void {
+    const { machine } = this.options
+    if (/^[1-4]$/v.test(press.char)) {
+      const slot = Number(press.char) - 1
+      if (press.shift) {
+        machine.copyPatternTo(slot)
+      } else {
+        machine.selectPattern(slot)
+      }
+
+      return
+    }
+
+    switch (press.char) {
+      case '.': {
+        if (press.shift) {
+          machine.rotate(1)
+        } else {
+          machine.toggleStep()
+        }
+
+        break
+      }
+
+      case ',': {
+        if (press.shift) {
+          machine.rotate(-1)
+        } else {
+          machine.toggleAccent()
+        }
+
+        break
+      }
+
+      case ';': {
+        machine.toggleSlide()
+        break
+      }
+
+      case '[': {
+        if (press.shift) {
+          machine.transpose(-1)
+        } else {
+          machine.changeOctave(-1)
+        }
+
+        break
+      }
+
+      case ']': {
+        if (press.shift) {
+          machine.transpose(1)
+        } else {
+          machine.changeOctave(1)
+        }
+
+        break
+      }
+
+      case 'l': {
+        machine.changeLength(press.shift ? -1 : 1)
+        break
+      }
+
+      case 'a': {
+        machine.toggleWave()
+        break
+      }
+
+      case 'f': {
+        machine.cycleSwing()
+        machine.say(
+          `Swing ${Math.round(machine.bank.swing * 100)}%${machine.bank.swing === 0.5 ? ' (straight)' : ''}`
+        )
+        break
+      }
+
+      default: {
+        break
+      }
+    }
+  }
+
+  private shared(
+    action: NonNullable<ReturnType<typeof sharedAction>>,
+    press: KeyPress
+  ): void {
+    const { machine } = this.options
+    switch (action) {
+      case 'playStop': {
+        machine.togglePlay()
+        break
+      }
+
+      case 'record': {
+        machine.toggleRecord()
+        break
+      }
+
+      case 'takeBackNote': {
+        machine.takeBack()
+        break
+      }
+
+      case 'clear': {
+        machine.clearPattern()
+        break
+      }
+
+      case 'tempoDown': {
+        machine.changeTempo(press.shift ? -5 : -1)
+        break
+      }
+
+      case 'tempoUp': {
+        machine.changeTempo(press.shift ? 5 : 1)
+        break
+      }
+
+      case 'tapTempo': {
+        machine.tapTempo()
+        break
+      }
+
+      case 'click': {
+        machine.toggleClick()
+        break
+      }
+
+      case 'exportMidi': {
+        this.export()
+        break
+      }
+
+      case 'help': {
+        this.set({ showHelp: true })
+        break
+      }
+
+      case 'silence': {
+        this.tracker.releaseAll()
+        machine.silence()
+        break
+      }
+
+      case 'suspend': {
+        this.tracker.releaseAll()
+        this.options.onSuspend?.()
+        break
+      }
+
+      case 'quit': {
+        this.tracker.releaseAll()
+        this.options.onQuit?.()
+        break
+      }
+
+      // Neither is in tBass: it has no layers and no snap to a grid.
+      case 'takeBackLayer':
+      case 'quantize': {
+        break
+      }
+    }
+  }
+
+  private export(): void {
+    const { machine, onExport } = this.options
+    if (onExport === undefined) {
+      machine.say('Export is only in the full app')
+      return
+    }
+
+    if (this.exporting) {
+      return
+    }
+
+    this.exporting = true
+    machine.say('Exporting…', Infinity)
+    Promise.resolve(onExport())
+      .then((message) => {
+        machine.say(message, 8)
+      })
+      .catch((error: unknown) => {
+        machine.say(
+          `Export failed: ${error instanceof Error ? error.message : String(error)}`,
+          8
+        )
+      })
+      .finally(() => {
+        this.exporting = false
+      })
+  }
+
+  private noteDown(char: string): void {
+    const offset = noteOffset(char)
+    if (offset === undefined) {
+      return
+    }
+
+    const { machine } = this.options
+    const note = machine.keyNote(offset)
+    this.held.set(char, note)
+    machine.noteDown(note, this.accents.get(char) ?? false)
+  }
+
+  private noteUp(char: string): void {
+    const note = this.held.get(char)
+    if (note === undefined) {
+      return
+    }
+
+    this.held.delete(char)
+    this.options.machine.noteUp(note)
+  }
+
+  private syncMode(): void {
+    if (this.tracker.mode !== this.state.keyRelease) {
+      this.set({ keyRelease: this.tracker.mode })
+    }
+  }
+
+  private set(change: Partial<ControlsState>): void {
+    this.state = { ...this.state, ...change }
+    for (const listener of this.listeners) {
+      listener()
+    }
+  }
+}

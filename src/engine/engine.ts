@@ -1,0 +1,375 @@
+import { clickSounds } from '@gfargo/tsoundkit/click'
+import {
+  GATE,
+  STEPS_PER_BAR,
+  STEPS_PER_BEAT,
+  type Pattern,
+  type Step,
+} from '../pattern.js'
+import { DEFAULT_SOUND, type Sound } from '../sound.js'
+import { BassVoice } from './voice.js'
+
+export const CHANNELS = 2
+
+/**
+The tempos a line can play at.
+*/
+export const MIN_TEMPO = 40
+export const MAX_TEMPO = 240
+export const DEFAULT_TEMPO = 120
+
+export const clampTempo = (tempo: number): number =>
+  Math.min(MAX_TEMPO, Math.max(MIN_TEMPO, Math.round(tempo * 10) / 10))
+
+/**
+Swing, as the share of a pair of steps the first one gets: 50% is straight.
+*/
+export const SWINGS = [0.5, 0.54, 0.58, 0.62, 0.66] as const
+
+/**
+A step that started playing: which, when (engine frame) and where in the
+bar.
+*/
+export type StepStart = {
+  readonly frame: number
+  /**
+  The step in the pattern.
+  */
+  readonly index: number
+  /**
+  Steps since play started.
+  */
+  readonly count: number
+}
+
+type Event = { frame: number; run: () => void }
+
+/**
+The whole instrument behind the stream: the step sequencer, the bass voice
+and the click. The sequencer runs inside `render`, so every step lands on
+its exact frame however busy the screen is, and a knob turned while it
+plays is heard on the next few milliseconds of sound.
+*/
+export class BassEngine {
+  /**
+  The next frame `render` produces.
+  */
+  frame = 0
+  readonly voice: BassVoice
+  click = false
+  clickVolume = 0.55
+  /**
+  The pattern to play, read at each step so edits are heard at once.
+  */
+  pattern: () => Pattern
+  /**
+  Asked at the end of each pass of the pattern: switch to another one.
+  */
+  onPatternEnd?: () => void
+  /**
+  Each step as it starts, for the screen and for recording.
+  */
+  readonly started: StepStart[] = []
+  private tempoValue = DEFAULT_TEMPO
+  swing = 0.5
+  private playingValue = false
+  /**
+  The next grid line (unswung) and the step that starts there.
+  */
+  private nextLine = 0
+  private nextIndex = 0
+  private nextCount = 0
+  /**
+  The voice is held over from a step that slides.
+  */
+  private holding = false
+  private events: Event[] = []
+  private readonly clicks: { high: Float32Array; low: Float32Array }
+  private clickVoices: Array<{ sound: Float32Array; at: number }> = []
+  private mono = new Float32Array(2048)
+  /**
+  A note held from the keyboard, for which no step should be cut off.
+  */
+  private live: number | undefined
+
+  constructor(
+    readonly sampleRate: number,
+    pattern: () => Pattern,
+    sound: Sound = DEFAULT_SOUND
+  ) {
+    this.voice = new BassVoice(sampleRate)
+    this.voice.sound = sound
+    this.pattern = pattern
+    this.clicks = clickSounds(sampleRate)
+  }
+
+  get tempo(): number {
+    return this.tempoValue
+  }
+
+  /**
+  Frames in one step at the tempo.
+  */
+  get stepFrames(): number {
+    return (60 / this.tempoValue / STEPS_PER_BEAT) * this.sampleRate
+  }
+
+  get playing(): boolean {
+    return this.playingValue
+  }
+
+  /**
+  The step that started last, if playing.
+  */
+  get current(): StepStart | undefined {
+    return this.playingValue ? this.started.at(-1) : undefined
+  }
+
+  /**
+  Change the tempo, keeping the place in the current step.
+  */
+  setTempo(tempo: number): void {
+    const next = clampTempo(tempo)
+    if (this.playingValue) {
+      const left = (this.nextLine - this.frame) / this.stepFrames
+      this.tempoValue = next
+      this.nextLine = this.frame + Math.max(0, left) * this.stepFrames
+    } else {
+      this.tempoValue = next
+    }
+  }
+
+  /**
+  Start the pattern from step 1 at `frame`.
+  */
+  start(frame = this.frame, index = 0): void {
+    this.playingValue = true
+    this.nextLine = Math.max(frame, this.frame)
+    this.nextIndex = index
+    this.nextCount = 0
+    this.holding = false
+    this.started.length = 0
+  }
+
+  stop(): void {
+    this.playingValue = false
+    this.events = []
+    this.holding = false
+    if (this.live === undefined) {
+      this.voice.noteOff()
+    }
+  }
+
+  /**
+  Move the step grid so a bar starts at `frame`, for keeping in time with
+  other apps. Steps keep their place in the pattern; only when the grid is
+  more than half a step out does the bar's first step move too.
+  */
+  alignBar(frame: number): void {
+    if (!this.playingValue) {
+      return
+    }
+
+    const step = this.stepFrames
+    // The grid line nearest the next one, and where it falls in the bar.
+    const lines = Math.round((this.nextLine - frame) / step)
+    this.nextLine = Math.max(this.frame, frame + lines * step)
+    const inBar = ((lines % STEPS_PER_BAR) + STEPS_PER_BAR) % STEPS_PER_BAR
+    const off = inBar - (this.nextCount % STEPS_PER_BAR)
+    if (off === 0) {
+      return
+    }
+
+    // The pattern moves with the bar, so its first step stays on the bar.
+    const { length } = this.pattern()
+    this.nextCount = this.nextCount + off < 0 ? inBar : this.nextCount + off
+    this.nextIndex = (((this.nextIndex + off) % length) + length) % length
+  }
+
+  /**
+  A note from the keyboard: play `note` at `frame` until `noteUp`.
+  */
+  noteDown(note: number, accent: boolean, frame = this.frame): void {
+    this.schedule(frame, () => {
+      this.live = note
+      if (this.voice.sounding && this.holding) {
+        this.voice.slideTo(note, accent)
+      } else {
+        this.voice.noteOn(note, accent)
+      }
+    })
+  }
+
+  noteUp(note: number, frame = this.frame): void {
+    this.schedule(frame, () => {
+      if (this.live !== note) {
+        return
+      }
+
+      this.live = undefined
+      this.voice.noteOff()
+    })
+  }
+
+  /**
+  Everything quiet now: the voice and anything waiting.
+  */
+  silence(): void {
+    this.events = []
+    this.live = undefined
+    this.holding = false
+    this.voice.silence()
+    this.clickVoices = []
+  }
+
+  private schedule(frame: number, run: () => void): void {
+    const at = Math.max(this.frame, Math.round(frame))
+    let index = this.events.length
+    while (index > 0 && this.events[index - 1]!.frame > at) {
+      index--
+    }
+
+    this.events.splice(index, 0, { frame: at, run })
+  }
+
+  /**
+  A grid line is reached: play its step, with swing on every second one.
+  */
+  private line(): void {
+    const pattern = this.pattern()
+    if (this.nextIndex >= pattern.length) {
+      this.nextIndex = 0
+    }
+
+    if (this.nextIndex === 0 && this.nextCount > 0) {
+      this.onPatternEnd?.()
+      // The pattern-end call may have stopped play.
+      if (!this.playingValue) {
+        return
+      }
+    }
+
+    const at = this.nextLine
+    const index = this.nextIndex
+    const count = this.nextCount
+    const swung =
+      count % 2 === 1 ? at + (this.swing - 0.5) * 2 * this.stepFrames : at
+    this.schedule(swung, () => {
+      this.playStep(index, count)
+    })
+    if (this.click && count % STEPS_PER_BEAT === 0) {
+      const sound =
+        count % STEPS_PER_BAR === 0 ? this.clicks.high : this.clicks.low
+      this.clickVoices.push({ sound, at: Math.round(at) - this.frame })
+    }
+
+    this.nextLine += this.stepFrames
+    this.nextCount++
+    this.nextIndex = (index + 1) % Math.max(1, this.pattern().length)
+  }
+
+  private playStep(index: number, count: number): void {
+    const pattern = this.pattern()
+    const step: Step | undefined =
+      index < pattern.length ? pattern.steps[index] : undefined
+    this.started.push({ frame: this.frame, index, count })
+    if (this.started.length > 64) {
+      this.started.splice(0, this.started.length - 64)
+    }
+
+    // A key held down plays over the line.
+    if (this.live !== undefined) {
+      return
+    }
+
+    if (!step?.on) {
+      if (this.holding) {
+        this.voice.noteOff()
+        this.holding = false
+      }
+
+      return
+    }
+
+    if (this.holding) {
+      this.voice.slideTo(step.note, step.accent)
+    } else {
+      this.voice.noteOn(step.note, step.accent)
+    }
+
+    this.holding = step.slide
+    if (!step.slide) {
+      this.schedule(this.frame + GATE * this.stepFrames, () => {
+        if (!this.holding && this.live === undefined) {
+          this.voice.noteOff()
+        }
+      })
+    }
+  }
+
+  private renderVoice(offset: number, count: number): void {
+    this.voice.render(this.mono, offset, count)
+  }
+
+  /**
+  The next `frames` frames, interleaved stereo.
+  */
+  render(frames: number): Float32Array {
+    if (this.mono.length < frames) {
+      this.mono = new Float32Array(frames)
+    }
+
+    const { mono } = this
+    mono.fill(0, 0, frames)
+    const from = this.frame
+    const to = from + frames
+    let cursor = from
+    for (;;) {
+      const lineAt = this.playingValue
+        ? Math.max(cursor, Math.ceil(this.nextLine))
+        : Infinity
+      const eventAt = this.events[0]?.frame ?? Infinity
+      const next = Math.min(lineAt, eventAt)
+      if (next >= to) {
+        break
+      }
+
+      this.renderVoice(cursor - from, next - cursor)
+      cursor = next
+      this.frame = cursor
+      if (lineAt <= eventAt) {
+        this.line()
+      } else {
+        this.events.shift()!.run()
+      }
+    }
+
+    this.renderVoice(cursor - from, to - cursor)
+    this.frame = to
+
+    // The click, on top.
+    const kept: typeof this.clickVoices = []
+    for (const voice of this.clickVoices) {
+      const start = Math.max(0, voice.at)
+      const end = Math.min(frames, voice.at + voice.sound.length)
+      for (let index = start; index < end; index++) {
+        mono[index]! += voice.sound[index - voice.at]! * this.clickVolume
+      }
+
+      voice.at -= frames
+      if (voice.at + voice.sound.length > 0) {
+        kept.push(voice)
+      }
+    }
+
+    this.clickVoices = kept
+
+    const output = new Float32Array(frames * CHANNELS)
+    for (let index = 0; index < frames; index++) {
+      output[index * 2] = mono[index]!
+      output[index * 2 + 1] = mono[index]!
+    }
+
+    return output
+  }
+}

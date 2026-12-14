@@ -1,0 +1,111 @@
+import {
+  formatBinding,
+  keyMap,
+  matchesBinding,
+  type ActionKeys,
+  type KeyMap,
+  type SharedAction,
+} from '@gfargo/tsoundkit/keymap'
+import type { KeyPress } from '@gfargo/tsoundkit/keys'
+import { KNOB_INFO, KNOBS } from '../sound.js'
+
+/**
+The keys tBass shares with tPiano, tDrums and tBand, from tSoundKit's key
+map, with tBass's changes:
+
+- Backspace takes back the last note written, as it takes back the last
+  note in the other apps. tBass has no layers, so Shift+Backspace and
+  Delete do nothing of their own.
+- There's no snap to a grid: every note is on a step already, so 8 is
+  free.
+- Letters play notes, as in tPiano and tBand, so the click, tap and export
+  stay on the shared 5, 0 and 9.
+*/
+export const KEYS = keyMap({
+  record: { label: 'record what you play' },
+  playStop: { label: 'play / stop' },
+  takeBackNote: {
+    keys: [{ name: 'backspace', shift: false }],
+    label: 'take back the last change',
+  },
+  takeBackLayer: undefined,
+  clear: { label: 'clear the pattern' },
+  tempoDown: { label: 'tempo down (Shift: 5)' },
+  tempoUp: { label: 'tempo up (Shift: 5)' },
+  tapTempo: { label: 'tap the tempo' },
+  click: { label: 'click on / off' },
+  quantize: undefined,
+  exportMidi: { label: 'export WAV and MIDI' },
+  help: { label: 'this help' },
+  silence: { label: 'silence, or close help' },
+  suspend: { label: 'suspend (fg comes back)' },
+  quit: { label: 'quit (saves patterns)' },
+})
+
+/**
+The note keys, a semitone apart from C: the bottom letter row for the
+naturals and the row above for the sharps, as on a piano.
+*/
+export const NOTE_KEYS = 'zsxdcvgbhnjm'
+
+export const noteOffset = (char: string): number | undefined => {
+  const index = NOTE_KEYS.indexOf(char)
+  return index === -1 || char.length !== 1 ? undefined : index
+}
+
+const chars = (text: string, shift?: boolean) =>
+  [...text].map((char) => ({ char, shift }))
+
+/**
+The keys only tBass has, for checking that none lands on a shared one.
+*/
+export const APP_KEYS: Record<string, ActionKeys> = {
+  notes: { keys: chars(NOTE_KEYS), label: 'play a note (Shift: accent)' },
+  octave: { keys: chars('[]', false), label: 'octave down / up' },
+  transpose: { keys: chars('[]', true), label: 'transpose the pattern' },
+  patterns: { keys: chars('1234'), label: 'pick or copy a pattern' },
+  knobs: {
+    keys: KNOBS.flatMap((knob) =>
+      chars(`${KNOB_INFO[knob].down}${KNOB_INFO[knob].up}`)
+    ),
+    label: 'turn a knob',
+  },
+  wave: { keys: chars('a'), label: 'saw / square' },
+  swing: { keys: chars('f'), label: 'swing' },
+  length: { keys: chars('l'), label: 'pattern length' },
+  step: { keys: chars('.', false), label: 'step on / off' },
+  accent: { keys: chars(',', false), label: 'accent' },
+  slide: { keys: chars(';'), label: 'slide' },
+  rotate: { keys: chars(',.', true), label: 'turn the pattern' },
+  move: {
+    keys: [
+      { name: 'up' },
+      { name: 'down' },
+      { name: 'left' },
+      { name: 'right' },
+    ],
+    label: 'move, pitch',
+  },
+}
+
+/**
+The shared action a key press stands for, if any.
+*/
+export const sharedAction = (press: KeyPress): SharedAction | undefined => {
+  for (const [action, { keys }] of Object.entries(KEYS)) {
+    if (keys.some((binding) => matchesBinding(binding, press))) {
+      return action as SharedAction
+    }
+  }
+
+  return undefined
+}
+
+/**
+How the help writes a shared action's keys: `-`, `Enter`.
+*/
+export const keysFor = (action: keyof KeyMap): string =>
+  (KEYS[action]?.keys ?? []).map((binding) => formatBinding(binding)).join(', ')
+
+export const labelFor = (action: keyof KeyMap): string =>
+  KEYS[action]?.label ?? ''

@@ -1,0 +1,194 @@
+# tBass
+
+[![npm](https://img.shields.io/npm/v/@gfargo/tbass)](https://www.npmjs.com/package/@gfargo/tbass)
+[![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org)
+[![Built with Ink](https://img.shields.io/badge/built%20with-Ink-7c3aed)](https://github.com/vadimdemedes/ink)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+A bass synth for your terminal, built with TypeScript, React and [Ink](https://github.com/vadimdemedes/ink).
+
+Write a bass line on a step grid, with a pitch, an accent and a slide on every step, then sweep the filter while it plays. tBass makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano and tBand.
+
+![tBass playing a pattern while the cutoff is swept up](media/tbass-sweep.gif)
+
+- **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
+- **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
+- **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive
+- **Recording** that puts the notes you play on the step you heard
+- **Swing, tap tempo and a click**, on the same keys as the other apps
+- **WAV and MIDI export**, from inside the app or the command line
+- **Plays in time with tDrums, tPiano and tBand** with `--sync`
+
+## Install
+
+tBass needs Node.js 22 or newer.
+
+```bash
+npx @gfargo/tbass
+# or
+npm install --global @gfargo/tbass
+tbass
+```
+
+For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew install sox`, `apt install sox` or `winget install sox`). See [Sound](#sound).
+
+## Playing
+
+Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is C♯, `X` is D, up to `M` for B. Hold `Shift` for an accent. `[` and `]` move the keys an octave down or up.
+
+![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.png)
+
+| Keys                          | What they do                                            |
+| ----------------------------- | ------------------------------------------------------- |
+| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                           |
+| `[` `]`                       | Octave down / up                                        |
+| `Space`                       | Play or stop the pattern                                |
+| `Enter`                       | Record what you play into the pattern                   |
+| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                          |
+| `F` / `5`                     | Swing / click                                           |
+| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there |
+| `←` `→` (`Shift`: a beat)     | Move the cursor                                         |
+| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                 |
+| `.` / `,` / `;`               | Step on or off / accent / slide                         |
+| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                |
+| `<` `>`                       | Turn the pattern a step earlier / later                 |
+| `{` `}`                       | Transpose the pattern a semitone                        |
+| `Backspace`                   | Take back the last change                               |
+| `\`                           | Clear the pattern                                       |
+| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further) |
+| `A`                           | Saw or square wave                                      |
+| `9`                           | Export the pattern as WAV and MIDI                      |
+| `?`                           | Show or hide the help (`Page Up` / `Page Down`: pages)  |
+| `Esc`                         | Silence, or close the help                              |
+| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)              |
+| `Ctrl+C`                      | Quit (your patterns are saved)                          |
+
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` do the same thing in each.
+
+### The grid
+
+Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
+
+Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow.
+
+### Recording
+
+Press `Enter` to record, then `Space` to play. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
+
+![Recording a line into pattern 4](media/tbass-recording.png)
+
+### Sound
+
+The five knobs shape one voice:
+
+- **Cutoff** sets where the filter closes, from 40 Hz to 8 kHz.
+- **Resonance** makes the filter ring at the cutoff. Near the top it sings.
+- **Env mod** is how far each note opens the filter above the cutoff.
+- **Decay** is how fast the filter falls back, from 50 ms to 2 s.
+- **Drive** pushes the voice into a soft clip.
+
+Hold a knob's key to sweep it while the pattern plays. The bars show where each knob sits, and the cutoff bar marks where the filter is right now as notes open it. The sound is saved with your patterns.
+
+Press `?` at any time for the full list of keys.
+
+![The tBass help screen](media/tbass-help.png)
+
+## Options
+
+```text
+--tempo, -t      Tempo in BPM
+--pattern, -p    Pattern to start on, 1-4
+--bank           Where patterns are saved
+--output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
+--stream         Custom command that plays raw audio from stdin
+--latency        Output latency in seconds, to line up recorded notes
+--undo           Changes Backspace can take back, 0-1000 (default 50)
+--sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
+--loops          With export: how many times to play the pattern, 1-64 (default 1)
+--force          With export: replace the file if it already exists
+```
+
+Your four patterns, the tempo, the swing and the sound are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass keeps it as `patterns.json.bak`, says so, and starts with the starter patterns.
+
+### Settings
+
+To skip typing the same flags every time, put them in `settings.json` in the same folder:
+
+```json
+{
+  "output": "sox",
+  "latency": 0.062,
+  "exportFolder": "~/Music"
+}
+```
+
+| Key            | Same as     | Value                                                             |
+| -------------- | ----------- | ----------------------------------------------------------------- |
+| `output`       | `--output`  | A player name, or `none`                                          |
+| `stream`       | `--stream`  | A command that plays raw audio from stdin                         |
+| `latency`      | `--latency` | Output latency in seconds                                         |
+| `undo`         | `--undo`    | Changes `Backspace` can take back, 0 to 1000                      |
+| `exportFolder` |             | Where the export key saves (the folder you started in unless set) |
+
+Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream` and `latency` keys from their own folders.
+
+### Exporting
+
+```bash
+tbass export line.wav             # render the current pattern
+tbass export line.wav --loops 4   # play it four times
+tbass export line.mid             # a MIDI track for your DAW
+```
+
+The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. `9` inside tBass writes both files next to where you started it, or in the `exportFolder` setting's folder, with a new name each time.
+
+### Playing with tDrums, tPiano and tBand
+
+Start tBass with `--sync`, and [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) or [tBand](https://github.com/gfargo/tBand) with `--sync` in another terminal, and they play on one beat:
+
+```bash
+tdrums --sync   # in one terminal
+tbass --sync    # in another
+```
+
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. A tempo change in any app reaches all of them. The apps link on the same computer, for the same user.
+
+## Key releases and your terminal
+
+tBass uses the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) to learn when you let go of a note, so a held note sounds as long as you hold it. kitty, Ghostty, foot, Alacritty, WezTerm (with `enable_kitty_keyboard = true`), iTerm2 3.5 or newer, Windows Terminal 1.25 or newer and VS Code's terminal report releases. Everywhere else, every note still plays; tBass estimates the release from your keyboard's auto-repeat, and the header says "releases estimated".
+
+Set `NO_COLOR` to draw without colors. The playing step then shows in reverse video and the cursor is underlined.
+
+## Sound
+
+tBass mixes its own audio and streams it to one long-running player, so every step lands on time. It looks for one of these on your `PATH`:
+
+- `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
+- `play` from SoX, or `ffplay`, anywhere
+
+To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
+
+```bash
+tbass --stream "pacat --raw --format=s16le --rate={rate} --channels={channels}"
+```
+
+If recorded notes land a little late, set your output's delay with `--latency 0.05`, or as `latency` in your [settings file](#settings).
+
+## Development
+
+```bash
+yarn install
+yarn build    # compile to dist
+yarn dev      # recompile on change
+yarn test     # build, then run the tests
+yarn lint     # prettier and xo
+```
+
+- `src/pattern.ts` holds patterns and the edits on them; `src/bank.ts` saves and loads them.
+- `src/engine` is the sound: `voice.ts` is the bass voice and `engine.ts` is the sequencer, which renders every note on its exact sample.
+- `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
+- Key press and release, the shared key map, settings, sync, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
+
+## License
+
+MIT © gfargo

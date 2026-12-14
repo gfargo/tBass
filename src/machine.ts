@@ -1,0 +1,693 @@
+import { TapTempo } from '@gfargo/tsoundkit/tempo'
+import { UndoHistory } from '@gfargo/tsoundkit/undo'
+import { PATTERN_SLOTS, type Bank } from './bank.js'
+import {
+  type BassEngine,
+  clampTempo,
+  MAX_TEMPO,
+  MIN_TEMPO,
+  SWINGS,
+} from './engine/engine.js'
+import type { AudioOutput } from './output.js'
+import {
+  clampLength,
+  clampNote,
+  emptyPattern,
+  HIGHEST_NOTE,
+  LOWEST_NOTE,
+  MAX_STEPS,
+  noteName,
+  rotate,
+  setStep,
+  transpose,
+  type Pattern,
+  type Step,
+} from './pattern.js'
+import {
+  clampKnob,
+  KNOB_INFO,
+  knobText,
+  type Knob,
+  type Sound,
+} from './sound.js'
+import { BassSync, type SyncPort } from './sync.js'
+
+/**
+The octaves the note keys can play in: the key Z is C of this octave.
+*/
+export const MIN_OCTAVE = 0
+export const MAX_OCTAVE = 4
+export const DEFAULT_OCTAVE = 2
+
+/**
+What the screen draws.
+*/
+export type MachineState = {
+  readonly bank: Bank
+  readonly playing: boolean
+  readonly recording: boolean
+  /**
+  The step being heard, while playing.
+  */
+  readonly step: number | undefined
+  readonly cursor: number
+  readonly octave: number
+  readonly click: boolean
+  /**
+  The pattern that plays next, when one is waiting for this one to end.
+  */
+  readonly queued: number | undefined
+  readonly message: string | undefined
+  readonly outputName: string
+  /**
+  The filter's cutoff as heard now, envelope included, 0 to 1 on the
+  cutoff knob's scale.
+  */
+  readonly filter: number
+  readonly sync: string | undefined
+}
+
+type Recorded = {
+  readonly pattern: number
+  readonly index: number
+  readonly before: Step
+}
+
+export type MachineOptions = {
+  readonly bank: Bank
+  readonly engine: BassEngine
+  readonly output: AudioOutput
+  /**
+  Called after every change to the bank, to save it.
+  */
+  readonly onBankChange?: (bank: Bank) => void
+  readonly undo?: number
+  readonly sync?: SyncPort
+  /**
+  How often to look at where the line is while it plays, in ms.
+  */
+  readonly pollMs?: number
+  readonly now?: () => number
+}
+
+const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
+
+/**
+The whole of tBass apart from the screen: the bank of patterns, the engine
+that plays them, the cursor, recording, the knobs and the link to the other
+apps. The screen reads `getState` and calls the methods; the methods never
+draw.
+*/
+export class BassMachine {
+  readonly engine: BassEngine
+  readonly output: AudioOutput
+  private bankValue: Bank
+  private recordingValue = false
+  private cursorValue = 0
+  private octaveValue = DEFAULT_OCTAVE
+  private queuedValue: number | undefined
+  private messageValue: string | undefined
+  private messageTimer: ReturnType<typeof setTimeout> | undefined
+  private state: MachineState
+  private readonly listeners = new Set<() => void>()
+  private readonly history: UndoHistory<Recorded>
+  private readonly taps = new TapTempo({ min: MIN_TEMPO, max: MAX_TEMPO })
+  private readonly onBankChange?: (bank: Bank) => void
+  private readonly poll: ReturnType<typeof setInterval> | undefined
+  private readonly now: () => number
+  private sync: BassSync | undefined
+  private lastStep: number | undefined
+  private lastFilter = 0
+
+  constructor(options: MachineOptions) {
+    this.bankValue = options.bank
+    this.engine = options.engine
+    this.output = options.output
+    this.onBankChange = options.onBankChange
+    this.history = new UndoHistory(options.undo)
+    this.now = options.now ?? (() => performance.now() / 1000)
+    this.engine.pattern = () => this.pattern
+    this.engine.voice.sound = this.bankValue.sound
+    this.engine.setTempo(this.bankValue.tempo)
+    this.engine.swing = this.bankValue.swing
+    this.engine.onPatternEnd = () => {
+      this.patternEnded()
+    }
+
+    if (options.sync) {
+      this.sync = new BassSync(this, options.sync)
+    }
+
+    this.state = this.makeState()
+    if (options.pollMs === 0) {
+      return
+    }
+
+    this.poll = setInterval(() => {
+      this.tick()
+    }, options.pollMs ?? 15)
+    this.poll.unref?.()
+  }
+
+  get bank(): Bank {
+    return this.bankValue
+  }
+
+  get pattern(): Pattern {
+    return this.bankValue.patterns[this.bankValue.current]!
+  }
+
+  get playing(): boolean {
+    return this.engine.playing
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  getState = (): MachineState => this.state
+
+  /**
+  Look at where the line is, and redraw if the heard step or the filter
+  moved.
+  */
+  tick(): void {
+    const step = this.heardStep()
+    const filter = this.filterPosition()
+    if (
+      step === this.lastStep &&
+      !(Math.abs(filter - this.lastFilter) > 0.01)
+    ) {
+      return
+    }
+
+    this.lastStep = step
+    this.lastFilter = filter
+    this.changed()
+  }
+
+  // Transport
+
+  togglePlay(): void {
+    if (this.playing) {
+      this.stop()
+    } else {
+      this.play()
+    }
+  }
+
+  play(): void {
+    if (this.playing) {
+      return
+    }
+
+    const start = this.sync?.startFrame() ?? this.output.playFrame()
+    this.engine.start(start)
+    this.changed()
+  }
+
+  stop(): void {
+    this.engine.stop()
+    this.recordingValue = false
+    if (this.queuedValue !== undefined) {
+      this.selectNow(this.queuedValue)
+    }
+
+    this.changed()
+  }
+
+  /**
+  Record: notes played while the line runs land on the step heard. From a
+  stop, this starts the line too.
+  */
+  toggleRecord(): void {
+    this.recordingValue = !this.recordingValue
+    if (this.recordingValue && !this.playing) {
+      this.play()
+    }
+
+    this.say(
+      this.recordingValue
+        ? 'Recording: notes you play land on the step you hear'
+        : undefined
+    )
+  }
+
+  silence(): void {
+    this.engine.silence()
+    this.say(undefined)
+  }
+
+  // Tempo, swing, click
+
+  changeTempo(by: number): void {
+    this.setTempo(this.bankValue.tempo + by)
+  }
+
+  setTempo(tempo: number, { remote = false } = {}): void {
+    const next = clampTempo(tempo)
+    if (next === this.bankValue.tempo) {
+      return
+    }
+
+    this.engine.setTempo(next)
+    this.update({ ...this.bankValue, tempo: next })
+    if (!remote) {
+      this.sync?.tempoChanged(next)
+    }
+  }
+
+  tapTempo(): void {
+    const tempo = this.taps.tap(this.now())
+    if (tempo === undefined) {
+      this.say('Tap again to set the tempo')
+      return
+    }
+
+    this.setTempo(tempo)
+    this.say(`Tempo ${roundTempo(this.bankValue.tempo)} from your taps`)
+  }
+
+  cycleSwing(): void {
+    const index = SWINGS.indexOf(
+      this.bankValue.swing as (typeof SWINGS)[number]
+    )
+    const swing = SWINGS[(index + 1) % SWINGS.length]!
+    this.engine.swing = swing
+    this.update({ ...this.bankValue, swing })
+  }
+
+  toggleClick(): void {
+    this.engine.click = !this.engine.click
+    this.say(this.engine.click ? 'Click on' : 'Click off')
+  }
+
+  // Patterns
+
+  /**
+  Play pattern `slot` (0-3): at once when stopped, else when the one
+  playing comes round to its start. Picking the waiting one again plays it
+  now.
+  */
+  selectPattern(slot: number): void {
+    if (slot < 0 || slot >= PATTERN_SLOTS) {
+      return
+    }
+
+    if (!this.playing || this.queuedValue === slot) {
+      this.queuedValue = undefined
+      this.selectNow(slot)
+      this.changed()
+      return
+    }
+
+    if (slot === this.bankValue.current) {
+      this.queuedValue = undefined
+    } else {
+      this.queuedValue = slot
+    }
+
+    this.changed()
+  }
+
+  /**
+  Copy the pattern here into slot `slot`, and go there.
+  */
+  copyPatternTo(slot: number): void {
+    if (slot < 0 || slot >= PATTERN_SLOTS || slot === this.bankValue.current) {
+      return
+    }
+
+    const patterns = [...this.bankValue.patterns]
+    patterns[slot] = this.pattern
+    this.update({ ...this.bankValue, patterns })
+    this.say(`Copied pattern ${this.bankValue.current + 1} to ${slot + 1}`)
+    this.selectPattern(slot)
+  }
+
+  private selectNow(slot: number): void {
+    this.queuedValue = undefined
+    if (slot === this.bankValue.current) {
+      return
+    }
+
+    this.cursorValue = Math.min(
+      this.cursorValue,
+      this.bankValue.patterns[slot]!.length - 1
+    )
+    this.update({ ...this.bankValue, current: slot })
+  }
+
+  private patternEnded(): void {
+    if (this.queuedValue === undefined) {
+      return
+    }
+
+    this.selectNow(this.queuedValue)
+    this.changed()
+  }
+
+  // Editing
+
+  moveCursor(by: number): void {
+    const { length } = this.pattern
+    this.cursorValue = (((this.cursorValue + by) % length) + length) % length
+    this.changed()
+  }
+
+  setCursor(index: number): void {
+    this.cursorValue = Math.min(Math.max(0, index), this.pattern.length - 1)
+    this.changed()
+  }
+
+  toggleStep(): void {
+    const step = this.pattern.steps[this.cursorValue]!
+    this.editStep(this.cursorValue, { on: !step.on })
+  }
+
+  toggleAccent(): void {
+    const step = this.pattern.steps[this.cursorValue]!
+    this.editStep(this.cursorValue, {
+      accent: !step.accent,
+      on: true,
+    })
+  }
+
+  toggleSlide(): void {
+    const step = this.pattern.steps[this.cursorValue]!
+    this.editStep(this.cursorValue, { slide: !step.slide, on: true })
+  }
+
+  /**
+  Move the note at the cursor up or down, and play it.
+  */
+  nudgePitch(semitones: number): void {
+    const step = this.pattern.steps[this.cursorValue]!
+    const note = clampNote(step.note + semitones)
+    this.editStep(this.cursorValue, { note, on: true })
+    this.audition(note, step.accent)
+  }
+
+  changeLength(by: number): void {
+    const length = clampLength(this.pattern.length + by)
+    if (length === this.pattern.length) {
+      return
+    }
+
+    this.replacePattern({ ...this.pattern, length })
+    this.cursorValue = Math.min(this.cursorValue, length - 1)
+    this.say(`Pattern length ${length} steps`)
+  }
+
+  rotate(by: number): void {
+    this.replacePattern(rotate(this.pattern, by))
+    this.cursorValue =
+      (this.cursorValue + by + this.pattern.length) % this.pattern.length
+    this.changed()
+  }
+
+  transpose(semitones: number): void {
+    const before = this.pattern
+    const after = transpose(before, semitones)
+    if (after === before) {
+      this.say(
+        semitones > 0
+          ? `The line can't go higher than ${noteName(HIGHEST_NOTE)}`
+          : `The line can't go lower than ${noteName(LOWEST_NOTE)}`
+      )
+      return
+    }
+
+    this.replacePattern(after)
+  }
+
+  clearPattern(): void {
+    this.replacePattern(emptyPattern(this.pattern.length))
+    this.history.forget((item) => item.pattern === this.bankValue.current)
+    this.say(`Cleared pattern ${this.bankValue.current + 1}`)
+  }
+
+  changeOctave(by: number): void {
+    this.octaveValue = Math.min(
+      MAX_OCTAVE,
+      Math.max(MIN_OCTAVE, this.octaveValue + by)
+    )
+    this.say(`Keys play from ${noteName((this.octaveValue + 1) * 12)}`)
+  }
+
+  /**
+  The note a key `semitones` above C plays in the current octave.
+  */
+  keyNote(semitones: number): number {
+    return clampNote((this.octaveValue + 1) * 12 + semitones)
+  }
+
+  /**
+  A note key went down. Recording, it lands on the step heard; stopped, it
+  goes in at the cursor and the cursor moves on; playing without
+  recording, it is only heard.
+  */
+  noteDown(note: number, accent: boolean): void {
+    this.engine.noteDown(note, accent, this.output.playFrame())
+    if (this.playing && this.recordingValue) {
+      const index = this.recordStep()
+      if (index !== undefined) {
+        this.writeNote(index, note, accent)
+      }
+
+      return
+    }
+
+    if (this.playing) {
+      return
+    }
+
+    this.writeNote(this.cursorValue, note, accent)
+    this.cursorValue = (this.cursorValue + 1) % this.pattern.length
+    this.changed()
+  }
+
+  noteUp(note: number): void {
+    this.engine.noteUp(note, this.output.playFrame())
+  }
+
+  /**
+  Take back the last note written, newest first.
+  */
+  takeBack(): void {
+    const last = this.history.takeBack()
+    if (last === undefined) {
+      this.say('Nothing to take back')
+      return
+    }
+
+    const patterns = [...this.bankValue.patterns]
+    patterns[last.pattern] = setStep(
+      patterns[last.pattern]!,
+      last.index,
+      last.before
+    )
+    this.update({ ...this.bankValue, patterns })
+    if (last.pattern === this.bankValue.current) {
+      this.cursorValue = Math.min(last.index, this.pattern.length - 1)
+    }
+
+    this.say(`Took back step ${last.index + 1}`)
+  }
+
+  // Sound
+
+  turnKnob(knob: Knob, by: number): void {
+    const value = clampKnob(this.bankValue.sound[knob] + by)
+    this.setSound({ ...this.bankValue.sound, [knob]: value })
+    this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`, 1.5)
+  }
+
+  toggleWave(): void {
+    const wave = this.bankValue.sound.wave === 'saw' ? 'square' : 'saw'
+    this.setSound({ ...this.bankValue.sound, wave })
+    this.say(`Wave: ${wave}`)
+  }
+
+  setSound(sound: Sound): void {
+    this.engine.voice.sound = sound
+    this.update({ ...this.bankValue, sound })
+  }
+
+  // Messages
+
+  /**
+  Show a line for `seconds`, or until the next one.
+  */
+  say(message: string | undefined, seconds = 4): void {
+    this.messageValue = message
+    if (this.messageTimer !== undefined) {
+      clearTimeout(this.messageTimer)
+      this.messageTimer = undefined
+    }
+
+    if (message !== undefined && Number.isFinite(seconds)) {
+      this.messageTimer = setTimeout(() => {
+        this.messageTimer = undefined
+        if (this.messageValue !== message) {
+          return
+        }
+
+        this.messageValue = undefined
+        this.changed()
+      }, seconds * 1000)
+      this.messageTimer.unref?.()
+    }
+
+    this.changed()
+  }
+
+  get message(): string | undefined {
+    return this.messageValue
+  }
+
+  changed(): void {
+    this.state = this.makeState()
+    for (const listener of this.listeners) {
+      listener()
+    }
+  }
+
+  dispose(): void {
+    if (this.poll !== undefined) {
+      clearInterval(this.poll)
+    }
+
+    if (this.messageTimer !== undefined) {
+      clearTimeout(this.messageTimer)
+    }
+
+    this.sync?.close()
+    this.sync = undefined
+    this.engine.stop()
+    this.listeners.clear()
+  }
+
+  /**
+  The step heard now: the newest step that started at or before the frame
+  reaching the speakers.
+  */
+  heardStep(): number | undefined {
+    if (!this.playing) {
+      return undefined
+    }
+
+    const heard = this.output.heardFrame()
+    let found: number | undefined
+    for (const start of this.engine.started) {
+      if (start.frame <= heard) {
+        found = start.index
+      }
+    }
+
+    return found
+  }
+
+  /**
+  For sync: the engine and the output, to place bars.
+  */
+  syncText(room = 40): string | undefined {
+    return this.sync?.status(room)
+  }
+
+  private filterPosition(): number {
+    const hertz = this.engine.voice.cutoffNow
+    return hertz <= 0 || !this.engine.voice.sounding
+      ? this.bankValue.sound.cutoff
+      : Math.min(1, Math.max(0, Math.log(hertz / 40) / Math.log(200)))
+  }
+
+  /**
+  The step a note played now belongs on: the step nearest the moment heard,
+  the next one if it's closer.
+  */
+  private recordStep(): number | undefined {
+    const heard = this.output.heardFrame()
+    const { started } = this.engine
+    let best: { index: number; distance: number } | undefined
+    for (const start of started) {
+      const distance = Math.abs(start.frame - heard)
+      if (best === undefined || distance < best.distance) {
+        best = { index: start.index, distance }
+      }
+    }
+
+    const last = started.at(-1)
+    if (last !== undefined) {
+      const next = last.frame + this.engine.stepFrames
+      if (best === undefined || Math.abs(next - heard) < best.distance) {
+        best = {
+          index: (last.index + 1) % this.pattern.length,
+          distance: Math.abs(next - heard),
+        }
+      }
+    }
+
+    return best?.index
+  }
+
+  private writeNote(index: number, note: number, accent: boolean): void {
+    if (index >= MAX_STEPS) {
+      return
+    }
+
+    const before = this.pattern.steps[index]!
+    this.history.add({ pattern: this.bankValue.current, index, before })
+    this.replacePattern(
+      setStep(this.pattern, index, { on: true, note, accent, slide: false })
+    )
+  }
+
+  private editStep(index: number, change: Partial<Step>): void {
+    const before = this.pattern.steps[index]!
+    this.history.add({ pattern: this.bankValue.current, index, before })
+    this.replacePattern(setStep(this.pattern, index, change))
+  }
+
+  private audition(note: number, accent: boolean): void {
+    if (this.playing) {
+      return
+    }
+
+    const frame = this.output.playFrame()
+    this.engine.noteDown(note, accent, frame)
+    this.engine.noteUp(note, frame + this.engine.stepFrames)
+  }
+
+  private replacePattern(pattern: Pattern): void {
+    const patterns = [...this.bankValue.patterns]
+    patterns[this.bankValue.current] = pattern
+    this.update({ ...this.bankValue, patterns })
+  }
+
+  private update(bank: Bank): void {
+    this.bankValue = bank
+    this.onBankChange?.(bank)
+    this.changed()
+  }
+
+  private makeState(): MachineState {
+    return {
+      bank: this.bankValue,
+      playing: this.playing,
+      recording: this.recordingValue,
+      step: this.heardStep(),
+      cursor: this.cursorValue,
+      octave: this.octaveValue,
+      click: this.engine.click,
+      queued: this.queuedValue,
+      message: this.messageValue,
+      outputName: this.output.name,
+      filter: this.filterPosition(),
+      sync: this.sync?.status(40),
+    }
+  }
+}

@@ -1,0 +1,305 @@
+import {
+  cutoffHertz,
+  decaySeconds,
+  DEFAULT_SOUND,
+  type Sound,
+} from '../sound.js'
+import { noteFrequency } from '../pattern.js'
+
+/**
+Seconds a slide takes to reach the next note (to about two thirds of the
+way, then on to the rest).
+*/
+export const GLIDE_SECONDS = 0.045
+const ATTACK_SECONDS = 0.003
+const RELEASE_SECONDS = 0.012
+/**
+How long knob changes take to settle, so a sweep is smooth and a jump
+doesn't click.
+*/
+const KNOB_SECONDS = 0.012
+/**
+Octaves the filter envelope can open the cutoff by at full env mod, and
+the extra an accent adds.
+*/
+const ENV_OCTAVES = 5.5
+const ACCENT_OCTAVES = 2.2
+const ACCENT_DECAY_SECONDS = 0.18
+const NORMAL_LEVEL = 0.62
+const ACCENT_LEVEL = 1
+/**
+How the voice is mixed: low enough that a resonant, driven note leaves
+room under the limiter.
+*/
+const OUTPUT_GAIN = 0.42
+
+const fastTanh = (x: number): number => {
+  if (x > 3) {
+    return 1
+  }
+
+  if (x < -3) {
+    return -1
+  }
+
+  const square = x * x
+  return (x * (27 + square)) / (27 + 9 * square)
+}
+
+/**
+A smoothing step for one-pole filters: how much of the gap closes each
+sample for a time constant of `seconds`.
+*/
+const coefficient = (seconds: number, sampleRate: number): number =>
+  1 - Math.exp(-1 / Math.max(1, seconds * sampleRate))
+
+/**
+One correction for a jump in a wave that would otherwise alias (PolyBLEP).
+*/
+const blep = (phase: number, increment: number): number => {
+  if (phase < increment) {
+    const t = phase / increment
+    return t + t - t * t - 1
+  }
+
+  if (phase > 1 - increment) {
+    const t = (phase - 1) / increment
+    return t * t + t + t + 1
+  }
+
+  return 0
+}
+
+/**
+A monophonic bass voice: one oscillator (saw or square) into a four-pole
+low-pass filter with resonance, an envelope that opens the filter on each
+new note, accents that hit harder and open it further, slides that glide
+between notes without starting the envelope again, and drive after the
+filter. Everything is worked out sample by sample, so a knob turned while
+the line plays is heard at once.
+*/
+export class BassVoice {
+  sound: Sound = DEFAULT_SOUND
+  /**
+  The cutoff the filter is at right now, in hertz, with the envelope on
+  it. For the screen.
+  */
+  cutoffNow = 0
+  private phase = 0
+  private frequency = noteFrequency(36)
+  private target = noteFrequency(36)
+  private gate = false
+  private level = 0
+  private peak = NORMAL_LEVEL
+  private envelope = 0
+  private envelopeFall: number
+  private accent = 0
+  /**
+  Builds up over accents close together, so a run of them climbs.
+  */
+  private charge = 0
+  private readonly stages = [0, 0, 0, 0]
+  private readonly smooth: Record<
+    'cutoff' | 'resonance' | 'envMod' | 'drive',
+    number
+  >
+
+  private readonly glide: number
+  private readonly attack: number
+  private readonly release: number
+  private readonly knob: number
+  private readonly accentFall: number
+  private readonly chargeFall: number
+
+  constructor(readonly sampleRate: number) {
+    this.glide = coefficient(GLIDE_SECONDS, sampleRate)
+    this.attack = coefficient(ATTACK_SECONDS, sampleRate)
+    this.release = coefficient(RELEASE_SECONDS, sampleRate)
+    this.knob = coefficient(KNOB_SECONDS, sampleRate)
+    this.accentFall = Math.exp(-1 / (ACCENT_DECAY_SECONDS * sampleRate))
+    this.chargeFall = Math.exp(-1 / (0.5 * sampleRate))
+    this.envelopeFall = this.decayFor(this.sound.decay)
+    this.smooth = {
+      cutoff: this.sound.cutoff,
+      resonance: this.sound.resonance,
+      envMod: this.sound.envMod,
+      drive: this.sound.drive,
+    }
+  }
+
+  get sounding(): boolean {
+    return this.gate || this.level > 1e-4
+  }
+
+  /**
+  Start a note: the filter envelope starts again from the top.
+  */
+  noteOn(note: number, accent: boolean): void {
+    this.target = noteFrequency(note)
+    if (!this.sounding) {
+      this.frequency = this.target
+    }
+
+    // A note starting from silence starts its wave from the same place, so
+    // every hit sounds alike.
+    if (this.level < 1e-3) {
+      this.phase = 0
+    }
+
+    this.gate = true
+    this.peak = accent ? ACCENT_LEVEL : NORMAL_LEVEL
+    this.envelope = 1
+    this.envelopeFall = this.decayFor(accent ? 0 : this.sound.decay)
+    if (!accent) {
+      return
+    }
+
+    this.accent = 1
+    this.charge = Math.min(1, this.charge + 0.35)
+  }
+
+  /**
+  Glide to a new note without starting the envelope again: the note before
+  slid into this one.
+  */
+  slideTo(note: number, accent: boolean): void {
+    if (!this.gate) {
+      this.noteOn(note, accent)
+      return
+    }
+
+    this.target = noteFrequency(note)
+    this.peak = accent ? ACCENT_LEVEL : NORMAL_LEVEL
+    if (accent) {
+      this.accent = Math.max(this.accent, 0.6)
+    }
+  }
+
+  noteOff(): void {
+    this.gate = false
+  }
+
+  /**
+  Stop at once, fading over a few milliseconds.
+  */
+  silence(): void {
+    this.gate = false
+    this.envelope = 0
+    this.accent = 0
+  }
+
+  /**
+  Add `count` samples of the voice into `out` from `offset`.
+  */
+  render(out: Float32Array, offset: number, count: number): void {
+    if (count <= 0 || (!this.sounding && this.level === 0)) {
+      return
+    }
+
+    const { sampleRate, sound } = this
+    const nyquistLimit = sampleRate * 0.45
+    const { smooth } = this
+    const square = sound.wave === 'square'
+    const decayFall = this.decayFor(sound.decay)
+    for (let index = offset; index < offset + count; index++) {
+      smooth.cutoff += (sound.cutoff - smooth.cutoff) * this.knob
+      smooth.resonance += (sound.resonance - smooth.resonance) * this.knob
+      smooth.envMod += (sound.envMod - smooth.envMod) * this.knob
+      smooth.drive += (sound.drive - smooth.drive) * this.knob
+
+      // Pitch: slide toward the target in equal steps of pitch.
+      this.frequency *= (this.target / this.frequency) ** this.glide
+      const increment = this.frequency / sampleRate
+
+      // The wave.
+      let wave = 2 * this.phase - 1 - blep(this.phase, increment)
+      if (square) {
+        let half = this.phase + 0.5
+        if (half >= 1) {
+          half -= 1
+        }
+
+        wave -= 2 * half - 1 - blep(half, increment)
+      }
+
+      this.phase += increment
+      if (this.phase >= 1) {
+        this.phase -= 1
+      }
+
+      // Envelopes.
+      const amp = this.gate ? this.peak : 0
+      this.level +=
+        (amp - this.level) * (this.gate ? this.attack : this.release)
+      // An accent's envelope is quick; between accents the decay knob
+      // follows a turn at once.
+      this.envelope *= this.accent > 0.05 ? this.envelopeFall : decayFall
+      this.accent *= this.accentFall
+      this.charge *= this.chargeFall
+
+      // Filter: the knob, opened by the envelope and the accent.
+      const octaves =
+        this.envelope * smooth.envMod * ENV_OCTAVES +
+        this.accent * (ACCENT_OCTAVES + this.charge * 1.4)
+      const cutoff = Math.min(
+        nyquistLimit,
+        cutoffHertz(smooth.cutoff) * 2 ** octaves
+      )
+      const filtered = this.ladder(wave, cutoff, smooth.resonance, smooth.drive)
+
+      // Drive after the filter, level-matched so turning it up adds grit
+      // more than volume.
+      const pre = 1 + smooth.drive * 9
+      const driven = fastTanh(filtered * pre) / fastTanh(pre) ** 0.6
+
+      out[index]! += driven * this.level * OUTPUT_GAIN
+      this.cutoffNow = cutoff
+
+      // Done ringing: rest until the next note, starting from silence.
+      // Checked each sample, so where the blocks fall changes nothing.
+      if (!this.gate && this.level < 1e-5) {
+        this.level = 0
+        this.stages.fill(0)
+        return
+      }
+    }
+  }
+
+  /**
+  One sample of the four-pole filter: four one-pole stages solved together
+  with their feedback (no sample of delay in the loop, so it tracks fast
+  sweeps and stays in tune), with soft clipping on the way in so high
+  resonance growls rather than bursts.
+  */
+  private ladder(
+    input: number,
+    cutoff: number,
+    resonance: number,
+    drive: number
+  ): number {
+    const g = Math.tan((Math.PI * cutoff) / this.sampleRate)
+    const gain = g / (1 + g)
+    const { stages } = this
+    const k = resonance * 3.95
+    const g2 = gain * gain
+    const total =
+      g2 * gain * stages[0]! + g2 * stages[1]! + gain * stages[2]! + stages[3]!
+    const sigma = total / (1 + g)
+    const feedback = (input * (1 + drive * 0.5) - k * sigma) / (1 + k * g2 * g2)
+    let x = fastTanh(feedback)
+    for (let stage = 0; stage < 4; stage++) {
+      const v = (x - stages[stage]!) * gain
+      const y = v + stages[stage]!
+      stages[stage] = y + v
+      x = y
+    }
+
+    // Resonance thins the low end; give some of it back.
+    return x * (1 + resonance * 0.9)
+  }
+
+  private decayFor(knob: number): number {
+    const seconds = knob <= 0 ? ACCENT_DECAY_SECONDS : decaySeconds(knob)
+    return Math.exp(-1 / (seconds * this.sampleRate))
+  }
+}

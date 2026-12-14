@@ -1,0 +1,78 @@
+import test from 'ava'
+import { createBank, line } from '../bank.js'
+import {
+  EXPORT_RATE,
+  exportFormat,
+  freeExportBase,
+  midiNotes,
+  patternToMidi,
+  patternToWav,
+  renderPattern,
+  timestamp,
+} from '../export.js'
+import { readMidi } from './midi-reader.js'
+
+const bankWith = (text: string, swing = 0.5) => {
+  const base = createBank()
+  return {
+    ...base,
+    patterns: [line(text), ...base.patterns.slice(1)],
+    current: 0,
+    tempo: 120,
+    swing,
+  }
+}
+
+test('export names: .wav and .mid only', (t) => {
+  t.is(exportFormat('a.wav'), 'wav')
+  t.is(exportFormat('a.MID'), 'mid')
+  t.is(exportFormat('a.midi'), 'mid')
+  t.is(exportFormat('a.mp3'), undefined)
+  t.is(timestamp(new Date(2026, 11, 14, 9, 3, 5)), '20261214-090305')
+  t.is(
+    freeExportBase('x', ['wav', 'mid'], (file) => file === 'x.mid'),
+    'x-2'
+  )
+})
+
+test('the MIDI holds each note, accents louder and slides overlapping', (t) => {
+  const midi = readMidi(patternToMidi(bankWith('c2! d#2~ g2 .'), { loops: 2 }))
+  t.is(midi.tempo, 120)
+  t.is(midi.notes.length, 6)
+  const [first, second, third] = midi.notes
+  t.is(first!.note, 36)
+  t.true(first!.velocity > second!.velocity)
+  // The slide runs into G, so the two overlap.
+  t.true(second!.tick + second!.duration > third!.tick)
+  t.true(first!.tick + first!.duration < second!.tick)
+  // Each pass is four steps of a quarter beat.
+  t.is(midi.notes[3]!.tick - first!.tick, midi.ticksPerBeat)
+})
+
+test('swing moves the second step of each pair in the MIDI too', (t) => {
+  const notes = midiNotes(line('c2 c2 c2 c2'), 0.66)
+  t.true(notes[1]!.tick - notes[0]!.tick > notes[2]!.tick - notes[1]!.tick)
+})
+
+test('the WAV is the pattern once through and a short tail', (t) => {
+  const bank = bankWith('c2! d#2~ g2 . c3 . a#1 .')
+  const audio = renderPattern(bank, { loops: 2 })
+  // Eight sixteenths at 120 BPM is a second; twice through, plus the tail.
+  const seconds = audio.length / 2 / EXPORT_RATE
+  t.true(seconds > 2 && seconds < 3)
+  t.true(
+    audio.every((sample) => Number.isFinite(sample) && Math.abs(sample) <= 1)
+  )
+  const wav = patternToWav(bank)
+  t.is(new TextDecoder().decode(wav.subarray(0, 4)), 'RIFF')
+})
+
+test('the WAV starts on the first note, with the limiter delay taken out', (t) => {
+  const audio = renderPattern(bankWith('c2!'))
+  let first = 0
+  while (Math.abs(audio[first * 2]!) < 1e-4) {
+    first++
+  }
+
+  t.true(first < EXPORT_RATE * 0.005)
+})
