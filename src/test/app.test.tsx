@@ -3,7 +3,7 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank, line } from '../bank.js'
 import { DEFAULT_SOUND } from '../sound.js'
-import App, { screenLayout, stepText } from '../ui/app.js'
+import App, { helpFooter, screenLayout, stepText } from '../ui/app.js'
 import { cellText, contourLines, rowWidth } from '../ui/grid.js'
 import { knobBar } from '../ui/knobs.js'
 import { makeMachine } from './helpers.js'
@@ -88,4 +88,46 @@ test('knob bars fill in eighths', (t) => {
   t.is(knobBar(1, 4), '████')
   t.is(knobBar(0.5, 4), '██··')
   t.is(knobBar(DEFAULT_SOUND.cutoff, 10).length, 10)
+})
+
+test('REC shows after the tempo, as in tDrums', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  t.false(strip(app.lastFrame()).includes('REC'))
+  machine.toggleRecord()
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /120 BPM {2}● REC/v)
+  app.unmount()
+})
+
+test('the header says when no player was found', async (t) => {
+  const { machine, output } = makeMachine(createBank())
+  t.is(machine.getState().sound, 'test')
+  output.noPlayer = true
+  machine.changed()
+  t.is(machine.getState().sound, 'no player found (see --help)')
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /sound: no player found/v)
+  app.unmount()
+})
+
+test('the footer names the page keys only when the help has pages', (t) => {
+  t.is(helpFooter(1, 98), '? or Esc closes help')
+  t.is(helpFooter(3, 44), 'PgUp PgDn turn pages  ? or Esc closes help')
+  t.regex(helpFooter(undefined, 98), /Space play {2}Enter rec/v)
+  t.is(helpFooter(undefined, 40), 'Space play  Enter rec  ? help')
+})
+
+test('with the help open the footer says how to close it', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /Ctrl\+C quit/v)
+  app.stdin.write('?')
+  await delay(20)
+  const frame = strip(app.lastFrame())
+  t.regex(frame, /\? or Esc closes help/v)
+  t.false(frame.includes('Ctrl+C quit'))
+  app.unmount()
 })

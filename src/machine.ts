@@ -58,7 +58,11 @@ export type MachineState = {
   */
   readonly queued: number | undefined
   readonly message: string | undefined
-  readonly outputName: string
+  /**
+  Where the sound goes, for the header: the player, "off", or "no player
+  found (see --help)".
+  */
+  readonly sound: string
   /**
   The filter's cutoff as heard now, envelope included, 0 to 1 on the
   cutoff knob's scale.
@@ -685,7 +689,9 @@ export class BassMachine {
       click: this.engine.click,
       queued: this.queuedValue,
       message: this.messageValue,
-      outputName: this.output.name,
+      sound: this.output.noPlayer
+        ? 'no player found (see --help)'
+        : this.output.name,
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
     }

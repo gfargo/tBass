@@ -154,27 +154,30 @@ const others = (apps: readonly string[]): string[] => {
 }
 
 /**
-The sync status, longest first, for the header to pick what fits.
+The sync status, longest first, to pick what fits. It reads as in tPiano
+and tDrums.
 */
 export const syncStatus = (
   link: Pick<SyncPort, 'role' | 'apps'>,
   inTime = true
 ): string[] => {
   if (!inTime) {
-    return ['sync: out of time', 'sync: off']
+    return ['Sync: out of time', 'Sync: off']
   }
 
   if (link.role === 'leader') {
     const rest = others(link.apps)
-    return rest.length === 0
-      ? ['sync: leading', 'sync: lead']
-      : [`sync: leading (${rest.join(', ')})`, 'sync: leading', 'sync: lead']
+    const longest =
+      rest.length === 0
+        ? 'Sync: leading, no other apps yet'
+        : `Sync: leading (${rest.join(', ')})`
+    return [longest, 'Sync: leading', 'Sync: lead']
   }
 
   const leader = link.apps[0]
   return leader === undefined
-    ? ['sync: following', 'sync: follow']
-    : [`sync: following ${leader}`, 'sync: following', 'sync: follow']
+    ? ['Sync: following', 'Sync: follow']
+    : [`Sync: following ${leader}`, 'Sync: following', 'Sync: follow']
 }
 
 /**
