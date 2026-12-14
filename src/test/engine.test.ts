@@ -1,3 +1,4 @@
+import { clickSounds } from '@gfargo/tsoundkit/click'
 import test from 'ava'
 import { line } from '../bank.js'
 import { BassEngine, CHANNELS, clampTempo } from '../engine/engine.js'
@@ -102,6 +103,22 @@ test('alignBar moves the grid onto a bar without losing the place', (t) => {
   const last = engine.started.at(-1)!
   t.is(last.frame % 1000, 300)
   t.is(last.index, last.count % 16)
+})
+
+test('the click lands on its beat whatever the block size', (t) => {
+  // The bar's first click, wherever its sound starts.
+  const lead = clickSounds(RATE).high.findIndex((sample) => sample !== 0)
+  for (const block of [37, 64, 441, 2000]) {
+    const engine = engineFor(emptyPattern())
+    engine.click = true
+    engine.start(700)
+    const out = run(engine, 3000, block)
+    t.is(
+      out.findIndex((sample) => sample !== 0),
+      700 + lead,
+      `block of ${block}`
+    )
+  }
 })
 
 test('the bass sounds, and stays finite', (t) => {
