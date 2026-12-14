@@ -1,0 +1,85 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'ava'
+import { readSettings, startOptions } from '../settings.js'
+
+/**
+A settings file holding `values`, in a folder of its own.
+*/
+const settingsFile = (values: Record<string, unknown>): string => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-settings-'))
+  const file = path.join(folder, 'settings.json')
+  fs.writeFileSync(file, JSON.stringify(values))
+  return file
+}
+
+test('good settings are read as they are', (t) => {
+  const file = settingsFile({
+    output: 'none',
+    stream: 'pacat --raw --rate={rate}',
+    latency: 0.06,
+    undo: 50,
+  })
+  const { values, problems } = readSettings(file)
+  t.deepEqual(problems, [])
+  t.deepEqual(values, {
+    output: 'none',
+    stream: 'pacat --raw --rate={rate}',
+    latency: 0.06,
+    undo: 50,
+  })
+})
+
+test('a stream command with an unclosed quote is a notice, not a crash', (t) => {
+  const file = settingsFile({ stream: 'pacat "--raw' })
+  const { values, problems } = readSettings(file)
+  t.is(values.stream, undefined)
+  t.is(problems.length, 1)
+  t.true(problems[0]!.startsWith(`"stream" in ${file}`))
+  t.true(problems[0]!.endsWith('so it was skipped'))
+  t.is(startOptions(values, {}).stream, undefined)
+})
+
+test('a latency out of range is skipped', (t) => {
+  for (const latency of [-0.5, 3]) {
+    const { values, problems } = readSettings(settingsFile({ latency }))
+    t.is(values.latency, undefined)
+    t.regex(problems[0]!, /"latency" in .* needs a number of seconds/v)
+  }
+})
+
+test('an output that tBass has no player for is skipped', (t) => {
+  const { values, problems } = readSettings(settingsFile({ output: 'winamp' }))
+  t.is(values.output, undefined)
+  t.regex(problems[0]!, /"output" in .* must be one of/v)
+})
+
+test('an undo budget out of range is skipped', (t) => {
+  const { values, problems } = readSettings(settingsFile({ undo: -1 }))
+  t.is(values.undo, undefined)
+  t.is(problems.length, 1)
+})
+
+test('the export folder can start from home or the settings folder', (t) => {
+  const home = readSettings(settingsFile({ exportFolder: '~/Music' }))
+  t.is(home.values.exportFolder, path.join(os.homedir(), 'Music'))
+  const file = settingsFile({ exportFolder: 'exports' })
+  t.is(
+    readSettings(file).values.exportFolder,
+    path.join(path.dirname(file), 'exports')
+  )
+  const absolute = path.join(os.tmpdir(), 'tbass-out')
+  t.is(
+    readSettings(settingsFile({ exportFolder: absolute })).values.exportFolder,
+    absolute
+  )
+})
+
+test('an empty export folder is skipped', (t) => {
+  for (const exportFolder of ['', '  ']) {
+    const { values, problems } = readSettings(settingsFile({ exportFolder }))
+    t.is(values.exportFolder, undefined)
+    t.regex(problems[0]!, /"exportFolder" in .* needs a folder/v)
+  }
+})
