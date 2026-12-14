@@ -26,7 +26,8 @@
     "lint": "prettier --check . && xo",
     "lint:fix": "prettier --write . && xo --fix",
     "pretest": "yarn build",
-    "test": "ava"
+    "test": "ava",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "files": [
     "dist",
