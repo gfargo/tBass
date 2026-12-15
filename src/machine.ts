@@ -18,6 +18,8 @@ import {
   LOWEST_NOTE,
   MAX_STEPS,
   noteName,
+  STEPS_PER_BAR,
+  STEPS_PER_BEAT,
   rotate,
   setStep,
   transpose,
@@ -37,6 +39,8 @@ import {
   clampKnob,
   KNOB_INFO,
   knobText,
+  STARTER_SOUNDS,
+  starterFor,
   type Knob,
   type SampleMode,
   type Sound,
@@ -58,6 +62,15 @@ export type MachineState = {
   readonly bank: Bank
   readonly playing: boolean
   readonly recording: boolean
+  /**
+  Beats left in the count-in being heard, or undefined when not counting
+  in.
+  */
+  readonly countingIn: number | undefined
+  /**
+  Step entry: while stopped, note keys write at the cursor.
+  */
+  readonly stepEntry: boolean
   /**
   The step being heard, while playing.
   */
@@ -110,11 +123,26 @@ export type MachineState = {
     | undefined
 }
 
-type Recorded = {
-  readonly pattern: number
-  readonly index: number
-  readonly before: Step
-}
+/**
+A change Backspace can take back: one step, or a whole pattern as it was
+before a change to all of it (a clear, a copy over it, a transpose, a
+turn or a new length).
+*/
+type Recorded =
+  | {
+      readonly pattern: number
+      readonly index: number
+      readonly before: Step
+    }
+  | {
+      readonly pattern: number
+      readonly whole: Pattern
+      readonly cursor: number
+      /**
+      What was done, to follow "Took back".
+      */
+      readonly what: string
+    }
 
 export type MachineOptions = {
   readonly bank: Bank
@@ -125,6 +153,11 @@ export type MachineOptions = {
   */
   readonly onBankChange?: (bank: Bank) => void
   readonly undo?: number
+  /**
+  Bars of clicks before recording starts from a stop, 0 to 2. Defaults to
+  1.
+  */
+  readonly countIn?: number
   readonly sync?: SyncPort
   /**
   How often to look at where the line is while it plays, in ms.
@@ -146,6 +179,17 @@ What to say when there's no song to play.
 const EMPTY_SONG = "The song is empty: ' adds this pattern to it"
 
 /**
+The bars a count-in can last.
+*/
+export const MAX_COUNT_IN = 2
+export const DEFAULT_COUNT_IN = 1
+
+export const clampCountIn = (bars: number): number =>
+  Number.isFinite(bars)
+    ? Math.min(MAX_COUNT_IN, Math.max(0, Math.round(bars)))
+    : DEFAULT_COUNT_IN
+
+/**
 Seconds the screen waits between redraws for the filter alone: every other
 15 ms poll, about 30 a second, smooth to the eye at half the drawing.
 */
@@ -162,6 +206,7 @@ export class BassMachine {
   readonly output: AudioOutput
   private bankValue: Bank
   private recordingValue = false
+  private stepEntryValue = false
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
   private queuedValue: number | undefined
@@ -185,7 +230,9 @@ export class BassMachine {
   */
   private lastTickDraw = -Infinity
   private sync: BassSync | undefined
+  private readonly countInBars: number
   private lastStep: number | undefined
+  private lastCount: number | undefined
   private lastFilter = 0
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
@@ -195,6 +242,11 @@ export class BassMachine {
   already sounding from the key, so the step stays quiet when it comes.
   */
   private skipOnce: { slot: number; index: number } | undefined
+  /**
+  The sound of your own that Shift+A stepped away from, to come back to
+  after the last starter sound.
+  */
+  private ownSound: Sound | undefined
 
   constructor(options: MachineOptions) {
     this.bankValue = options.bank
@@ -202,6 +254,7 @@ export class BassMachine {
     this.output = options.output
     this.onBankChange = options.onBankChange
     this.history = new UndoHistory(options.undo)
+    this.countInBars = clampCountIn(options.countIn ?? DEFAULT_COUNT_IN)
     this.now = options.now ?? (() => performance.now() / 1000)
     this.sampleDirectory = options.sampleDirectory
     this.engine.pattern = () => this.pattern
@@ -266,10 +319,12 @@ export class BassMachine {
   */
   tick(): void {
     const step = this.heardStep()
+    const count = this.countingIn()
     const filter = this.filterPosition()
     const now = this.now()
     if (
       step === this.lastStep &&
+      count === this.lastCount &&
       (!(Math.abs(filter - this.lastFilter) > 0.01) ||
         now - this.lastTickDraw < FILTER_REDRAW_GAP)
     ) {
@@ -277,6 +332,7 @@ export class BassMachine {
     }
 
     this.lastStep = step
+    this.lastCount = count
     this.lastFilter = filter
     this.lastTickDraw = now
     this.changed()
@@ -292,7 +348,10 @@ export class BassMachine {
     }
   }
 
-  play(): void {
+  /**
+  Start the line, after `countIn` bars of clicks when given.
+  */
+  play({ countIn = 0 }: { countIn?: number } = {}): void {
     if (this.playing) {
       return
     }
@@ -305,7 +364,9 @@ export class BassMachine {
       this.selectNow(this.bankValue.song[0]!)
     }
 
-    this.engine.start(start)
+    // Playing, notes are heard or recorded, never written at the cursor.
+    this.stepEntryValue = false
+    this.engine.start(start, 0, countIn * STEPS_PER_BAR)
     this.changed()
   }
 
@@ -321,19 +382,54 @@ export class BassMachine {
 
   /**
   Record: notes played while the line runs land on the step heard. From a
-  stop, this starts the line too.
+  stop, this starts the line too, after a count-in of `countIn` bars (one
+  unless set), as in tDrums and tPiano. Pressed again during the count-in,
+  it calls the take off and stops.
   */
   toggleRecord(): void {
-    this.recordingValue = !this.recordingValue
-    if (this.recordingValue && !this.playing) {
-      this.play()
+    if (this.recordingValue && this.engine.downbeat !== undefined) {
+      this.stop()
+      this.say('Count-in called off')
+      return
     }
 
+    this.recordingValue = !this.recordingValue
+    if (!this.recordingValue) {
+      this.say(undefined)
+      return
+    }
+
+    if (this.playing) {
+      this.say('Recording: notes land on the step you hear')
+      return
+    }
+
+    this.play({ countIn: this.countInBars })
     this.say(
-      this.recordingValue
-        ? 'Recording: notes you play land on the step you hear'
-        : undefined
+      this.countInBars === 0
+        ? 'Recording: notes land on the step you hear'
+        : `Recording after ${this.countInBars === 1 ? 'a bar' : `${this.countInBars} bars`} of clicks`
     )
+  }
+
+  /**
+  Beats left in the count-in being heard: 4, 3, 2, 1 for a bar of four.
+  Undefined once the pattern is heard, or with no count-in.
+  */
+  countingIn(): number | undefined {
+    const { downbeat } = this.engine
+    const steps = this.engine.countIn
+    if (downbeat === undefined || steps === 0) {
+      return undefined
+    }
+
+    const left = downbeat.frame - this.output.heardFrame()
+    if (left <= 0) {
+      return undefined
+    }
+
+    const beat = this.engine.stepFrames * STEPS_PER_BEAT
+    return Math.min(steps / STEPS_PER_BEAT, Math.ceil(left / beat))
   }
 
   silence(): void {
@@ -427,10 +523,13 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(slot, `the copy over pattern ${slot + 1}`)
     const patterns = [...this.bankValue.patterns]
     patterns[slot] = this.pattern
     this.update({ ...this.bankValue, patterns })
-    this.say(`Copied pattern ${this.bankValue.current + 1} to ${slot + 1}`)
+    this.say(
+      `Copied pattern ${this.bankValue.current + 1} to ${slot + 1}${this.takeBackHint}`
+    )
     this.selectPattern(slot)
   }
 
@@ -621,12 +720,14 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(this.bankValue.current, 'the length change')
     this.replacePattern({ ...this.pattern, length })
     this.cursorValue = Math.min(this.cursorValue, length - 1)
-    this.say(`Pattern length ${length} steps`)
+    this.say(`Pattern length ${length} ${length === 1 ? 'step' : 'steps'}`)
   }
 
   rotate(by: number): void {
+    this.rememberPattern(this.bankValue.current, 'turning the pattern')
     this.replacePattern(rotate(this.pattern, by))
     this.cursorValue =
       (this.cursorValue + by + this.pattern.length) % this.pattern.length
@@ -645,13 +746,38 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(this.bankValue.current, 'the transpose')
     this.replacePattern(after)
   }
 
   clearPattern(): void {
+    const slot = this.bankValue.current
+    this.rememberPattern(slot, `clearing pattern ${slot + 1}`)
     this.replacePattern(emptyPattern(this.pattern.length))
-    this.history.forget((item) => item.pattern === this.bankValue.current)
-    this.say(`Cleared pattern ${this.bankValue.current + 1}`)
+    this.say(`Cleared pattern ${slot + 1}${this.takeBackHint}`)
+  }
+
+  /**
+  Step entry on or off. While it's on and the line is stopped, each note
+  key writes its note at the cursor and moves on. Starting the line ends
+  it.
+  */
+  toggleStepEntry(): void {
+    if (this.playing) {
+      this.say('Step entry works while stopped: Space stops the line')
+      return
+    }
+
+    this.stepEntryValue = !this.stepEntryValue
+    this.say(
+      this.stepEntryValue
+        ? "Step entry: notes go in at the cursor. ' ends it"
+        : 'Step entry off: notes only play'
+    )
+  }
+
+  get stepEntry(): boolean {
+    return this.stepEntryValue
   }
 
   changeOctave(by: number): void {
@@ -670,9 +796,9 @@ export class BassMachine {
   }
 
   /**
-  A note key went down. Recording, it lands on the step heard; stopped, it
-  goes in at the cursor and the cursor moves on; playing without
-  recording, it is only heard.
+  A note key went down. Recording, it lands on the step heard; stopped with
+  step entry on, it goes in at the cursor and the cursor moves on;
+  otherwise it is only heard, as in tPiano, tDrums and tBand.
   */
   noteDown(note: number, accent: boolean): void {
     this.engine.noteDown(note, accent, this.output.playFrame())
@@ -689,13 +815,17 @@ export class BassMachine {
       return
     }
 
-    if (this.playing) {
+    if (this.playing || !this.stepEntryValue) {
       return
     }
 
-    this.writeNote(this.cursorValue, note, accent)
-    this.cursorValue = (this.cursorValue + 1) % this.pattern.length
-    this.changed()
+    // A step's slide stays: it's its own key, and Shift gives the accent.
+    const index = this.cursorValue
+    this.writeNote(index, note, accent, this.pattern.steps[index]!.slide)
+    this.cursorValue = (index + 1) % this.pattern.length
+    this.say(
+      `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, Backspace takes back`
+    )
   }
 
   noteUp(note: number): void {
@@ -703,12 +833,25 @@ export class BassMachine {
   }
 
   /**
-  Take back the last note written, newest first.
+  Take back the last change, newest first: a step, or a change to a whole
+  pattern.
   */
   takeBack(): void {
     const last = this.history.takeBack()
     if (last === undefined) {
       this.say('Nothing to take back')
+      return
+    }
+
+    if ('whole' in last) {
+      const patterns = [...this.bankValue.patterns]
+      patterns[last.pattern] = last.whole
+      this.update({ ...this.bankValue, patterns })
+      if (last.pattern === this.bankValue.current) {
+        this.cursorValue = Math.min(last.cursor, this.pattern.length - 1)
+      }
+
+      this.say(`Took back ${last.what}`)
       return
     }
 
@@ -749,6 +892,39 @@ export class BassMachine {
       wave === 'sample' && this.source !== undefined
         ? `Wave: sample set "${this.source.name}"`
         : `Wave: ${wave}`
+    )
+  }
+
+  /**
+  The next starter sound. From a sound of your own it goes to Default, and
+  after the last starter back to your own, so stepping round loses nothing.
+  The sample set picked last stays, for the sample wave to come back to.
+  */
+  nextStarterSound(): void {
+    const { sound } = this.bankValue
+    const starter = starterFor(sound)
+    const index = starter === undefined ? -1 : STARTER_SOUNDS.indexOf(starter)
+    if (starter === undefined) {
+      this.ownSound = sound
+    }
+
+    const own = this.ownSound
+    if (own !== undefined && index === STARTER_SOUNDS.length - 1) {
+      this.setSound(own)
+      this.say('Sound: your own again')
+      return
+    }
+
+    const next = STARTER_SOUNDS[(index + 1) % STARTER_SOUNDS.length]!
+    this.setSound({
+      ...next.sound,
+      ...(sound.sample !== undefined && { sample: sound.sample }),
+    })
+    const last = STARTER_SOUNDS.at(-1)!.name
+    this.say(
+      starter === undefined
+        ? `Sound: ${next.name} (yours comes back after ${last})`
+        : `Sound: ${next.name}`
     )
   }
 
@@ -1017,6 +1193,16 @@ export class BassMachine {
       }
     }
 
+    // The first step after a count-in, when the key went down just before
+    // it.
+    const { downbeat } = this.engine
+    if (best === undefined && downbeat !== undefined) {
+      const distance = Math.abs(downbeat.frame - heard)
+      return distance < this.engine.stepFrames / 2
+        ? { index: downbeat.index, upcoming: true }
+        : undefined
+    }
+
     // The step still to come, when the key went down just before it.
     const last = started.at(-1)
     if (last !== undefined) {
@@ -1033,7 +1219,12 @@ export class BassMachine {
     return best
   }
 
-  private writeNote(index: number, note: number, accent: boolean): void {
+  private writeNote(
+    index: number,
+    note: number,
+    accent: boolean,
+    slide = false
+  ): void {
     if (index >= MAX_STEPS) {
       return
     }
@@ -1041,7 +1232,7 @@ export class BassMachine {
     const before = this.pattern.steps[index]!
     this.history.add({ pattern: this.bankValue.current, index, before })
     this.replacePattern(
-      setStep(this.pattern, index, { on: true, note, accent, slide: false })
+      setStep(this.pattern, index, { on: true, note, accent, slide })
     )
   }
 
@@ -1061,6 +1252,27 @@ export class BassMachine {
     this.engine.noteUp(note, frame + this.engine.stepFrames)
   }
 
+  /**
+  How to take a change back, to end the line that reports it: nothing when
+  `--undo 0` keeps no history.
+  */
+  private get takeBackHint(): string {
+    return this.history.budget > 0 ? ', Backspace takes back' : ''
+  }
+
+  /**
+  Keep pattern `slot` as it is now, for Backspace to bring back after a
+  change to all of it.
+  */
+  private rememberPattern(slot: number, what: string): void {
+    this.history.add({
+      pattern: slot,
+      whole: this.bankValue.patterns[slot]!,
+      cursor: this.cursorValue,
+      what,
+    })
+  }
+
   private replacePattern(pattern: Pattern): void {
     const patterns = [...this.bankValue.patterns]
     patterns[this.bankValue.current] = pattern
@@ -1078,6 +1290,8 @@ export class BassMachine {
       bank: this.bankValue,
       playing: this.playing,
       recording: this.recordingValue,
+      countingIn: this.countingIn(),
+      stepEntry: this.stepEntryValue,
       step: this.heardStep(),
       cursor: this.cursorValue,
       octave: this.octaveValue,

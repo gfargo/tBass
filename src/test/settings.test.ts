@@ -83,3 +83,16 @@ test('an empty export folder is skipped', (t) => {
     t.regex(problems[0]!, /"exportFolder" in .* needs a folder/v)
   }
 })
+
+test('the count-in is read, and one out of range is skipped', (t) => {
+  const none = readSettings(settingsFile({}))
+  t.is(startOptions(none.values, {}).countIn, 1)
+  const two = readSettings(settingsFile({ countIn: 2 }))
+  t.is(startOptions(two.values, {}).countIn, 2)
+  t.is(startOptions(two.values, { countIn: 0 }).countIn, 0)
+  for (const countIn of [3, -1, 1.5]) {
+    const { values, problems } = readSettings(settingsFile({ countIn }))
+    t.is(values.countIn, undefined)
+    t.regex(problems[0]!, /"countIn" in .* needs a whole number of bars/v)
+  }
+})

@@ -11,18 +11,29 @@ import {
   KNOBS,
   type SampleMode,
 } from '../sound.js'
-import { noteOffset, PICKER_KEY, sharedAction, SONG_KEYS } from './keys.js'
+import {
+  noteOffset,
+  PICKER_KEY,
+  sharedAction,
+  SONG_KEYS,
+  STEP_ENTRY_KEY,
+} from './keys.js'
 
 /**
-What a press would clear on its second press: \ the pattern, ~ the song.
+The press a question waits for: \ for clearing the pattern, ~ for
+clearing the song, or Shift and a number for copying over that pattern.
 */
-const clearKind = (press: KeyPress): 'pattern' | 'song' | undefined => {
+const askKey = (press: KeyPress): string | undefined => {
   if (sharedAction(press) === 'clear') {
-    return 'pattern'
+    return 'clear'
   }
 
-  return press.char === SONG_KEYS.play && press.shift && !press.ctrl
-    ? 'song'
+  if (press.char === SONG_KEYS.play && press.shift && !press.ctrl) {
+    return 'clearSong'
+  }
+
+  return press.shift && /^[1-4]$/v.test(press.char)
+    ? `copy${Number(press.char) - 1}`
     : undefined
 }
 
@@ -77,10 +88,11 @@ export class Controls {
   private readonly accents = new Map<string, boolean>()
   private exporting = false
   /**
-  What a first press of \ or ~ asks to clear, and the message asking for
-  the key again, while it waits for it.
+  A change that waits for its key to be pressed again: \ to clear the
+  pattern, or Shift and a number to copy over a pattern with notes. `key`
+  names the press it waits for; `message` is the line asking for it.
   */
-  private clearAsk: { kind: 'pattern' | 'song'; message: string } | undefined
+  private ask: { key: string; message: string } | undefined
 
   constructor(private readonly options: ControlsOptions) {
     this.tracker = new KeyTracker({
@@ -129,19 +141,21 @@ export class Controls {
   handle(press: KeyPress): void {
     const { machine } = this.options
     if (
-      this.clearAsk !== undefined &&
+      this.ask !== undefined &&
       press.type !== 'release' &&
       press.type !== 'repeat' &&
-      clearKind(press) !== this.clearAsk.kind
+      askKey(press) !== this.ask.key
     ) {
-      this.cancelClear()
+      this.cancelAsk()
     }
 
     const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
+    // A key's release always reaches the tracker, so a note held while the
+    // picker or the help opens still ends when the key is let go.
     if (
       offset !== undefined &&
-      !this.state.showHelp &&
-      this.state.picker === undefined
+      (press.type === 'release' ||
+        (!this.state.showHelp && this.state.picker === undefined))
     ) {
       this.accents.set(press.char, press.shift)
       this.tracker.handle(press.char, press.type)
@@ -220,7 +234,7 @@ export class Controls {
     if (/^[1-4]$/v.test(press.char)) {
       const slot = Number(press.char) - 1
       if (press.shift) {
-        machine.copyPatternTo(slot)
+        this.copyTo(slot)
       } else {
         machine.selectPattern(slot)
       }
@@ -251,6 +265,11 @@ export class Controls {
 
       case ';': {
         machine.toggleSlide()
+        break
+      }
+
+      case STEP_ENTRY_KEY: {
+        machine.toggleStepEntry()
         break
       }
 
@@ -300,7 +319,12 @@ export class Controls {
       }
 
       case 'a': {
-        machine.toggleWave()
+        if (press.shift) {
+          machine.nextStarterSound()
+        } else {
+          machine.toggleWave()
+        }
+
         break
       }
 
@@ -477,23 +501,24 @@ export class Controls {
   }
 
   /**
-  \ clears the pattern on its second press: a cleared pattern can't be
-  taken back.
+  \ clears the pattern on its second press, as in tPiano and tBand.
   */
   private clear(): void {
     const { machine } = this.options
-    if (this.asked('pattern')) {
-      machine.clearPattern()
-      return
-    }
-
     const slot = machine.bank.current + 1
     if (isEmpty(machine.pattern)) {
+      this.ask = undefined
       machine.say(`Pattern ${slot} is empty already`)
       return
     }
 
-    this.ask('pattern', String.raw`Press \ again to clear pattern ${slot}`)
+    this.confirm(
+      'clear',
+      String.raw`Press \ again to clear pattern ${slot}`,
+      () => {
+        machine.clearPattern()
+      }
+    )
   }
 
   /**
@@ -501,41 +526,65 @@ export class Controls {
   */
   private clearSong(): void {
     const { machine } = this.options
-    if (this.asked('song')) {
-      machine.clearSong()
-      return
-    }
-
     if (machine.bank.song.length === 0) {
+      this.ask = undefined
       machine.clearSong()
       return
     }
 
-    this.ask('song', 'Press ~ again to clear the song')
+    this.confirm('clearSong', 'Press ~ again to clear the song', () => {
+      machine.clearSong()
+    })
   }
 
   /**
-  Whether this press answers a waiting ask to clear `kind`. Forgets the
-  ask either way.
+  Shift and a number copy this pattern there: at once over an empty
+  pattern, on a second press over one with notes.
   */
-  private asked(kind: 'pattern' | 'song'): boolean {
-    const ask = this.clearAsk
-    this.clearAsk = undefined
-    return ask?.kind === kind && this.options.machine.message === ask.message
-  }
-
-  private ask(kind: 'pattern' | 'song', message: string): void {
-    this.clearAsk = { kind, message }
-    this.options.machine.say(message)
-  }
-
-  private cancelClear(): void {
+  private copyTo(slot: number): void {
     const { machine } = this.options
-    if (machine.message === this.clearAsk?.message) {
+    const target = machine.bank.patterns[slot]
+    if (
+      target === undefined ||
+      slot === machine.bank.current ||
+      isEmpty(target)
+    ) {
+      machine.copyPatternTo(slot)
+      return
+    }
+
+    this.confirm(
+      `copy${slot}`,
+      `Press Shift+${slot + 1} again to copy over pattern ${slot + 1}`,
+      () => {
+        machine.copyPatternTo(slot)
+      }
+    )
+  }
+
+  /**
+  Do `change` if this is the second press of `key` while its question still
+  shows, else ask for it.
+  */
+  private confirm(key: string, message: string, change: () => void): void {
+    const { machine } = this.options
+    if (this.ask?.key === key && machine.message === this.ask.message) {
+      this.ask = undefined
+      change()
+      return
+    }
+
+    this.ask = { key, message }
+    machine.say(message)
+  }
+
+  private cancelAsk(): void {
+    const { machine } = this.options
+    if (machine.message === this.ask?.message) {
       machine.say(undefined)
     }
 
-    this.clearAsk = undefined
+    this.ask = undefined
   }
 
   private export(): void {

@@ -102,3 +102,85 @@ export const knobText = (knob: Knob, value: number): string => {
 
   return `${Math.round(value * 100)}%`
 }
+
+/**
+A starter sound: a name and the wave and knobs it sets.
+*/
+export type StarterSound = {
+  readonly name: string
+  readonly sound: Readonly<Record<Knob, number>> & { readonly wave: Wave }
+}
+
+/**
+The sounds Shift+A steps through, the default first, so a sound turned too
+far can always get back to where tBass starts.
+*/
+export const STARTER_SOUNDS: readonly StarterSound[] = [
+  {
+    name: 'Default',
+    sound: {
+      wave: DEFAULT_SOUND.wave,
+      cutoff: DEFAULT_SOUND.cutoff,
+      resonance: DEFAULT_SOUND.resonance,
+      envMod: DEFAULT_SOUND.envMod,
+      decay: DEFAULT_SOUND.decay,
+      drive: DEFAULT_SOUND.drive,
+    },
+  },
+  {
+    name: 'Sub',
+    sound: {
+      wave: 'square',
+      cutoff: 0.2,
+      resonance: 0.1,
+      envMod: 0.1,
+      decay: 0.3,
+      drive: 0.1,
+    },
+  },
+  {
+    name: 'Acid',
+    sound: {
+      wave: 'saw',
+      cutoff: 0.24,
+      resonance: 0.84,
+      envMod: 0.74,
+      decay: 0.36,
+      drive: 0.46,
+    },
+  },
+  {
+    name: 'Pluck',
+    sound: {
+      wave: 'saw',
+      cutoff: 0.18,
+      resonance: 0.3,
+      envMod: 0.8,
+      decay: 0.12,
+      drive: 0.24,
+    },
+  },
+  {
+    name: 'Square',
+    sound: {
+      wave: 'square',
+      cutoff: 0.44,
+      resonance: 0.36,
+      envMod: 0.36,
+      decay: 0.5,
+      drive: 0.3,
+    },
+  },
+]
+
+/**
+The starter sound `sound` is set to, if its wave and every knob match one.
+*/
+export const starterFor = (sound: Sound): StarterSound | undefined =>
+  STARTER_SOUNDS.find(
+    (starter) =>
+      starter.sound.wave === sound.wave &&
+      KNOBS.every(
+        (knob) => Math.abs(starter.sound[knob] - sound[knob]) < 0.0005
+      )
+  )

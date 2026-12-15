@@ -204,3 +204,21 @@ test('a held key plays over the line', (t) => {
   t.is(engine.started.length, 3)
   t.true(engine.voice.sounding)
 })
+
+test('a count-in clicks each beat, with the click off, before the first step', (t) => {
+  const engine = engineFor(line('c2 c2 c2 c2'), 120)
+  t.false(engine.click)
+  // 120 BPM: a step is 1000 frames, a beat 4000, a bar 16000.
+  engine.start(0, 0, 16)
+  t.is(engine.countIn, 16)
+  t.deepEqual(engine.downbeat, { frame: 16_000, index: 0 })
+  const out = run(engine, 20_000)
+  t.is(engine.started[0]!.frame, 16_000)
+  t.is(engine.downbeat, undefined)
+  const { high, low } = clickSounds(RATE)
+  // The first beat clicks high, the next three low, then the line plays.
+  t.true(rms(out, 0, high.length) > 0.01)
+  t.true(rms(out, 4000, 4000 + low.length) > 0.01)
+  t.true(rms(out, 12_000, 12_000 + low.length) > 0.01)
+  t.true(rms(out, 1000, 3900) < 0.001)
+})

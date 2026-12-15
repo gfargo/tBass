@@ -34,10 +34,11 @@ import {
   timestamp,
 } from './export.js'
 import { FLAGS } from './flags.js'
-import { BassMachine } from './machine.js'
+import { BassMachine, DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import { sourceForSound, type SampleSource } from './samples.js'
 import {
+  countInProblem,
   defaultSettingsPath,
   latencyProblem,
   readSettings,
@@ -58,19 +59,28 @@ const cli = meow(
 
   Options
     --tempo, -t      Tempo in BPM
-    --pattern, -p    Pattern to start on, 1-${PATTERN_SLOTS}
+    --pattern, -p    Pattern to start on, or to export, 1-${PATTERN_SLOTS}
     --bank           Where patterns are saved (default: ${defaultBankPath()})
     --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
     --stream         Custom command that plays raw audio from stdin,
                      e.g. "pacat --raw --rate={rate} --channels={channels}"
     --latency        Output latency in seconds, to line up recorded notes
     --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
+    --calibrate      Measure how late your sound plays before you start: tap
+                     Space along to four bars of clicks, and the result is
+                     saved as your latency setting
     --loops          With export: how many times to play the pattern or
                      song, 1-${MAX_LOOPS} (default 1)
     --song           With export: write the song instead of the pattern
     --force          With export: replace the file if it already exists
+
+  Writing a line
+    With the pattern stopped, move to a step with ← →, set its pitch with
+    ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
+    , accents it and ; slides it into the next note. Space plays the line.
 
   Sound
     tBass makes its own audio and streams it to a player on your PATH:
@@ -84,8 +94,8 @@ const cli = meow(
     (TSOUNDKIT_SLICES_DIR moves it). The set is saved with your sound.
 
   Settings
-    Defaults for --output, --stream, --latency and --undo can be kept in
-    ${defaultSettingsPath()}
+    Defaults for --output, --stream, --latency, --undo and --count-in
+    can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
     where the export key saves. Flags typed on the command line win.
 
@@ -140,6 +150,7 @@ const flagProblem =
     ? undefined
     : undoBudgetProblem(cli.flags.undo)) ??
   latencyProblem(cli.flags.latency) ??
+  countInProblem(cli.flags.countIn) ??
   outputNameProblem(cli.flags.output) ??
   commandProblem('--stream', cli.flags.stream)
 if (flagProblem !== undefined) {
@@ -156,6 +167,7 @@ const options = startOptions(settings, {
   stream: cli.flags.stream,
   latency: cli.flags.latency,
   undo: cli.flags.undo,
+  countIn: cli.flags.countIn,
 })
 
 const bankFile = path.resolve(cli.flags.bank ?? defaultBankPath())
@@ -222,6 +234,10 @@ const writeExport = (
   return problem
 }
 
+if (cli.input[0] === 'export' && cli.flags.calibrate) {
+  fail('--calibrate goes with playing: tbass --calibrate')
+}
+
 if (cli.input[0] === 'export') {
   const { song } = cli.flags
   if (song && bank.song.length === 0) {
@@ -283,6 +299,19 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
   }
 }
 
+if (cli.flags.calibrate) {
+  const { calibrateLatency } = await import('./ui/calibrate.js')
+  const outcome = await calibrateLatency(defaultSettingsPath(), {
+    prefer: options.output,
+    streamCommand: options.stream,
+  })
+  if (outcome.quit) {
+    process.exit(0)
+  }
+
+  options.latency = outcome.latency ?? options.latency
+}
+
 const engine = new BassEngine(
   SAMPLE_RATE,
   () => bank.patterns[bank.current]!,
@@ -321,6 +350,7 @@ const machine = new BassMachine({
   engine,
   output,
   undo: options.undo,
+  countIn: options.countIn,
   sync: link,
   onBankChange(next) {
     latestBank = next

@@ -21,17 +21,20 @@ map. What tBass does differently, on purpose:
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
   stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
 - \ asks to be pressed again before it clears the pattern, as in tPiano and
-  tBand: a pattern cleared can't be taken back.
+  tBand, and Backspace takes a clear back too.
 - `/` opens the help as well as `?`, as in tPiano and tDrums. tBand keeps
   `/` for its scenes.
 - With the help open, only ? / Esc, Ctrl+Z, Ctrl+C and Page Up and Page
   Down do anything, so a key can't change the pattern out of sight. tDrums
   lets every key through.
-- Knobs on Q to P, the slide and accent marks and four patterns are tBass's
-  own. The song is on ' and ` (with Shift), where tDrums has J and K.
+- Note keys only play while stopped, as in the other apps. `'` turns on
+  step entry, where they write at the cursor instead.
+- Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
+  and accent marks and four patterns are tBass's own. The song is on 6 and
+  ` (with Shift), where tDrums has J and K.
 */
 export const KEYS = keyMap({
-  record: { label: 'record what you play' },
+  record: { label: 'record (counts in from a stop)' },
   playStop: { label: 'play / stop' },
   takeBackNote: {
     keys: [{ name: 'backspace', shift: false }],
@@ -80,6 +83,12 @@ The key that opens and closes the sample set picker.
 */
 export const PICKER_KEY = 'k'
 
+/**
+The key that turns step entry on and off: beside `;`, after the other
+step keys `.` `,` `;`.
+*/
+export const STEP_ENTRY_KEY = "'"
+
 const chars = (text: string, shift?: boolean) =>
   [...text].map((char) => ({ char, shift }))
 
@@ -97,13 +106,15 @@ export const APP_KEYS: Record<string, ActionKeys> = {
     ),
     label: 'turn a knob',
   },
-  wave: { keys: chars('a'), label: 'saw / square / sample' },
+  wave: { keys: chars('a', false), label: 'saw / square / sample' },
+  starters: { keys: chars('a', true), label: 'next starter sound' },
   samples: { keys: chars(PICKER_KEY), label: 'pick a sample set' },
   swing: { keys: chars('f'), label: 'swing' },
   length: { keys: chars('l'), label: 'pattern length' },
   step: { keys: chars('.', false), label: 'step on / off' },
   accent: { keys: chars(',', false), label: 'accent' },
   slide: { keys: chars(';'), label: 'slide' },
+  stepEntry: { keys: chars(STEP_ENTRY_KEY), label: 'step entry on / off' },
   rotate: { keys: chars(',.', true), label: 'turn the pattern' },
   songAdd: {
     keys: chars(SONG_KEYS.add),

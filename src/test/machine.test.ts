@@ -1,7 +1,14 @@
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
-import { makeMachine } from './helpers.js'
+import {
+  clampKnob,
+  DEFAULT_SOUND,
+  KNOBS,
+  STARTER_SOUNDS,
+  starterFor,
+} from '../sound.js'
+import { makeMachine, rms } from './helpers.js'
 
 const bankWith = (...lines: string[]) => {
   const base = createBank()
@@ -14,9 +21,23 @@ const bankWith = (...lines: string[]) => {
   }
 }
 
-test('stopped, a note key writes at the cursor and moves on', (t) => {
+test('stopped, a note key only plays, as in the other apps', (t) => {
   const { machine, changes } = makeMachine(bankWith())
   machine.noteDown(40, true)
+  machine.noteUp(40)
+  t.true(machine.pattern.steps.every((step) => !step.on))
+  t.is(machine.getState().cursor, 0)
+  t.is(changes.length, 0)
+  t.false(machine.getState().stepEntry)
+})
+
+test('step entry writes at the cursor, moves on and says so', (t) => {
+  const { machine, changes } = makeMachine(bankWith())
+  machine.toggleStepEntry()
+  t.true(machine.getState().stepEntry)
+  t.regex(machine.getState().message ?? '', /notes go in at the cursor/v)
+  machine.noteDown(40, true)
+  t.is(machine.getState().message, 'E2 accent on step 1, Backspace takes back')
   machine.noteUp(40)
   machine.noteDown(43, false)
   const { steps } = machine.pattern
@@ -41,8 +62,34 @@ test('step, accent and slide toggle at the cursor', (t) => {
   t.false(machine.pattern.steps[5]!.on)
 })
 
+test('step entry keeps a slide and ends when the line plays', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.toggleSlide()
+  machine.toggleStepEntry()
+  machine.noteDown(38, false)
+  t.deepEqual(machine.pattern.steps[0], {
+    on: true,
+    note: 38,
+    accent: false,
+    slide: true,
+  })
+  t.is(machine.getState().message, 'D2 on step 1, Backspace takes back')
+  machine.play()
+  t.false(machine.getState().stepEntry)
+  machine.toggleStepEntry()
+  t.false(machine.getState().stepEntry)
+  t.regex(machine.getState().message ?? '', /works while stopped/v)
+  machine.stop()
+  machine.noteDown(40, false)
+  t.false(machine.pattern.steps[1]!.on)
+  machine.toggleStepEntry()
+  machine.toggleStepEntry()
+  t.is(machine.getState().message, 'Step entry off: notes only play')
+})
+
 test('backspace takes back changes, newest first', (t) => {
   const { machine } = makeMachine(bankWith())
+  machine.toggleStepEntry()
   machine.noteDown(36, false)
   machine.noteDown(38, false)
   machine.takeBack()
@@ -55,7 +102,7 @@ test('backspace takes back changes, newest first', (t) => {
 })
 
 test('recording puts a note on the step being heard', (t) => {
-  const { machine, advance } = makeMachine(bankWith())
+  const { machine, advance } = makeMachine(bankWith(), { countIn: 0 })
   machine.toggleRecord()
   t.true(machine.playing)
   // 120 BPM: a step is 0.125 s. A little after step 3 starts.
@@ -73,10 +120,10 @@ test('recording puts a note on the step being heard', (t) => {
 })
 
 test('a note recorded just before its step is heard once', (t) => {
-  const { machine, engine, advance } = makeMachine({
-    ...bankWith(),
-    tempo: 60,
-  })
+  const { machine, engine, advance } = makeMachine(
+    { ...bankWith(), tempo: 60 },
+    { countIn: 0 }
+  )
   const played: number[] = []
   const noteOn = engine.voice.noteOn.bind(engine.voice)
   engine.voice.noteOn = (note, accent) => {
@@ -99,12 +146,93 @@ test('a note recorded just before its step is heard once', (t) => {
   t.deepEqual(played, [40, 40])
 })
 
+test('recording from a stop counts in a bar first', (t) => {
+  const { machine, advance } = makeMachine(bankWith('c2 c2 c2 c2'))
+  machine.toggleRecord()
+  t.true(machine.playing)
+  t.is(machine.getState().message, 'Recording after a bar of clicks')
+  // 120 BPM: a beat is 0.5 s, so the bar of clicks lasts 2 s.
+  t.is(machine.getState().countingIn, 4)
+  advance(0.6)
+  t.is(machine.getState().countingIn, 3)
+  t.is(machine.getState().step, undefined)
+  // A note during the count-in is heard, not written.
+  machine.noteDown(41, false)
+  machine.noteUp(41)
+  advance(1)
+  t.is(machine.getState().countingIn, 1)
+  t.is(machine.pattern.steps.filter((step) => step.on).length, 4)
+  advance(0.5)
+  t.is(machine.getState().countingIn, undefined)
+  t.is(machine.getState().step, 0)
+  advance(0.2)
+  machine.noteDown(43, false)
+  t.is(machine.pattern.steps[2]!.note, 43)
+})
+
+test('a note just before the count-in ends lands on the first step', (t) => {
+  const { machine, advance } = makeMachine(bankWith())
+  machine.toggleRecord()
+  advance(1.97)
+  machine.noteDown(40, true)
+  t.deepEqual(machine.pattern.steps[0], {
+    on: true,
+    note: 40,
+    accent: true,
+    slide: false,
+  })
+})
+
+test('Enter during the count-in calls it off', (t) => {
+  const { machine, advance } = makeMachine(bankWith())
+  machine.toggleRecord()
+  advance(0.5)
+  machine.toggleRecord()
+  t.false(machine.playing)
+  t.false(machine.getState().recording)
+  t.is(machine.getState().message, 'Count-in called off')
+})
+
+test('two bars of count-in, none, and none when already playing', (t) => {
+  const two = makeMachine(bankWith(), { countIn: 2 })
+  two.machine.toggleRecord()
+  t.is(two.machine.getState().countingIn, 8)
+  t.regex(two.machine.getState().message ?? '', /after 2 bars of clicks/v)
+  const none = makeMachine(bankWith(), { countIn: 0 })
+  none.machine.toggleRecord()
+  t.is(none.machine.getState().countingIn, undefined)
+  t.is(none.machine.getState().step, undefined)
+  none.advance(0.01)
+  t.is(none.machine.getState().step, 0)
+  const playing = makeMachine(bankWith())
+  playing.machine.play()
+  playing.advance(0.3)
+  playing.machine.toggleRecord()
+  t.is(playing.machine.getState().countingIn, undefined)
+  t.true(playing.machine.getState().recording)
+})
+
 test('playing without recording, notes are only heard', (t) => {
   const { machine, advance } = makeMachine(bankWith())
   machine.play()
   advance(0.2)
   machine.noteDown(41, false)
   t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('a key let go just before stop still ends its note', (t) => {
+  const { machine, output, advance } = makeMachine(bankWith())
+  machine.play()
+  advance(0.2)
+  machine.noteDown(40, false)
+  advance(0.2)
+  // The release waits for the output lead; stop comes before it is heard.
+  machine.noteUp(40)
+  machine.stop()
+  output.heard = []
+  advance(3)
+  t.false(machine.engine.voice.sounding)
+  t.true(rms(output.heard, output.heard.length - 800) < 0.001)
 })
 
 test('a pattern picked while playing waits for the end of this one', (t) => {
@@ -139,6 +267,53 @@ test('length, transpose and turning the pattern', (t) => {
   t.is(machine.pattern.steps[1]!.note, 48)
   machine.clearPattern()
   t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('Backspace takes back whole-pattern changes in order', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2 e2 f2'))
+  const start = machine.pattern
+  machine.toggleAccent()
+  machine.transpose(2)
+  machine.changeLength(2)
+  machine.setCursor(3)
+  machine.rotate(1)
+  t.is(machine.getState().cursor, 4)
+  machine.clearPattern()
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back clearing pattern 1')
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back turning the pattern')
+  t.is(machine.getState().cursor, 3)
+  t.is(machine.pattern.steps[0]!.note, 38)
+  machine.takeBack()
+  t.is(machine.pattern.length, 4)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back the transpose')
+  // The step from before the transpose comes back on its own.
+  t.is(machine.pattern.steps[0]!.note, 36)
+  t.true(machine.pattern.steps[0]!.accent)
+  machine.takeBack()
+  t.deepEqual(machine.pattern, start)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
+})
+
+test('a copy over another pattern can be taken back', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
+  const second = machine.bank.patterns[1]
+  machine.copyPatternTo(1)
+  t.is(machine.bank.current, 1)
+  t.deepEqual(machine.pattern, machine.bank.patterns[0])
+  machine.takeBack()
+  t.is(machine.bank.patterns[1], second)
+})
+
+test('with --undo 0 nothing says Backspace takes back', (t) => {
+  const { machine } = makeMachine(bankWith('c2'), { undo: 0 })
+  machine.clearPattern()
+  t.is(machine.getState().message, 'Cleared pattern 1')
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
 })
 
 test('knobs turn within range and reach the voice', (t) => {
@@ -312,4 +487,69 @@ test('picking a pattern leaves song mode; an empty song has no song mode', (t) =
   machine.removeFromSong()
   t.false(machine.getState().songMode)
   t.is(machine.getState().message, 'The song is empty, so song mode is off')
+})
+
+test('Shift+A steps through the starter sounds, Default first', (t) => {
+  const { machine, engine } = makeMachine(bankWith())
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+  const names: string[] = []
+  for (const _starter of STARTER_SOUNDS) {
+    machine.nextStarterSound()
+    names.push(starterFor(machine.bank.sound)?.name ?? 'none')
+  }
+
+  t.deepEqual(names, ['Sub', 'Acid', 'Pluck', 'Square', 'Default'])
+  machine.nextStarterSound()
+  t.is(machine.getState().message, 'Sound: Sub')
+  t.is(engine.voice.sound.wave, 'square')
+  t.is(engine.voice.sound.cutoff, 0.2)
+})
+
+test('a sound of your own goes to Default and comes back after Square', (t) => {
+  const { machine, changes } = makeMachine(bankWith())
+  machine.nextStarterSound()
+  machine.nextStarterSound()
+  machine.turnKnob('resonance', 0.1)
+  const own = machine.bank.sound
+  t.is(starterFor(own), undefined)
+  machine.nextStarterSound()
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+  t.deepEqual(machine.bank.sound, DEFAULT_SOUND)
+  t.regex(machine.getState().message ?? '', /yours comes back after Square/v)
+  for (let press = 0; press < 4; press++) {
+    machine.nextStarterSound()
+  }
+
+  t.is(starterFor(machine.bank.sound)?.name, 'Square')
+  machine.nextStarterSound()
+  t.deepEqual(machine.bank.sound, own)
+  t.is(machine.getState().message, 'Sound: your own again')
+  t.deepEqual(changes.at(-1)?.sound, own)
+  machine.nextStarterSound()
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+})
+
+test('a starter sound keeps the sample set picked', (t) => {
+  const sample = { set: 'voice', mode: 'pitched' } as const
+  const base = bankWith()
+  const { machine } = makeMachine({
+    ...base,
+    sound: { ...base.sound, wave: 'square', sample },
+  })
+  machine.nextStarterSound()
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+  t.deepEqual(machine.bank.sound.sample, sample)
+})
+
+test('the starter sounds are in range and each its own', (t) => {
+  for (const { name, sound } of STARTER_SOUNDS) {
+    for (const knob of KNOBS) {
+      t.is(clampKnob(sound[knob]), sound[knob], `${name} ${knob}`)
+    }
+  }
+
+  t.is(new Set(STARTER_SOUNDS.map(({ name }) => name)).size, 5)
+  for (const { name, sound } of STARTER_SOUNDS) {
+    t.is(starterFor({ ...sound })?.name, name)
+  }
 })
