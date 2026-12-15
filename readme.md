@@ -129,7 +129,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
---calibrate      Measure how late your sound plays before you start, and save it as your latency
+--calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and the result is saved as your latency setting
 --loops          With export: how many times to play the pattern, 1-64 (default 1)
 --force          With export: replace the file if it already exists
 ```
