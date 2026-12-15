@@ -22,6 +22,9 @@ map. What tBass does differently, on purpose:
   free.
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
   stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
+  Not every app has them all: tDrums keeps its click on B (its 5 picks a
+  pattern), and tBand saves MIDI from its Song screen (its 9 changes the
+  scale).
 - \ asks to be pressed again before it clears the pattern, as in tPiano and
   tBand, and Backspace takes a clear back too.
 - `/` opens the help as well as `?`, as in tPiano and tDrums. tBand keeps
