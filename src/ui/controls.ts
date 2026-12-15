@@ -11,7 +11,20 @@ import {
   KNOBS,
   type SampleMode,
 } from '../sound.js'
-import { noteOffset, PICKER_KEY, sharedAction } from './keys.js'
+import { noteOffset, PICKER_KEY, sharedAction, SONG_KEYS } from './keys.js'
+
+/**
+What a press would clear on its second press: \ the pattern, ~ the song.
+*/
+const clearKind = (press: KeyPress): 'pattern' | 'song' | undefined => {
+  if (sharedAction(press) === 'clear') {
+    return 'pattern'
+  }
+
+  return press.char === SONG_KEYS.play && press.shift && !press.ctrl
+    ? 'song'
+    : undefined
+}
 
 /**
 What the arrows do: ← → move the cursor (Shift: a beat), ↑ ↓ change the
@@ -64,9 +77,10 @@ export class Controls {
   private readonly accents = new Map<string, boolean>()
   private exporting = false
   /**
-  The message asking for \ again, while the first press waits for it.
+  What a first press of \ or ~ asks to clear, and the message asking for
+  the key again, while it waits for it.
   */
-  private clearAsk: string | undefined
+  private clearAsk: { kind: 'pattern' | 'song'; message: string } | undefined
 
   constructor(private readonly options: ControlsOptions) {
     this.tracker = new KeyTracker({
@@ -118,7 +132,7 @@ export class Controls {
       this.clearAsk !== undefined &&
       press.type !== 'release' &&
       press.type !== 'repeat' &&
-      sharedAction(press) !== 'clear'
+      clearKind(press) !== this.clearAsk.kind
     ) {
       this.cancelClear()
     }
@@ -262,6 +276,26 @@ export class Controls {
 
       case 'l': {
         machine.changeLength(press.shift ? -1 : 1)
+        break
+      }
+
+      case SONG_KEYS.add: {
+        if (press.shift) {
+          machine.removeFromSong()
+        } else {
+          machine.addToSong()
+        }
+
+        break
+      }
+
+      case SONG_KEYS.play: {
+        if (press.shift) {
+          this.clearSong()
+        } else {
+          machine.toggleSong()
+        }
+
         break
       }
 
@@ -448,26 +482,56 @@ export class Controls {
   */
   private clear(): void {
     const { machine } = this.options
-    if (this.clearAsk !== undefined && machine.message === this.clearAsk) {
-      this.clearAsk = undefined
+    if (this.asked('pattern')) {
       machine.clearPattern()
       return
     }
 
     const slot = machine.bank.current + 1
     if (isEmpty(machine.pattern)) {
-      this.clearAsk = undefined
       machine.say(`Pattern ${slot} is empty already`)
       return
     }
 
-    this.clearAsk = String.raw`Press \ again to clear pattern ${slot}`
-    machine.say(this.clearAsk)
+    this.ask('pattern', String.raw`Press \ again to clear pattern ${slot}`)
+  }
+
+  /**
+  ~ clears the song on its second press, as \ does the pattern.
+  */
+  private clearSong(): void {
+    const { machine } = this.options
+    if (this.asked('song')) {
+      machine.clearSong()
+      return
+    }
+
+    if (machine.bank.song.length === 0) {
+      machine.clearSong()
+      return
+    }
+
+    this.ask('song', 'Press ~ again to clear the song')
+  }
+
+  /**
+  Whether this press answers a waiting ask to clear `kind`. Forgets the
+  ask either way.
+  */
+  private asked(kind: 'pattern' | 'song'): boolean {
+    const ask = this.clearAsk
+    this.clearAsk = undefined
+    return ask?.kind === kind && this.options.machine.message === ask.message
+  }
+
+  private ask(kind: 'pattern' | 'song', message: string): void {
+    this.clearAsk = { kind, message }
+    this.options.machine.say(message)
   }
 
   private cancelClear(): void {
     const { machine } = this.options
-    if (machine.message === this.clearAsk) {
+    if (machine.message === this.clearAsk?.message) {
       machine.say(undefined)
     }
 

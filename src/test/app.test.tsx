@@ -3,7 +3,12 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank, line } from '../bank.js'
 import { DEFAULT_SOUND } from '../sound.js'
-import App, { helpFooter, screenLayout, stepText } from '../ui/app.js'
+import App, {
+  helpFooter,
+  screenLayout,
+  songWindow,
+  stepText,
+} from '../ui/app.js'
 import { pickerWindow } from '../ui/picker.js'
 import { cellText, contourLines, rowWidth } from '../ui/grid.js'
 import { knobBar } from '../ui/knobs.js'
@@ -181,4 +186,31 @@ test('with the help open the footer says how to close it', async (t) => {
   t.regex(frame, /\? or Esc closes help/v)
   t.false(frame.includes('Ctrl+C quit'))
   app.unmount()
+})
+
+test('the song shows after the patterns, the one playing marked', async (t) => {
+  const { machine, advance } = makeMachine({
+    ...createBank(),
+    tempo: 120,
+    song: [0, 0, 1, 2],
+  })
+  const app = render(<App machine={machine} />)
+  let frame = strip(app.lastFrame())
+  t.regex(frame, /Song 1 1 2 3 {2}` plays it/v)
+  machine.toggleSong()
+  machine.play()
+  advance(0.01)
+  await delay(20)
+  frame = strip(app.lastFrame())
+  t.regex(frame, /▶ playing {2}song/v)
+  t.regex(frame, /Song 1 1 2 3$/mv)
+  t.notRegex(frame, /plays it/v)
+  app.unmount()
+})
+
+test('a long song shows the part around the one playing', (t) => {
+  t.deepEqual(songWindow(4, 0, 10), { start: 0, end: 4 })
+  t.deepEqual(songWindow(20, undefined, 5), { start: 0, end: 5 })
+  t.deepEqual(songWindow(20, 10, 5), { start: 8, end: 13 })
+  t.deepEqual(songWindow(20, 19, 5), { start: 15, end: 20 })
 })

@@ -31,8 +31,14 @@ Patterns a bank holds, picked with 1 to 4.
 export const PATTERN_SLOTS = 4
 
 /**
+The most patterns a song chains, as in tDrums.
+*/
+export const SONG_LENGTH = 32
+
+/**
 Everything tBass keeps between runs: the four patterns, the one playing,
-the tempo, the swing and the sound, with the sample set it plays by name.
+the tempo, the swing, the sound, with the sample set it plays by name, and
+the song that chains the patterns.
 */
 export type Bank = {
   readonly patterns: readonly Pattern[]
@@ -40,6 +46,10 @@ export type Bank = {
   readonly tempo: number
   readonly swing: number
   readonly sound: Sound
+  /**
+  The song: pattern slots (from 0) to play in order, then from the top.
+  */
+  readonly song: readonly number[]
 }
 
 const BANK_VERSION = 1
@@ -114,7 +124,14 @@ export const createBank = (): Bank => ({
   tempo: DEFAULT_TEMPO,
   swing: 0.5,
   sound: DEFAULT_SOUND,
+  song: [],
 })
+
+/**
+A song as the screen numbers its patterns: `1 1 2 3`.
+*/
+export const songText = (song: readonly number[]): string =>
+  song.map((slot) => slot + 1).join(' ')
 
 /**
 The bank as JSON, with each step written short: [note, accent, slide] for
@@ -139,6 +156,7 @@ export const serializeBank = (bank: Bank): string => {
       swing: bank.swing,
       current: bank.current,
       sound: bank.sound,
+      song: bank.song,
       patterns,
     },
     undefined,
@@ -258,7 +276,20 @@ export const parseBank = (text: string): Bank => {
     data['current'] < PATTERN_SLOTS
       ? data['current']
       : 0
-  return { patterns, current, tempo, swing, sound: readSound(data['sound']) }
+  const song = (Array.isArray(data['song']) ? data['song'] : [])
+    .filter(
+      (slot): slot is number =>
+        Number.isSafeInteger(slot) && slot >= 0 && slot < PATTERN_SLOTS
+    )
+    .slice(0, SONG_LENGTH)
+  return {
+    patterns,
+    current,
+    tempo,
+    swing,
+    sound: readSound(data['sound']),
+    song,
+  }
 }
 
 export type LoadedBank = {

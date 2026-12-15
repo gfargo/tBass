@@ -42,6 +42,8 @@ export const HELP_SECTIONS: ReadonlyArray<
     [
       ['1–4', 'switch pattern'],
       ['Shift+1–4', 'copy this pattern there'],
+      ['\'  "', 'song: add / take the last off'],
+      ['`  ~', 'play the song / clear it (twice)'],
       ['← →', 'move (Shift: a beat)'],
       ['↑ ↓', 'pitch (Shift: an octave)'],
       ['.', 'step on / off'],

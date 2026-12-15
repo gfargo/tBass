@@ -1,7 +1,7 @@
 /**
 The command-line flags, as meow reads them. `bin.ts` gives the same list to
-the launch check, so a yes/no flag is never taken to need the word after
-it.
+the launch check, so a yes/no flag such as `--song` is never taken to need
+the word after it.
 */
 export const FLAGS = {
   tempo: { type: 'number', shortFlag: 't' },
@@ -15,6 +15,7 @@ export const FLAGS = {
   loops: { type: 'number', default: 1 },
   force: { type: 'boolean', default: false },
   sync: { type: 'boolean', default: false },
+  song: { type: 'boolean', default: false },
 } as const
 
 /**

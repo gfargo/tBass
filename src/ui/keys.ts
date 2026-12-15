@@ -28,7 +28,7 @@ map. What tBass does differently, on purpose:
   Down do anything, so a key can't change the pattern out of sight. tDrums
   lets every key through.
 - Knobs on Q to P, the slide and accent marks and four patterns are tBass's
-  own.
+  own. The song is on ' and ` (with Shift), where tDrums has J and K.
 */
 export const KEYS = keyMap({
   record: { label: 'record what you play' },
@@ -69,6 +69,13 @@ export const noteOffset = (char: string): number | undefined => {
 }
 
 /**
+The song's keys: ' adds this pattern to it (Shift: takes the last one
+off), ` plays it (Shift: clears it). tDrums has its song on J and K, which
+tBass plays notes on and picks sample sets with.
+*/
+export const SONG_KEYS = { add: "'", play: '`' } as const
+
+/**
 The key that opens and closes the sample set picker.
 */
 export const PICKER_KEY = 'k'
@@ -98,6 +105,14 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   accent: { keys: chars(',', false), label: 'accent' },
   slide: { keys: chars(';'), label: 'slide' },
   rotate: { keys: chars(',.', true), label: 'turn the pattern' },
+  songAdd: {
+    keys: chars(SONG_KEYS.add),
+    label: 'add to the song (Shift: take the last off)',
+  },
+  songPlay: {
+    keys: chars(SONG_KEYS.play),
+    label: 'play the song (Shift: clear it)',
+  },
   move: {
     keys: [
       { name: 'up' },

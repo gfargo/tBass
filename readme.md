@@ -12,6 +12,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 ![tBass playing a pattern while the cutoff is swept up, the resonance turned up, and the cutoff swept back down](media/tbass-sweep.gif)
 
 - **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
+- **A song** that chains the patterns in the order you pick and loops it
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
 - **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
 - **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive
@@ -39,31 +40,33 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 ![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.svg)
 
-| Keys                          | What they do                                               |
-| ----------------------------- | ---------------------------------------------------------- |
-| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                              |
-| `[` `]`                       | Octave down / up                                           |
-| `Space`                       | Play or stop the pattern                                   |
-| `Enter`                       | Record what you play into the pattern                      |
-| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                             |
-| `F` / `5`                     | Swing / click                                              |
-| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there    |
-| `←` `→` (`Shift`: a beat)     | Move the cursor                                            |
-| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                    |
-| `.` / `,` / `;`               | Step on or off / accent / slide                            |
-| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                   |
-| `<` `>`                       | Turn the pattern a step earlier / later                    |
-| `{` `}`                       | Transpose the pattern a semitone                           |
-| `Backspace`                   | Take back the last change                                  |
-| `\`                           | Clear the pattern (press twice)                            |
-| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)    |
-| `A`                           | Saw, square or sample wave                                 |
-| `K`                           | Pick a sample set to play                                  |
-| `9`                           | Export the pattern as WAV and MIDI                         |
-| `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages) |
-| `Esc`                         | Silence everything, or close the help                      |
-| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                 |
-| `Ctrl+C`                      | Quit (your patterns are saved)                             |
+| Keys                          | What they do                                                |
+| ----------------------------- | ----------------------------------------------------------- |
+| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                               |
+| `[` `]`                       | Octave down / up                                            |
+| `Space`                       | Play or stop the pattern                                    |
+| `Enter`                       | Record what you play into the pattern                       |
+| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                              |
+| `F` / `5`                     | Swing / click                                               |
+| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there     |
+| `'` / `"`                     | Add this pattern to the song / take the last one off        |
+| `` ` `` / `~`                 | Play the song or one pattern / clear the song (press twice) |
+| `←` `→` (`Shift`: a beat)     | Move the cursor                                             |
+| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                     |
+| `.` / `,` / `;`               | Step on or off / accent / slide                             |
+| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                    |
+| `<` `>`                       | Turn the pattern a step earlier / later                     |
+| `{` `}`                       | Transpose the pattern a semitone                            |
+| `Backspace`                   | Take back the last change                                   |
+| `\`                           | Clear the pattern (press twice)                             |
+| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)     |
+| `A`                           | Saw, square or sample wave                                  |
+| `K`                           | Pick a sample set to play                                   |
+| `9`                           | Export the pattern (or the song) as WAV and MIDI            |
+| `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages)  |
+| `Esc`                         | Silence everything, or close the help                       |
+| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                  |
+| `Ctrl+C`                      | Quit (your patterns are saved)                              |
 
 The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
@@ -78,6 +81,12 @@ Under the grid, a strip draws the line's shape: how high each note is, with acce
 Press `Enter` to record, then `Space` to play. The header shows `● REC`, dim until the pattern plays. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
 
 ![Recording a line into pattern 4](media/tbass-recording.svg)
+
+### Songs
+
+A song plays your patterns in the order you pick, then starts again from the top. Go to a pattern and press `'` to add it to the end of the song; the same pattern can go in more than once, up to 32 in all. `"` takes the last one off, and `~` clears the song after asking.
+
+Press `` ` `` for song mode: the header shows `song`, and the song after the pattern numbers shows which of its patterns is playing. While playing, the song starts when the pattern playing ends; stopped, `Space` plays it from the top. Picking a pattern with `1`–`4`, or `` ` `` again, goes back to looping one pattern. The song is saved with your patterns, and `9` in song mode exports the song.
 
 ### Sound
 
@@ -117,11 +126,12 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
---loops          With export: how many times to play the pattern, 1-64 (default 1)
+--loops          With export: how many times to play the pattern or song, 1-64 (default 1)
+--song           With export: write the song instead of the pattern
 --force          With export: replace the file if it already exists
 ```
 
-Your four patterns, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass keeps it as `patterns.json.bak`, says so, and starts with the starter patterns.
+Your four patterns, the song, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass keeps it as `patterns.json.bak`, says so, and starts with the starter patterns.
 
 ### Settings
 
@@ -151,6 +161,7 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 tbass export line.wav             # render the current pattern
 tbass export line.wav --loops 4   # play it four times
 tbass export line.mid             # a MIDI track for your DAW
+tbass export song.wav --song      # the song, once through
 ```
 
 The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. `9` inside tBass writes both files next to where you started it, or in the `exportFolder` setting's folder, with a new name each time.

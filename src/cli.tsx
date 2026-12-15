@@ -19,6 +19,7 @@ import {
   loadBank,
   PATTERN_SLOTS,
   serializeBank,
+  songText,
   type Bank,
 } from './bank.js'
 import { BassEngine, clampTempo } from './engine/engine.js'
@@ -52,6 +53,8 @@ const cli = meow(
   Usage
     $ tbass                    Play
     $ tbass export [file]      Write the current pattern to a .wav or .mid file
+    $ tbass export [file] --song
+                               Write the song (the chain of patterns) instead
 
   Options
     --tempo, -t      Tempo in BPM
@@ -64,8 +67,9 @@ const cli = meow(
     --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
-    --loops          With export: how many times to play the pattern,
-                     1-${MAX_LOOPS} (default 1)
+    --loops          With export: how many times to play the pattern or
+                     song, 1-${MAX_LOOPS} (default 1)
+    --song           With export: write the song instead of the pattern
     --force          With export: replace the file if it already exists
 
   Sound
@@ -182,7 +186,7 @@ const wavProblem = (sampled: {
     : `${sampled.problem}, so the WAV plays saw`
 
 /**
-Write the current pattern, `--loops` times through. `replace` false
+Write the current pattern, or the song, `--loops` times through. `replace` false
 refuses to write over a file that's there. A WAV plays the sample set the
 sample wave plays, loaded at the export's rate; when the set can't be
 loaded it renders with the saw, and the reason comes back.
@@ -190,14 +194,20 @@ loaded it renders with the saw, and the reason comes back.
 const writeExport = (
   file: string,
   current: Bank,
-  { replace = false, loops = cli.flags.loops } = {}
+  {
+    replace = false,
+    loops = cli.flags.loops,
+    song = false,
+  }: { replace?: boolean; loops?: number; song?: boolean } = {}
 ): string | undefined => {
   let problem: string | undefined
   let data: Uint8Array
+  const chain = song ? current.song : undefined
   if (exportFormat(file) === 'mid') {
     data = patternToMidi(current, {
       loops,
-      name: `tBass pattern ${current.current + 1}`,
+      chain,
+      name: song ? 'tBass song' : `tBass pattern ${current.current + 1}`,
     })
   } else {
     const sampled =
@@ -205,7 +215,7 @@ const writeExport = (
         ? sourceForSound(current.sound, { sampleRate: EXPORT_RATE })
         : {}
     problem = wavProblem(sampled)
-    data = patternToWav(current, { loops, source: sampled.source })
+    data = patternToWav(current, { loops, chain, source: sampled.source })
   }
 
   fs.writeFileSync(file, data, { flag: replace ? 'w' : 'wx' })
@@ -213,8 +223,16 @@ const writeExport = (
 }
 
 if (cli.input[0] === 'export') {
+  const { song } = cli.flags
+  if (song && bank.song.length === 0) {
+    fail(
+      "The song is empty. Add patterns to it with ' in tBass, then export again."
+    )
+  }
+
   const file = path.resolve(
-    cli.input[1] ?? `tbass-pattern-${bank.current + 1}-${timestamp()}.wav`
+    cli.input[1] ??
+      `${song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`}-${timestamp()}.wav`
   )
   if (exportFormat(file) === undefined) {
     fail(
@@ -227,7 +245,7 @@ if (cli.input[0] === 'export') {
   }
 
   try {
-    const problem = writeExport(file, bank, { replace: cli.flags.force })
+    const problem = writeExport(file, bank, { replace: cli.flags.force, song })
     if (problem !== undefined) {
       console.error(problem)
     }
@@ -235,10 +253,18 @@ if (cli.input[0] === 'export') {
     fail(`Couldn't write ${file}: ${(error as Error).message}`)
   }
 
-  console.log(`Wrote pattern ${bank.current + 1} to ${file}`)
+  console.log(
+    song
+      ? `Wrote the song (${songText(bank.song)}) to ${file}`
+      : `Wrote pattern ${bank.current + 1} to ${file}`
+  )
   process.exit(0)
 } else if (cli.input.length > 0) {
   fail(`Unknown command "${cli.input[0]}". Run tbass --help.`)
+} else if (cli.flags.song) {
+  fail(
+    '--song goes with export: tbass export [file] --song. In tBass, ` plays the song.'
+  )
 }
 
 /**
@@ -321,13 +347,15 @@ showSaveProblem = (message) => {
 const exportFolder = settings.exportFolder ?? process.cwd()
 
 /**
-The export key: the current pattern once through, as WAV and MIDI.
+The export key: the current pattern once through, as WAV and MIDI, or in
+song mode the song.
 */
 const onExport = async (): Promise<string> => {
   const current = machine.bank
+  const song = machine.songMode
   // Two presses in the same second get their own files.
   const base = freeExportBase(
-    `tbass-pattern-${current.current + 1}-${timestamp()}`,
+    `${song ? 'tbass-song' : `tbass-pattern-${current.current + 1}`}-${timestamp()}`,
     ['wav', 'mid'],
     (file) => fs.existsSync(path.resolve(exportFolder, file))
   )
@@ -340,12 +368,16 @@ const onExport = async (): Promise<string> => {
   // Rendered a slice at a time, so the line keeps playing while it exports.
   const wav = await patternToWavInSlices(current, {
     loops: 1,
+    chain: song ? current.song : undefined,
     source: sampled.source,
   })
   await fs.promises.writeFile(path.resolve(exportFolder, `${base}.wav`), wav, {
     flag: 'wx',
   })
-  writeExport(path.resolve(exportFolder, `${base}.mid`), current, { loops: 1 })
+  writeExport(path.resolve(exportFolder, `${base}.mid`), current, {
+    loops: 1,
+    song,
+  })
   const saved = `Saved ${base}.wav and .mid in ${exportFolder}`
   return problem === undefined ? saved : `${saved}. ${problem}.`
 }

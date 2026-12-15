@@ -10,6 +10,7 @@ import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
+import { SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
 import Help, { helpLayout, type HelpProps } from './help.js'
 import Knobs from './knobs.js'
@@ -151,7 +152,7 @@ export default function App({
       ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
-            <PatternLine state={state} />
+            <PatternLine state={state} inner={inner} />
           </Box>
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
             <Grid
@@ -236,6 +237,11 @@ function Header({
       >
         {state.playing ? '▶ playing' : '■ stopped'}
       </Text>
+      {state.songMode ? (
+        <Text bold color={COLORS.brand}>
+          {'  song'}
+        </Text>
+      ) : null}
       <Text>
         {'  '}
         <Text bold>{Math.round(bank.tempo * 10) / 10}</Text> BPM
@@ -296,9 +302,19 @@ export const helpFooter = (
   return wide.length <= inner ? wide : 'Space play  Enter rec  ? help'
 }
 
-function PatternLine({ state }: { readonly state: MachineState }) {
+function PatternLine({
+  state,
+  inner,
+}: {
+  readonly state: MachineState
+  readonly inner: number
+}) {
   const { bank } = state
   const pattern = bank.patterns[bank.current]!
+  const after = `  ${pattern.length} steps${
+    state.queued === undefined ? '' : `  ${state.queued + 1} plays next`
+  }`
+  const used = 'Pattern '.length + bank.patterns.length * 3 + after.length
   return (
     <Text wrap="truncate-end">
       <Text dimColor>Pattern </Text>
@@ -318,12 +334,97 @@ function PatternLine({ state }: { readonly state: MachineState }) {
           </Text>
         )
       })}
-      <Text dimColor>
-        {'  '}
-        {pattern.length} steps
-        {state.queued === undefined ? '' : `  ${state.queued + 1} plays next`}
-      </Text>
+      <Text dimColor>{after}</Text>
+      <SongStrip
+        song={bank.song}
+        songMode={state.songMode}
+        position={state.playing ? state.songPosition : undefined}
+        room={inner - used}
+      />
     </Text>
+  )
+}
+
+/**
+Which of a song's `count` patterns fit in `room` places, keeping
+`position` (the one playing) in view. Exported for tests.
+*/
+export const songWindow = (
+  count: number,
+  position: number | undefined,
+  room: number
+): { start: number; end: number } => {
+  if (count <= room) {
+    return { start: 0, end: count }
+  }
+
+  const shown = Math.max(1, room)
+  const start =
+    position === undefined
+      ? 0
+      : Math.min(Math.max(0, position - Math.floor(shown / 2)), count - shown)
+  return { start, end: start + shown }
+}
+
+/**
+The song after the pattern line: its patterns in order, the one playing
+marked in song mode, and how to play it while song mode is off. Left out
+when there's no song, or no room for one of its patterns.
+*/
+function SongStrip({
+  song,
+  songMode,
+  position,
+  room,
+}: {
+  readonly song: readonly number[]
+  readonly songMode: boolean
+  readonly position: number | undefined
+  readonly room: number
+}) {
+  if (song.length === 0) {
+    return null
+  }
+
+  const label = '  Song'
+  const hint = `  ${SONG_KEYS.play} plays it`
+
+  // Each pattern takes two places, a space and its number, and a cut
+  // list takes two more for the … at each end.
+  const whole = Math.floor((room - label.length) / 2)
+  const fits = whole >= song.length
+  const showHint =
+    !songMode && fits && room - label.length - song.length * 2 >= hint.length
+  const places = fits ? song.length : Math.floor((room - label.length - 4) / 2)
+  if (places < 1) {
+    return null
+  }
+
+  const { start, end } = songWindow(song.length, position, places)
+  return (
+    <>
+      <Text
+        bold={songMode}
+        color={songMode ? COLORS.brand : undefined}
+        dimColor={!songMode}
+      >
+        {label}
+      </Text>
+      {start > 0 ? <Text dimColor> …</Text> : null}
+      {song.slice(start, end).map((slot, offset) => {
+        const playing = start + offset === position
+        return (
+          <React.Fragment key={start + offset}>
+            <Text> </Text>
+            <Text inverse={playing} bold={playing} dimColor={!songMode}>
+              {slot + 1}
+            </Text>
+          </React.Fragment>
+        )
+      })}
+      {end < song.length ? <Text dimColor> …</Text> : null}
+      {showHint ? <Text dimColor>{hint}</Text> : null}
+    </>
   )
 }
 

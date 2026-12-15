@@ -209,3 +209,107 @@ test('the filter alone redraws the screen about 30 times a second', (t) => {
   t.true(draws >= 2 * 25)
   t.true(draws <= 2 * (34 + 8))
 })
+
+test("' adds the pattern being edited to the song; Shift+' takes the last off", (t) => {
+  const { machine, changes } = makeMachine(bankWith('c2', 'd2', 'e2'))
+  machine.addToSong()
+  machine.addToSong()
+  machine.selectPattern(2)
+  machine.addToSong()
+  t.deepEqual(machine.bank.song, [0, 0, 2])
+  t.is(machine.getState().message, 'Song: 1 1 3')
+  // Each change is saved with the patterns.
+  t.deepEqual(changes.at(-1)!.song, [0, 0, 2])
+  machine.removeFromSong()
+  t.deepEqual(machine.bank.song, [0, 0])
+  machine.clearSong()
+  t.deepEqual(machine.bank.song, [])
+  t.is(machine.getState().message, 'Cleared the song')
+  machine.removeFromSong()
+  t.regex(machine.getState().message!, /song is empty/v)
+})
+
+test('the song stops growing at 32 patterns', (t) => {
+  const { machine } = makeMachine(bankWith('c2'))
+  for (let count = 0; count < 33; count++) {
+    machine.addToSong()
+  }
+
+  t.is(machine.bank.song.length, 32)
+  t.is(machine.getState().message, 'The song is full (32 patterns)')
+})
+
+test('song mode plays the song in order and loops it', (t) => {
+  const { machine, advance } = makeMachine({
+    ...bankWith('c2 c2 c2 c2', 'd2 d2 d2 d2', 'e2 e2 e2 e2'),
+    song: [1, 0, 1],
+  })
+  machine.toggleSong()
+  t.true(machine.getState().songMode)
+  // Stopped, song mode goes straight to the song's first pattern.
+  t.is(machine.bank.current, 1)
+  machine.play()
+  t.is(machine.getState().songPosition, 0)
+  // Look halfway through each pass.
+  advance(0.25)
+  const heard = [machine.bank.current]
+  for (let pass = 1; pass < 5; pass++) {
+    advance(0.5)
+    heard.push(machine.bank.current)
+  }
+
+  t.deepEqual(heard, [1, 0, 1, 1, 0])
+  t.is(machine.getState().songPosition, 1)
+})
+
+test('song mode turned on while playing starts the song after this pattern', (t) => {
+  const { machine, advance } = makeMachine({
+    ...bankWith('c2 c2 c2 c2', 'd2 d2 d2 d2', 'e2 e2 e2 e2'),
+    song: [2, 1],
+  })
+  machine.play()
+  advance(0.1)
+  machine.toggleSong()
+  t.is(machine.bank.current, 0)
+  t.is(machine.getState().songPosition, undefined)
+  t.is(machine.getState().message, 'Song mode: 3 2, after this pattern')
+  advance(0.5)
+  t.is(machine.bank.current, 2)
+  t.is(machine.getState().songPosition, 0)
+})
+
+test('stop and play again starts the song from the top', (t) => {
+  const { machine, advance } = makeMachine({
+    ...bankWith('c2 c2 c2 c2', 'd2 d2 d2 d2'),
+    song: [0, 1],
+  })
+  machine.toggleSong()
+  machine.play()
+  advance(0.6)
+  t.is(machine.bank.current, 1)
+  machine.stop()
+  machine.play()
+  t.is(machine.bank.current, 0)
+  t.is(machine.getState().songPosition, 0)
+})
+
+test('picking a pattern leaves song mode; an empty song has no song mode', (t) => {
+  const { machine } = makeMachine({ ...bankWith('c2', 'd2'), song: [1] })
+  machine.toggleSong()
+  machine.selectPattern(0)
+  t.false(machine.getState().songMode)
+  t.is(machine.getState().message, 'Song mode off: pattern 1 loops')
+  machine.clearSong()
+  machine.toggleSong()
+  t.false(machine.getState().songMode)
+  t.is(
+    machine.getState().message,
+    "The song is empty: ' adds this pattern to it"
+  )
+  // Taking the last pattern off in song mode ends it.
+  machine.addToSong()
+  machine.toggleSong()
+  machine.removeFromSong()
+  t.false(machine.getState().songMode)
+  t.is(machine.getState().message, 'The song is empty, so song mode is off')
+})

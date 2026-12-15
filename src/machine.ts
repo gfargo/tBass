@@ -1,7 +1,7 @@
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
 import { UndoHistory } from '@gfargo/tsoundkit/undo'
-import { PATTERN_SLOTS, type Bank } from './bank.js'
+import { PATTERN_SLOTS, SONG_LENGTH, songText, type Bank } from './bank.js'
 import {
   type BassEngine,
   clampTempo,
@@ -69,6 +69,15 @@ export type MachineState = {
   The pattern that plays next, when one is waiting for this one to end.
   */
   readonly queued: number | undefined
+  /**
+  The song plays in place of one pattern looping.
+  */
+  readonly songMode: boolean
+  /**
+  Where in the song the pattern playing is, in song mode; undefined before
+  the song has started.
+  */
+  readonly songPosition: number | undefined
   readonly message: string | undefined
   /**
   Where the sound goes, for the header: the player, "off", or "no player
@@ -132,6 +141,11 @@ export type MachineOptions = {
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
 
 /**
+What to say when there's no song to play.
+*/
+const EMPTY_SONG = "The song is empty: ' adds this pattern to it"
+
+/**
 Seconds the screen waits between redraws for the filter alone: every other
 15 ms poll, about 30 a second, smooth to the eye at half the drawing.
 */
@@ -151,6 +165,12 @@ export class BassMachine {
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
   private queuedValue: number | undefined
+  private songModeValue = false
+  /**
+  The place in the song of the pattern playing, in song mode: -1 until the
+  song starts, after the pattern playing when song mode came on.
+  */
+  private songIndex = -1
   private messageValue: string | undefined
   private messageTimer: ReturnType<typeof setTimeout> | undefined
   private state: MachineState
@@ -279,6 +299,12 @@ export class BassMachine {
 
     const start = this.sync?.startFrame() ?? this.output.playFrame()
     this.skipOnce = undefined
+    // The song plays from the top.
+    if (this.songModeValue) {
+      this.songIndex = 0
+      this.selectNow(this.bankValue.song[0]!)
+    }
+
     this.engine.start(start)
     this.changed()
   }
@@ -371,6 +397,12 @@ export class BassMachine {
       return
     }
 
+    // Picking a pattern goes back to looping one.
+    if (this.songModeValue) {
+      this.leaveSong()
+      this.say(`Song mode off: pattern ${slot + 1} loops`)
+    }
+
     if (!this.playing || this.queuedValue === slot) {
       this.queuedValue = undefined
       this.selectNow(slot)
@@ -416,12 +448,130 @@ export class BassMachine {
   }
 
   private patternEnded(): void {
+    if (this.songModeValue) {
+      const { song } = this.bankValue
+      this.songIndex = this.songIndex + 1 < song.length ? this.songIndex + 1 : 0
+      this.selectNow(song[this.songIndex]!)
+      this.changed()
+      return
+    }
+
     if (this.queuedValue === undefined) {
       return
     }
 
     this.selectNow(this.queuedValue)
     this.changed()
+  }
+
+  // Song
+
+  get songMode(): boolean {
+    return this.songModeValue
+  }
+
+  /**
+  Add the pattern being edited to the end of the song.
+  */
+  addToSong(): void {
+    const { song } = this.bankValue
+    if (song.length >= SONG_LENGTH) {
+      this.say(`The song is full (${SONG_LENGTH} patterns)`)
+      return
+    }
+
+    this.update({ ...this.bankValue, song: [...song, this.bankValue.current] })
+    this.say(`Song: ${songText(this.bankValue.song)}`)
+  }
+
+  /**
+  Take the last pattern off the end of the song.
+  */
+  removeFromSong(): void {
+    const { song } = this.bankValue
+    if (song.length === 0) {
+      this.say(EMPTY_SONG)
+      return
+    }
+
+    this.update({ ...this.bankValue, song: song.slice(0, -1) })
+    if (this.keepSongPlace()) {
+      this.say(`Song: ${songText(this.bankValue.song)}`)
+    }
+  }
+
+  clearSong(): void {
+    if (this.bankValue.song.length === 0) {
+      this.say(EMPTY_SONG)
+      return
+    }
+
+    this.update({ ...this.bankValue, song: [] })
+    if (this.keepSongPlace()) {
+      this.say('Cleared the song')
+    }
+  }
+
+  /**
+  Play the song in place of one pattern, or go back to looping one. While
+  playing, the song starts from the top when the pattern playing ends.
+  */
+  toggleSong(): void {
+    if (this.songModeValue) {
+      this.leaveSong()
+      this.say(
+        this.playing
+          ? `Song mode off: pattern ${this.bankValue.current + 1} loops`
+          : 'Song mode off'
+      )
+      return
+    }
+
+    const { song } = this.bankValue
+    if (song.length === 0) {
+      this.say(EMPTY_SONG)
+      return
+    }
+
+    this.songModeValue = true
+    this.queuedValue = undefined
+    if (this.playing) {
+      this.songIndex = -1
+      this.say(`Song mode: ${songText(song)}, after this pattern`)
+      return
+    }
+
+    this.songIndex = 0
+    this.selectNow(song[0]!)
+    this.say(`Song mode: ${songText(song)}`)
+  }
+
+  private leaveSong(): void {
+    this.songModeValue = false
+    this.songIndex = -1
+  }
+
+  /**
+  After the song got shorter: a pattern playing that is no longer in it
+  plays to its end unmarked, and the song goes on from the top. An empty
+  song ends song mode. Returns false when it said so itself.
+  */
+  private keepSongPlace(): boolean {
+    if (!this.songModeValue) {
+      return true
+    }
+
+    if (this.bankValue.song.length === 0) {
+      this.leaveSong()
+      this.say('The song is empty, so song mode is off')
+      return false
+    }
+
+    if (this.songIndex >= this.bankValue.song.length) {
+      this.songIndex = -1
+    }
+
+    return true
   }
 
   // Editing
@@ -933,6 +1083,9 @@ export class BassMachine {
       octave: this.octaveValue,
       click: this.engine.click,
       queued: this.queuedValue,
+      songMode: this.songModeValue,
+      songPosition:
+        this.songModeValue && this.songIndex >= 0 ? this.songIndex : undefined,
       message: this.messageValue,
       sound: this.output.noPlayer
         ? 'no player found (see --help)'
