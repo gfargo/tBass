@@ -42,7 +42,11 @@ export type StepStart = {
   readonly count: number
 }
 
-type Event = { frame: number; run: () => void }
+/**
+`keep` marks a note from the keyboard, which stop leaves in place so a key
+let go just before stop still ends its note.
+*/
+type Event = { frame: number; run: () => void; keep?: boolean }
 
 /**
 The whole instrument behind the stream: the step sequencer, the bass voice
@@ -163,7 +167,7 @@ export class BassEngine {
 
   stop(): void {
     this.playingValue = false
-    this.events = []
+    this.events = this.events.filter((event) => event.keep)
     this.holding = false
     if (this.live === undefined) {
       this.voice.noteOff()
@@ -200,25 +204,33 @@ export class BassEngine {
   A note from the keyboard: play `note` at `frame` until `noteUp`.
   */
   noteDown(note: number, accent: boolean, frame = this.frame): void {
-    this.schedule(frame, () => {
-      this.live = note
-      if (this.voice.sounding && this.holding) {
-        this.voice.slideTo(note, accent)
-      } else {
-        this.voice.noteOn(note, accent)
-      }
-    })
+    this.schedule(
+      frame,
+      () => {
+        this.live = note
+        if (this.voice.sounding && this.holding) {
+          this.voice.slideTo(note, accent)
+        } else {
+          this.voice.noteOn(note, accent)
+        }
+      },
+      true
+    )
   }
 
   noteUp(note: number, frame = this.frame): void {
-    this.schedule(frame, () => {
-      if (this.live !== note) {
-        return
-      }
+    this.schedule(
+      frame,
+      () => {
+        if (this.live !== note) {
+          return
+        }
 
-      this.live = undefined
-      this.voice.noteOff()
-    })
+        this.live = undefined
+        this.voice.noteOff()
+      },
+      true
+    )
   }
 
   /**
@@ -232,14 +244,14 @@ export class BassEngine {
     this.clickVoices = []
   }
 
-  private schedule(frame: number, run: () => void): void {
+  private schedule(frame: number, run: () => void, keep = false): void {
     const at = Math.max(this.frame, Math.round(frame))
     let index = this.events.length
     while (index > 0 && this.events[index - 1]!.frame > at) {
       index--
     }
 
-    this.events.splice(index, 0, { frame: at, run })
+    this.events.splice(index, 0, { frame: at, run, keep })
   }
 
   /**
