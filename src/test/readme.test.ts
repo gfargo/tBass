@@ -66,7 +66,13 @@ test('the readme lists every option as --help does', (t) => {
   const lines = block!.groups!['lines']!.trim().split('\n')
   t.deepEqual(
     lines
-      .map((entry) => /^--(?<flag>[a-z]+)/v.exec(entry)!.groups!['flag']!)
+      .map((entry) =>
+        /^--(?<flag>[\-a-z]+)/v
+          .exec(entry)!
+          .groups!['flag']!.replaceAll(/-(?<letter>[a-z])/gv, (_, letter) =>
+            (letter as string).toUpperCase()
+          )
+      )
       .toSorted((a, b) => a.localeCompare(b)),
     Object.keys(FLAGS).toSorted((a, b) => a.localeCompare(b))
   )

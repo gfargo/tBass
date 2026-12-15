@@ -21,7 +21,7 @@ const headerText = (parts: ReadonlyArray<{ text: string }>) =>
   parts.map((part) => part.text).join('  ')
 
 test('the header leaves whole parts out to fit, never a word cut short', (t) => {
-  const { machine } = makeMachine(createBank())
+  const { machine } = makeMachine(createBank(), { countIn: 0 })
   machine.toggleClick()
   machine.toggleRecord()
   const parts = headerParts(machine.getState(), 'estimated')
@@ -44,6 +44,15 @@ test('the header leaves whole parts out to fit, never a word cut short', (t) => 
   )
   // The name, play state, tempo and REC always stay.
   t.is(headerText(fitParts(parts, 10)), 'tBass  ▶ playing  120 BPM  ● REC')
+  machine.dispose()
+})
+
+test('counting in, REC goes before the beats left', (t) => {
+  const { machine } = makeMachine(createBank())
+  machine.toggleRecord()
+  const parts = headerParts(machine.getState(), 'estimated')
+  t.regex(headerText(fitParts(parts, 200)), /120 BPM {2}● REC {2}count-in 4/v)
+  t.is(headerText(fitParts(parts, 44)), 'tBass  ▶ playing  120 BPM  count-in 4')
   machine.dispose()
 })
 
