@@ -22,6 +22,11 @@ Lines each row of steps takes: numbers, notes and marks.
 export const LINES_PER_ROW = 3
 
 /**
+Columns between the grid and what it says about steps out of sight.
+*/
+const MARKER_GAP = 2
+
+/**
 How wide a row of `steps` steps is, with a space between beats.
 */
 export const rowWidth = (steps: number): number =>
@@ -56,6 +61,26 @@ export type GridProps = {
   */
   readonly first?: number
   readonly count?: number
+  /**
+  The room the grid has, for saying which steps are out of sight.
+  */
+  readonly width?: number
+}
+
+/**
+What to say beside the grid about steps out of sight, from `from` to `to`
+(counted from 1), in `room` columns: `steps 25–32 ↓`, or `25–32 ↓` when
+that's all that fits. Exported for tests.
+*/
+export const hiddenText = (
+  from: number,
+  to: number,
+  arrow: '↑' | '↓',
+  room = Infinity
+): string => {
+  const span = from === to ? String(from) : `${from}–${to}`
+  const long = `${from === to ? 'step' : 'steps'} ${span} ${arrow}`
+  return long.length <= room ? long : `${span} ${arrow}`
 }
 
 /**
@@ -71,6 +96,7 @@ function Grid({
   perRow,
   first = 0,
   count = pattern.length,
+  width,
 }: GridProps) {
   const rows: number[][] = []
   const end = Math.min(pattern.length, first + count)
@@ -83,14 +109,37 @@ function Grid({
     )
   }
 
+  // Steps out of sight: those before the first row on its number line,
+  // those after the last row on its marks line.
+  const room =
+    width === undefined ? undefined : width - rowWidth(perRow) - MARKER_GAP
+  const above =
+    first > 0 ? hiddenText(1, first, '↑', room ?? Infinity) : undefined
+  const below =
+    end < pattern.length
+      ? hiddenText(end + 1, pattern.length, '↓', room ?? Infinity)
+      : undefined
+  // Both markers start in the same column, past the widest row.
+  const pad = (used: number) =>
+    ' '.repeat(Math.max(1, rowWidth(perRow) + MARKER_GAP - used))
   return (
     <Box flexDirection="column">
-      {rows.map((row) => (
+      {rows.map((row, rowIndex) => (
         <Box key={row[0]} flexDirection="column">
           <Text>
             {row.map((index) => (
               <StepNumber key={index} index={index} />
             ))}
+            {above !== undefined && rowIndex === 0 ? (
+              <Text dimColor>
+                {pad(
+                  row.length * CELL_WIDTH +
+                    row.filter((index) => (index + 1) % STEPS_PER_BEAT === 0)
+                      .length
+                )}
+                {above}
+              </Text>
+            ) : null}
           </Text>
           <Text>
             {row.map((index) => (
@@ -119,6 +168,15 @@ function Grid({
                 </Text>
               )
             })}
+            {below !== undefined && rowIndex === rows.length - 1 ? (
+              <Text dimColor>
+                {pad(
+                  row.length * CELL_WIDTH +
+                    row.filter((index) => gap(index, row) !== '').length
+                )}
+                {below}
+              </Text>
+            ) : null}
           </Text>
         </Box>
       ))}

@@ -161,6 +161,7 @@ export default function App({
               perRow={perRow}
               first={layout.first}
               count={layout.count}
+              width={inner}
             />
           </Box>
           <Box flexShrink={0}>
@@ -409,7 +410,8 @@ export const stepText = (index: number, step: Step, plays = true): string => {
 /**
 What fits in `height` rows: blank lines between the parts, the line's
 contour, and which steps of the grid show. When not every row of steps
-fits, the rows around `focus` (the step playing, or else the cursor) show.
+fits, as many rows as fit show around `focus` (the step playing, or else
+the cursor), and the grid says which steps are out of sight.
 Exported for tests.
 */
 export const screenLayout = ({
@@ -447,8 +449,18 @@ export const screenLayout = ({
     return { gaps: false, contour: false, ...all }
   }
 
+  // As many rows as fit, a page at a time, with the last page filled from
+  // the rows before it rather than left short.
   const rows = Math.max(1, Math.floor((height - fixed) / LINES_PER_ROW))
-  const page = rows * perRow
-  const first = Math.floor(focus / page) * page
-  return { gaps: false, contour: false, first, count: page }
+  const row = Math.floor(focus / perRow)
+  const firstRow = Math.max(
+    0,
+    Math.min(Math.floor(row / rows) * rows, gridRows - rows)
+  )
+  return {
+    gaps: false,
+    contour: false,
+    first: firstRow * perRow,
+    count: rows * perRow,
+  }
 }
