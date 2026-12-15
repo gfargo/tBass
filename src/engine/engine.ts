@@ -43,6 +43,23 @@ export type StepStart = {
 }
 
 /**
+Seconds a preview takes to fade out when it's stopped, so it doesn't
+click.
+*/
+const PREVIEW_STOP_SECONDS = 0.005
+
+/**
+A sound heard on its own over the line, such as a sample set the picker
+moved to: the frame it starts at, and the frame it fades out by once it's
+stopped.
+*/
+type PreviewVoice = {
+  readonly sound: Float32Array
+  readonly start: number
+  readonly end?: number
+}
+
+/**
 `keep` marks a note from the keyboard, which stop leaves in place so a key
 let go just before stop still ends its note.
 */
@@ -107,6 +124,10 @@ export class BassEngine {
   private events: Event[] = []
   private readonly clicks: { high: Float32Array; low: Float32Array }
   private clickVoices: Array<{ sound: Float32Array; at: number }> = []
+  /**
+  The preview playing, and any still fading out after a newer one came.
+  */
+  private previews: PreviewVoice[] = []
   /**
   The first frame of the block being rendered, which a click's place in the
   block is counted from.
@@ -288,6 +309,46 @@ export class BassEngine {
   }
 
   /**
+  Play `sound` once from `frame`, as it is, over the line and the keys, in
+  place of the preview still sounding.
+  */
+  preview(sound: Float32Array, frame = this.frame): void {
+    this.stopPreview()
+    this.previews.push({
+      sound,
+      start: Math.max(this.frame, Math.round(frame)),
+    })
+  }
+
+  /**
+  Fade out the preview sounding, and drop one yet to start.
+  */
+  stopPreview(): void {
+    const end = this.frame + this.previewStopFrames
+    this.previews = this.previews
+      .filter(
+        (voice) =>
+          voice.start < this.frame &&
+          Math.min(voice.start + voice.sound.length, voice.end ?? Infinity) >
+            this.frame
+      )
+      .map((voice) =>
+        voice.end !== undefined && voice.end <= end ? voice : { ...voice, end }
+      )
+  }
+
+  /**
+  Whether a preview is playing or still to start.
+  */
+  get previewing(): boolean {
+    return this.previews.some((voice) => voice.end === undefined)
+  }
+
+  private get previewStopFrames(): number {
+    return Math.max(1, Math.round(PREVIEW_STOP_SECONDS * this.sampleRate))
+  }
+
+  /**
   Everything quiet now: the voice and anything waiting.
   */
   silence(): void {
@@ -296,6 +357,7 @@ export class BassEngine {
     this.holding = false
     this.voice.silence()
     this.clickVoices = []
+    this.previews = []
   }
 
   private schedule(frame: number, run: () => void, keep = false): void {
@@ -475,6 +537,26 @@ export class BassEngine {
     }
 
     this.clickVoices = kept
+
+    // A preview, on top too.
+    const fade = this.previewStopFrames
+    this.previews = this.previews.filter((voice) => {
+      const stop = Math.min(
+        voice.start + voice.sound.length,
+        voice.end ?? Infinity
+      )
+      for (
+        let at = Math.max(from, voice.start);
+        at < Math.min(to, stop);
+        at++
+      ) {
+        const gain =
+          voice.end === undefined ? 1 : Math.min(1, (voice.end - at) / fade)
+        mono[at - from]! += voice.sound[at - voice.start]! * gain
+      }
+
+      return stop > to
+    })
 
     const output = new Float32Array(frames * CHANNELS)
     for (let index = 0; index < frames; index++) {

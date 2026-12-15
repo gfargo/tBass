@@ -129,6 +129,8 @@ The voice can play a sound of your own in place of its saw or square wave: a sam
 - **Pitched** (the default) bends a slice up or down to every note. A set with slices at several notes uses the nearest one for each note, and a set with no notes plays its first slice as if it were C4. Notes more than three octaves from every slice stay silent.
 - **Keys** puts each slice on a note of its own, at its own pitch: the first on C2 (the `Z` key at the starting octave), the next on C♯2 and so on. Notes with no slice stay silent.
 
+Each move to a set in the list plays its first slice once, for up to two seconds, so you hear a set before you load it.
+
 The set plays through the same filter, envelope, accent and drive as the oscillator, so the knobs shape it the same way. A slide bends the sound playing into the next note without starting it again (in keys mode it moves to the next note's slice). The step line says when the set doesn't reach the note under the cursor.
 
 `A` then goes saw, square, sample. The set's name is saved with the sound, and tBass loads it again when it starts; if it has gone, the bass plays saw and says so. WAV export plays the set too. Sets are read from tSoundKit's shared slices folder (`~/.config/tsoundkit/slices` on Linux), or from `TSOUNDKIT_SLICES_DIR` when that is set to an absolute path.

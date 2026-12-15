@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises'
 import path from 'node:path'
 import {
   detectPitch,
@@ -11,6 +12,7 @@ import {
   slicesDirectory,
   type SliceKind,
 } from '@gfargo/tsoundkit/slices'
+import { decodeWav, resample } from '@gfargo/tsoundkit/wav'
 import { HIGHEST_NOTE, LOWEST_NOTE, noteName } from './pattern.js'
 import type { SampleChoice, SampleMode, Sound } from './sound.js'
 
@@ -46,6 +48,23 @@ export type SampleSetInfo = {
   */
   readonly roots: readonly number[]
 }
+
+/**
+The longest a set is heard for as the picker moves to it, in seconds, and
+the fade at its end when it's cut short there.
+*/
+export const PREVIEW_SECONDS = 2
+const PREVIEW_FADE_SECONDS = 0.08
+
+/**
+Where a preview peaks: about where a note of a set peaks through the voice.
+*/
+const PREVIEW_LEVEL = 0.3
+
+/**
+Slice files bigger than this aren't read for a preview.
+*/
+const PREVIEW_MAX_BYTES = 64 * 1024 * 1024
 
 /**
 A set's name as a bank may hold it: a plain folder name, never a path.
@@ -225,4 +244,61 @@ export const sourceForSound = (
       problem: `Couldn't load the sample set "${sound.sample.set}" (${(error as Error).message})`,
     }
   }
+}
+
+/**
+How the set `name` in `directory` sounds, for the picker to play as it
+moves to it: its first slice as it was cut, so an instrument set plays one
+note at its own root, unpitched. No longer than `PREVIEW_SECONDS`, faded
+out when cut short, and at the level the voice plays a set. The slice is
+read without holding up the screen. Rejects with a short reason when the
+set can't be read.
+*/
+export const loadSetPreview = async (
+  name: string,
+  {
+    directory = slicesDirectory(),
+    sampleRate,
+  }: { readonly directory?: string; readonly sampleRate: number }
+): Promise<Float32Array> => {
+  if (!isSetName(name)) {
+    throw new Error('not a slice set')
+  }
+
+  const folder = path.join(directory, name)
+  const first = readSliceManifest(folder).slices[0]
+  if (first === undefined) {
+    throw new Error('it has no slices')
+  }
+
+  const file = path.join(folder, first.file)
+  const stats = await fs.stat(file)
+  if (!stats.isFile() || stats.size > PREVIEW_MAX_BYTES) {
+    throw new Error('not a slice it can play')
+  }
+
+  const wav = decodeWav(await fs.readFile(file))
+  const longest = Math.round(PREVIEW_SECONDS * wav.sampleRate)
+  const kept = wav.data.subarray(0, longest)
+  const sound =
+    wav.sampleRate === sampleRate
+      ? Float32Array.from(kept)
+      : resample(kept, wav.sampleRate, sampleRate)
+
+  let peak = 0
+  for (const value of sound) {
+    peak = Math.max(peak, Math.abs(value))
+  }
+
+  const gain = peak > 0 ? Math.min(MAX_GAIN, 1 / peak) * PREVIEW_LEVEL : 0
+  const fade =
+    wav.data.length > longest
+      ? Math.min(sound.length, Math.round(PREVIEW_FADE_SECONDS * sampleRate))
+      : 0
+  for (let index = 0; index < sound.length; index++) {
+    const left = sound.length - index
+    sound[index]! *= left < fade ? (gain * left) / fade : gain
+  }
+
+  return sound
 }

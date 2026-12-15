@@ -342,8 +342,8 @@ export class Controls {
   }
 
   /**
-  A key while the picker is open: ↑ ↓ pick a set, ← → pitched or keys,
-  Enter plays it, Esc or K closes.
+  A key while the picker is open: ↑ ↓ pick a set and play a little of it,
+  ← → pitched or keys, Enter plays it, Esc or K closes.
   */
   private pickerKey(
     picker: PickerState,
@@ -359,12 +359,9 @@ export class Controls {
     if (press.name === 'up' || press.name === 'down') {
       const by = press.name === 'up' ? -1 : 1
       const { length } = picker.sets
-      this.set({
-        picker: {
-          ...picker,
-          index: (((picker.index + by) % length) + length) % length,
-        },
-      })
+      const index = (((picker.index + by) % length) + length) % length
+      this.set({ picker: { ...picker, index } })
+      machine.previewSampleSet(picker.sets[index]!.name)
       return
     }
 
@@ -381,11 +378,19 @@ export class Controls {
         },
       })
     } else if (press.name === 'return') {
-      this.set({ picker: undefined })
+      this.closePicker()
       machine.pickSampleSet(picker.sets[picker.index]!.name, picker.mode)
     } else if (shared === 'silence' || press.char === PICKER_KEY) {
-      this.set({ picker: undefined })
+      this.closePicker()
     }
+  }
+
+  /**
+  Close the picker, and stop the set it was playing.
+  */
+  private closePicker(): void {
+    this.set({ picker: undefined })
+    this.options.machine.stopPreview()
   }
 
   private shared(

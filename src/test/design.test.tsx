@@ -82,8 +82,11 @@ test('one step is a step, not steps', async (t) => {
 })
 
 test('the picker keys line shortens in a narrow window', (t) => {
-  t.is(pickerFooter(78), '↑↓ set  ←→ pitched/keys  Enter play  Esc close')
-  t.is(pickerFooter(44), '↑↓ set  Enter play  Esc close')
+  t.is(
+    pickerFooter(78),
+    '↑↓ hear a set  ←→ pitched/keys  Enter play  Esc close'
+  )
+  t.is(pickerFooter(44), '↑↓ hear a set  Enter play  Esc close')
 })
 
 test('the wave row says where sets are, in a narrow window too', (t) => {

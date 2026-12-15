@@ -445,8 +445,8 @@ The keys line while the sample set picker is open, shorter in a narrow
 window. Exported for tests.
 */
 export const pickerFooter = (inner: number): string => {
-  const wide = '↑↓ set  ←→ pitched/keys  Enter play  Esc close'
-  return wide.length <= inner ? wide : '↑↓ set  Enter play  Esc close'
+  const wide = '↑↓ hear a set  ←→ pitched/keys  Enter play  Esc close'
+  return wide.length <= inner ? wide : '↑↓ hear a set  Enter play  Esc close'
 }
 
 type View = 'main' | 'help' | 'picker' | 'step entry'
