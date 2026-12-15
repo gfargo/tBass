@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/gfargo/tBass/compare/v0.5.0...v0.6.0) (2026-12-15)
+
+
+### 🌟 New Features
+
+* Ctrl+Y brings back what Backspace took back ([39f1a48](https://github.com/gfargo/tBass/commit/39f1a48b4b2e084b9189295512be8550fa50dec1))
+
+
+### 📝 Documentation
+
+* say which keys match the other apps accurately ([1664cf8](https://github.com/gfargo/tBass/commit/1664cf804832712b06cf079d056c1236238701e5))
+
 ## [0.5.0](https://github.com/gfargo/tBass/compare/v0.4.0...v0.5.0) (2026-12-15)
 
 
