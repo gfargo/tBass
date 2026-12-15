@@ -31,7 +31,7 @@ map. What tBass does differently, on purpose:
   own.
 */
 export const KEYS = keyMap({
-  record: { label: 'record what you play' },
+  record: { label: 'record (counts in from a stop)' },
   playStop: { label: 'play / stop' },
   takeBackNote: {
     keys: [{ name: 'backspace', shift: false }],

@@ -18,6 +18,8 @@ import {
   LOWEST_NOTE,
   MAX_STEPS,
   noteName,
+  STEPS_PER_BAR,
+  STEPS_PER_BEAT,
   rotate,
   setStep,
   transpose,
@@ -58,6 +60,11 @@ export type MachineState = {
   readonly bank: Bank
   readonly playing: boolean
   readonly recording: boolean
+  /**
+  Beats left in the count-in being heard, or undefined when not counting
+  in.
+  */
+  readonly countingIn: number | undefined
   /**
   The step being heard, while playing.
   */
@@ -116,6 +123,11 @@ export type MachineOptions = {
   */
   readonly onBankChange?: (bank: Bank) => void
   readonly undo?: number
+  /**
+  Bars of clicks before recording starts from a stop, 0 to 2. Defaults to
+  1.
+  */
+  readonly countIn?: number
   readonly sync?: SyncPort
   /**
   How often to look at where the line is while it plays, in ms.
@@ -130,6 +142,17 @@ export type MachineOptions = {
 }
 
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
+
+/**
+The bars a count-in can last.
+*/
+export const MAX_COUNT_IN = 2
+export const DEFAULT_COUNT_IN = 1
+
+export const clampCountIn = (bars: number): number =>
+  Number.isFinite(bars)
+    ? Math.min(MAX_COUNT_IN, Math.max(0, Math.round(bars)))
+    : DEFAULT_COUNT_IN
 
 /**
 Seconds the screen waits between redraws for the filter alone: every other
@@ -165,7 +188,9 @@ export class BassMachine {
   */
   private lastTickDraw = -Infinity
   private sync: BassSync | undefined
+  private readonly countInBars: number
   private lastStep: number | undefined
+  private lastCount: number | undefined
   private lastFilter = 0
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
@@ -182,6 +207,7 @@ export class BassMachine {
     this.output = options.output
     this.onBankChange = options.onBankChange
     this.history = new UndoHistory(options.undo)
+    this.countInBars = clampCountIn(options.countIn ?? DEFAULT_COUNT_IN)
     this.now = options.now ?? (() => performance.now() / 1000)
     this.sampleDirectory = options.sampleDirectory
     this.engine.pattern = () => this.pattern
@@ -246,10 +272,12 @@ export class BassMachine {
   */
   tick(): void {
     const step = this.heardStep()
+    const count = this.countingIn()
     const filter = this.filterPosition()
     const now = this.now()
     if (
       step === this.lastStep &&
+      count === this.lastCount &&
       (!(Math.abs(filter - this.lastFilter) > 0.01) ||
         now - this.lastTickDraw < FILTER_REDRAW_GAP)
     ) {
@@ -257,6 +285,7 @@ export class BassMachine {
     }
 
     this.lastStep = step
+    this.lastCount = count
     this.lastFilter = filter
     this.lastTickDraw = now
     this.changed()
@@ -272,14 +301,17 @@ export class BassMachine {
     }
   }
 
-  play(): void {
+  /**
+  Start the line, after `countIn` bars of clicks when given.
+  */
+  play({ countIn = 0 }: { countIn?: number } = {}): void {
     if (this.playing) {
       return
     }
 
     const start = this.sync?.startFrame() ?? this.output.playFrame()
     this.skipOnce = undefined
-    this.engine.start(start)
+    this.engine.start(start, 0, countIn * STEPS_PER_BAR)
     this.changed()
   }
 
@@ -295,19 +327,54 @@ export class BassMachine {
 
   /**
   Record: notes played while the line runs land on the step heard. From a
-  stop, this starts the line too.
+  stop, this starts the line too, after a count-in of `countIn` bars (one
+  unless set), as in tDrums and tPiano. Pressed again during the count-in,
+  it calls the take off and stops.
   */
   toggleRecord(): void {
-    this.recordingValue = !this.recordingValue
-    if (this.recordingValue && !this.playing) {
-      this.play()
+    if (this.recordingValue && this.engine.downbeat !== undefined) {
+      this.stop()
+      this.say('Count-in called off')
+      return
     }
 
+    this.recordingValue = !this.recordingValue
+    if (!this.recordingValue) {
+      this.say(undefined)
+      return
+    }
+
+    if (this.playing) {
+      this.say('Recording: notes you play land on the step you hear')
+      return
+    }
+
+    this.play({ countIn: this.countInBars })
     this.say(
-      this.recordingValue
+      this.countInBars === 0
         ? 'Recording: notes you play land on the step you hear'
-        : undefined
+        : `Recording after ${this.countInBars === 1 ? 'a bar' : `${this.countInBars} bars`} of clicks`
     )
+  }
+
+  /**
+  Beats left in the count-in being heard: 4, 3, 2, 1 for a bar of four.
+  Undefined once the pattern is heard, or with no count-in.
+  */
+  countingIn(): number | undefined {
+    const { downbeat } = this.engine
+    const steps = this.engine.countIn
+    if (downbeat === undefined || steps === 0) {
+      return undefined
+    }
+
+    const left = downbeat.frame - this.output.heardFrame()
+    if (left <= 0) {
+      return undefined
+    }
+
+    const beat = this.engine.stepFrames * STEPS_PER_BEAT
+    return Math.min(steps / STEPS_PER_BEAT, Math.ceil(left / beat))
   }
 
   silence(): void {
@@ -867,6 +934,16 @@ export class BassMachine {
       }
     }
 
+    // The first step after a count-in, when the key went down just before
+    // it.
+    const { downbeat } = this.engine
+    if (best === undefined && downbeat !== undefined) {
+      const distance = Math.abs(downbeat.frame - heard)
+      return distance < this.engine.stepFrames / 2
+        ? { index: downbeat.index, upcoming: true }
+        : undefined
+    }
+
     // The step still to come, when the key went down just before it.
     const last = started.at(-1)
     if (last !== undefined) {
@@ -928,6 +1005,7 @@ export class BassMachine {
       bank: this.bankValue,
       playing: this.playing,
       recording: this.recordingValue,
+      countingIn: this.countingIn(),
       step: this.heardStep(),
       cursor: this.cursorValue,
       octave: this.octaveValue,

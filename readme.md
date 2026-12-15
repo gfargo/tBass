@@ -75,7 +75,7 @@ Under the grid, a strip draws the line's shape: how high each note is, with acce
 
 ### Recording
 
-Press `Enter` to record, then `Space` to play. The header shows `● REC`, dim until the pattern plays. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
+Press `Enter` to record. From a stop, tBass counts you in with a bar of clicks first, as tDrums and tPiano do, even with the click off: the header shows `● REC  count-in 4`, counting down the beats, and recording starts on the downbeat. Press `Enter` again during the count-in to call it off. `--count-in 2` makes it two bars, and `--count-in 0` starts at once. Pressed while the pattern plays, `Enter` records at once, with no count-in. Notes you play land on the step you heard them on, with your accents, and a note played just before the downbeat lands on the first step. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
 
 ![Recording a line into pattern 4](media/tbass-recording.svg)
 
@@ -116,6 +116,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --stream         Custom command that plays raw audio from stdin
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
+--count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
 --loops          With export: how many times to play the pattern, 1-64 (default 1)
 --force          With export: replace the file if it already exists
@@ -135,13 +136,14 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as     | Value                                                             |
-| -------------- | ----------- | ----------------------------------------------------------------- |
-| `output`       | `--output`  | A player name, or `none`                                          |
-| `stream`       | `--stream`  | A command that plays raw audio from stdin                         |
-| `latency`      | `--latency` | Output latency in seconds                                         |
-| `undo`         | `--undo`    | Changes `Backspace` can take back, 0 to 1000                      |
-| `exportFolder` |             | Where the export key saves (the folder you started in unless set) |
+| Key            | Same as      | Value                                                             |
+| -------------- | ------------ | ----------------------------------------------------------------- |
+| `output`       | `--output`   | A player name, or `none`                                          |
+| `stream`       | `--stream`   | A command that plays raw audio from stdin                         |
+| `latency`      | `--latency`  | Output latency in seconds                                         |
+| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                      |
+| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2               |
+| `exportFolder` |              | Where the export key saves (the folder you started in unless set) |
 
 Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream` and `latency` keys from their own folders.
 

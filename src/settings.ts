@@ -9,15 +9,18 @@ import {
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
 import { DEFAULT_UNDO_STEPS, undoBudgetProblem } from '@gfargo/tsoundkit/undo'
+import { DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
 import { outputNameProblem } from './output.js'
 
 /**
 What `settings.json` can hold: the settings every app shares, how many
-notes Backspace can take back, and where the export key saves.
+notes Backspace can take back, the bars of count-in before recording, and
+where the export key saves.
 */
 export const SETTINGS = {
   ...SHARED_SETTINGS,
   undo: 'number',
+  countIn: 'number',
   exportFolder: 'string',
 } as const
 
@@ -28,6 +31,7 @@ export type StartOptions = {
   stream: string | undefined
   latency: number | undefined
   undo: number
+  countIn: number
 }
 
 export type Settings = SettingValues<typeof SETTINGS>
@@ -43,6 +47,18 @@ export const latencyProblem = (
     : '--latency needs a number of seconds from 0 to 2'
 
 /**
+Why a count-in can't be used, or undefined: whole bars from 0 to 2, as in
+tDrums.
+*/
+export const countInProblem = (
+  value: number | undefined
+): string | undefined =>
+  value === undefined ||
+  (Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT_IN)
+    ? undefined
+    : `--count-in needs a whole number of bars from 0 to ${MAX_COUNT_IN}`
+
+/**
 Why a value can't be used, with the flag's name in front, or undefined.
 The same checks as the flags, so the file and the flags agree.
 */
@@ -55,6 +71,7 @@ const checks: {
   player: () => undefined,
   latency: latencyProblem,
   undo: (value) => (value === undefined ? undefined : undoBudgetProblem(value)),
+  countIn: countInProblem,
   exportFolder: (value) =>
     value?.trim() === '' ? '--exportFolder needs a folder' : undefined,
 }
@@ -116,12 +133,14 @@ export const startOptions = (
       stream: undefined,
       latency: undefined,
       undo: DEFAULT_UNDO_STEPS,
+      countIn: DEFAULT_COUNT_IN,
     },
     defined({
       output: settings.output,
       stream: settings.stream,
       latency: settings.latency,
       undo: settings.undo,
+      countIn: settings.countIn,
     }),
     defined(flags)
   )

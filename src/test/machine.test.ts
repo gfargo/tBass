@@ -55,7 +55,7 @@ test('backspace takes back changes, newest first', (t) => {
 })
 
 test('recording puts a note on the step being heard', (t) => {
-  const { machine, advance } = makeMachine(bankWith())
+  const { machine, advance } = makeMachine(bankWith(), { countIn: 0 })
   machine.toggleRecord()
   t.true(machine.playing)
   // 120 BPM: a step is 0.125 s. A little after step 3 starts.
@@ -73,10 +73,10 @@ test('recording puts a note on the step being heard', (t) => {
 })
 
 test('a note recorded just before its step is heard once', (t) => {
-  const { machine, engine, advance } = makeMachine({
-    ...bankWith(),
-    tempo: 60,
-  })
+  const { machine, engine, advance } = makeMachine(
+    { ...bankWith(), tempo: 60 },
+    { countIn: 0 }
+  )
   const played: number[] = []
   const noteOn = engine.voice.noteOn.bind(engine.voice)
   engine.voice.noteOn = (note, accent) => {
@@ -97,6 +97,72 @@ test('a note recorded just before its step is heard once', (t) => {
   // The next time round, the step plays it.
   advance(4)
   t.deepEqual(played, [40, 40])
+})
+
+test('recording from a stop counts in a bar first', (t) => {
+  const { machine, advance } = makeMachine(bankWith('c2 c2 c2 c2'))
+  machine.toggleRecord()
+  t.true(machine.playing)
+  t.is(machine.getState().message, 'Recording after a bar of clicks')
+  // 120 BPM: a beat is 0.5 s, so the bar of clicks lasts 2 s.
+  t.is(machine.getState().countingIn, 4)
+  advance(0.6)
+  t.is(machine.getState().countingIn, 3)
+  t.is(machine.getState().step, undefined)
+  // A note during the count-in is heard, not written.
+  machine.noteDown(41, false)
+  machine.noteUp(41)
+  advance(1)
+  t.is(machine.getState().countingIn, 1)
+  t.is(machine.pattern.steps.filter((step) => step.on).length, 4)
+  advance(0.5)
+  t.is(machine.getState().countingIn, undefined)
+  t.is(machine.getState().step, 0)
+  advance(0.2)
+  machine.noteDown(43, false)
+  t.is(machine.pattern.steps[2]!.note, 43)
+})
+
+test('a note just before the count-in ends lands on the first step', (t) => {
+  const { machine, advance } = makeMachine(bankWith())
+  machine.toggleRecord()
+  advance(1.97)
+  machine.noteDown(40, true)
+  t.deepEqual(machine.pattern.steps[0], {
+    on: true,
+    note: 40,
+    accent: true,
+    slide: false,
+  })
+})
+
+test('Enter during the count-in calls it off', (t) => {
+  const { machine, advance } = makeMachine(bankWith())
+  machine.toggleRecord()
+  advance(0.5)
+  machine.toggleRecord()
+  t.false(machine.playing)
+  t.false(machine.getState().recording)
+  t.is(machine.getState().message, 'Count-in called off')
+})
+
+test('two bars of count-in, none, and none when already playing', (t) => {
+  const two = makeMachine(bankWith(), { countIn: 2 })
+  two.machine.toggleRecord()
+  t.is(two.machine.getState().countingIn, 8)
+  t.regex(two.machine.getState().message ?? '', /after 2 bars of clicks/v)
+  const none = makeMachine(bankWith(), { countIn: 0 })
+  none.machine.toggleRecord()
+  t.is(none.machine.getState().countingIn, undefined)
+  t.is(none.machine.getState().step, undefined)
+  none.advance(0.01)
+  t.is(none.machine.getState().step, 0)
+  const playing = makeMachine(bankWith())
+  playing.machine.play()
+  playing.advance(0.3)
+  playing.machine.toggleRecord()
+  t.is(playing.machine.getState().countingIn, undefined)
+  t.true(playing.machine.getState().recording)
 })
 
 test('playing without recording, notes are only heard', (t) => {

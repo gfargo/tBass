@@ -240,7 +240,7 @@ function Header({
         {'  '}
         <Text bold>{Math.round(bank.tempo * 10) / 10}</Text> BPM
       </Text>
-      <RecordMark state={state} />
+      <RecordMark state={state} narrow={inner < 60} />
       {state.click ? <Text color={COLORS.accent}>{'  click'}</Text> : null}
       {swing === 50 && inner < 70 ? null : (
         <Text dimColor={swing === 50}>
@@ -261,11 +261,30 @@ function Header({
 
 /**
 REC in the header, as in tDrums and tBand: dim while armed, red while
-recording.
+recording, and the beats left while counting in. In a narrow window the
+count-in shows alone, so its number always fits.
 */
-function RecordMark({ state }: { readonly state: MachineState }) {
+function RecordMark({
+  state,
+  narrow,
+}: {
+  readonly state: MachineState
+  readonly narrow: boolean
+}) {
   if (!state.recording) {
     return null
+  }
+
+  if (state.countingIn !== undefined) {
+    return (
+      <Text>
+        {narrow ? null : <Text dimColor>{'  ● REC'}</Text>}
+        <Text bold color={COLORS.accent}>
+          {'  count-in '}
+          {state.countingIn}
+        </Text>
+      </Text>
+    )
   }
 
   return state.playing ? (
