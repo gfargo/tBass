@@ -305,7 +305,7 @@ export class BassMachine {
 
     this.say(
       this.recordingValue
-        ? 'Recording: notes you play land on the step you hear'
+        ? 'Recording: notes land on the step you hear'
         : undefined
     )
   }
@@ -473,7 +473,7 @@ export class BassMachine {
 
     this.replacePattern({ ...this.pattern, length })
     this.cursorValue = Math.min(this.cursorValue, length - 1)
-    this.say(`Pattern length ${length} steps`)
+    this.say(`Pattern length ${length} ${length === 1 ? 'step' : 'steps'}`)
   }
 
   rotate(by: number): void {
