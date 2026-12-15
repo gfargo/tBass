@@ -155,13 +155,13 @@ export default function App({
           </Box>
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
             <Grid
+              emptyText={emptyText(inner)}
               pattern={pattern}
               cursor={state.cursor}
               playhead={playhead}
               perRow={perRow}
               first={layout.first}
               count={layout.count}
-              emptyText={emptyText(inner)}
             />
           </Box>
           <Box flexShrink={0}>

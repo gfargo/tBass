@@ -78,6 +78,7 @@ function Grid({
   first = 0,
   count = pattern.length,
 }: GridProps) {
+  const empty = emptyText !== undefined && isEmpty(pattern)
   const rows: number[][] = []
   const end = Math.min(pattern.length, first + count)
   for (let start = first; start < end; start += perRow) {
@@ -89,7 +90,6 @@ function Grid({
     )
   }
 
-  const empty = emptyText !== undefined && isEmpty(pattern)
   return (
     <Box flexDirection="column">
       {rows.map((row, rowIndex) => (
