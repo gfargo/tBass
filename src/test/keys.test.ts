@@ -1,9 +1,26 @@
 import test from 'ava'
-import { keyClashes } from '@gfargo/tsoundkit/keymap'
+import { unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
 import { APP_KEYS, KEYS, noteOffset, sharedAction } from '../ui/keys.js'
 
-test('no tBass key lands on a shared key', (t) => {
-  t.deepEqual(keyClashes({ ...KEYS, ...APP_KEYS }), [])
+// The known list in tSoundKit has what tBass keeps on purpose (no layers
+// or grid, plain / for help, letters tDrums uses); clashes are checked too.
+test('tBass keys differ from the shared ones only in the known ways', (t) => {
+  t.deepEqual(unexpectedKeyDifferences('tbass', KEYS, APP_KEYS), [])
+})
+
+test('a new tBass key on a shared key would show up', (t) => {
+  const stray = { keys: [{ char: '8' }], label: 'stray' }
+  t.deepEqual(unexpectedKeyDifferences('tbass', KEYS, { ...APP_KEYS, stray }), [
+    {
+      status: 'unexpected',
+      difference: {
+        kind: 'ownKey',
+        own: 'stray',
+        key: '8',
+        action: 'quantize',
+      },
+    },
+  ])
 })
 
 test('the note keys run a semitone apart from C', (t) => {
