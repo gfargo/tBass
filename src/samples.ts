@@ -1,5 +1,6 @@
 import path from 'node:path'
 import {
+  detectPitch,
   instrumentFromSet,
   type SampledInstrument,
 } from '@gfargo/tsoundkit/instrument'
@@ -149,9 +150,18 @@ export const loadSampleSource = (
     }
   }
 
+  // A set whose slices carry no note, such as hits, is pitched from the
+  // note its first slice sounds at, where it has one, rather than from C4.
+  const root =
+    choice.mode === 'pitched' &&
+    set.slices.every((slice) => slice.note === undefined)
+      ? detectPitch(set.slices[0]!.sound, sampleRate, { lowest: LOWEST_NOTE })
+          ?.note
+      : undefined
   const instrument = instrumentFromSet(set, {
     sampleRate,
     mode: choice.mode,
+    root,
     firstNote: KEYS_FIRST_NOTE,
     maxSeconds: MAX_SECONDS,
     // Every note a step can hold, so none is made twice.

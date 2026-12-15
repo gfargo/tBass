@@ -3,7 +3,7 @@ import type { KeyPress } from '@gfargo/tsoundkit/keys'
 import { createBank } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
 import { Controls } from '../ui/controls.js'
-import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
+import { makeMachine, rms, sampleFolder, saveToneSet } from './helpers.js'
 
 const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
   char,
@@ -24,7 +24,7 @@ const setup = ({
 } = {}) => {
   const base = createBank()
   const bank = { ...base, patterns: base.patterns.map(() => emptyPattern()) }
-  const { machine, engine } = makeMachine(bank, { sampleDirectory })
+  const { machine, engine, output } = makeMachine(bank, { sampleDirectory })
   let quit = 0
   let suspend = 0
   const controls = new Controls({
@@ -40,6 +40,7 @@ const setup = ({
   return {
     machine,
     engine,
+    output,
     controls,
     quits: () => quit,
     suspends: () => suspend,
@@ -181,6 +182,30 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
   controls.handle(press('c', { ctrl: true }))
   t.is(quits(), 1)
   machine.dispose()
+})
+
+test('a note key let go with the picker or the help open ends its note', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  for (const open of [press('k'), press('/')]) {
+    const { machine, engine, output, controls } = setup({
+      sampleDirectory: directory,
+    })
+    // The terminal reports key releases.
+    controls.handle(press('x'))
+    controls.handle(press('x', { type: 'release' }))
+    controls.handle(press('z'))
+    output.advance(0.1)
+    controls.handle(open)
+    controls.handle(press('z', { type: 'release' }))
+    controls.handle(press('', { name: 'escape' }))
+    output.heard = []
+    output.advance(3)
+    t.false(engine.voice.sounding, open.char)
+    t.true(rms(output.heard, output.heard.length - 800) < 0.001, open.char)
+    machine.dispose()
+    controls.dispose()
+  }
 })
 
 test('K with no sets saved says where it looked', (t) => {

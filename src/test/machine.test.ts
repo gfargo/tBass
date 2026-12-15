@@ -1,7 +1,7 @@
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
-import { makeMachine } from './helpers.js'
+import { makeMachine, rms } from './helpers.js'
 
 const bankWith = (...lines: string[]) => {
   const base = createBank()
@@ -105,6 +105,21 @@ test('playing without recording, notes are only heard', (t) => {
   advance(0.2)
   machine.noteDown(41, false)
   t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('a key let go just before stop still ends its note', (t) => {
+  const { machine, output, advance } = makeMachine(bankWith())
+  machine.play()
+  advance(0.2)
+  machine.noteDown(40, false)
+  advance(0.2)
+  // The release waits for the output lead; stop comes before it is heard.
+  machine.noteUp(40)
+  machine.stop()
+  output.heard = []
+  advance(3)
+  t.false(machine.engine.voice.sounding)
+  t.true(rms(output.heard, output.heard.length - 800) < 0.001)
 })
 
 test('a pattern picked while playing waits for the end of this one', (t) => {
