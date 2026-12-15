@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'ava'
 import { detectPitch } from '@gfargo/tsoundkit/instrument'
+import { saveSliceSet } from '@gfargo/tsoundkit/slices'
 import { createBank, line, parseBank, serializeBank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
@@ -17,7 +18,14 @@ import {
   sourceText,
 } from '../samples.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
-import { makeMachine, RATE, rms, sampleFolder, saveToneSet } from './helpers.js'
+import {
+  makeMachine,
+  RATE,
+  rms,
+  sampleFolder,
+  saveToneSet,
+  tone,
+} from './helpers.js'
 
 /**
 A clean sound: the filter wide open with no ring, envelope or drive, so
@@ -179,6 +187,27 @@ test('the sample wave plays the set at the pitch of each note', (t) => {
   play(voice, 0.1)
   voice.noteOn(40, false)
   t.is(pitchOf(play(voice, 0.25)), 40)
+})
+
+test('a set with no notes is pitched from the note it sounds at', (t) => {
+  const directory = sampleFolder()
+  const data = tone(40, 1)
+  saveSliceSet(
+    'low',
+    {
+      data,
+      sampleRate: RATE,
+      trim: { start: 0, end: data.length },
+      markers: [],
+    },
+    { directory, kind: 'hits', fadeIn: 0, fadeOut: 0 }
+  )
+  const low = loadSampleSource(
+    { set: 'low', mode: 'pitched' },
+    { directory, sampleRate: RATE }
+  )
+  t.is(pitchOf(low.instrument.soundFor(40)!), 40)
+  t.is(sourceText(low), 'pitched from E2, plays E0–C5')
 })
 
 test('the sample goes through the filter like the oscillator', (t) => {
