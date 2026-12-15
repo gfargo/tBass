@@ -21,8 +21,11 @@ const delay = async (ms: number) =>
   })
 
 test('the empty-pattern line fits the window', (t) => {
-  t.is(emptyText(78), 'Empty pattern: type notes with Z–M, or Enter to record.')
-  t.is(emptyText(44), 'Type notes with Z–M, or Enter to record.')
+  t.is(
+    emptyText(78),
+    "Empty pattern: press ' and type notes with Z–M, or Enter to record."
+  )
+  t.is(emptyText(44), "Press ' and type notes, or Enter to record.")
   t.true(emptyText(44).length <= 44)
 })
 
@@ -55,7 +58,9 @@ test('clearing the pattern shows the line, and a note takes it away', async (t) 
   await delay(20)
   app.stdin.write('\\')
   await delay(20)
-  t.regex(strip(app.lastFrame()), /Empty pattern: type notes with Z–M/v)
+  t.regex(strip(app.lastFrame()), /Empty pattern: press ' and type notes/v)
+  app.stdin.write("'")
+  await delay(20)
   app.stdin.write('z')
   await delay(20)
   t.false(strip(app.lastFrame()).includes('Empty pattern'))

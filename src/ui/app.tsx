@@ -482,8 +482,9 @@ What the grid says under an empty pattern, shorter in a narrow window.
 Exported for tests.
 */
 export const emptyText = (inner: number): string => {
-  const short = 'Type notes with Z–M, or Enter to record.'
-  const long = `Empty pattern: ${short.charAt(0).toLowerCase()}${short.slice(1)}`
+  const short = "Press ' and type notes, or Enter to record."
+  const long =
+    "Empty pattern: press ' and type notes with Z–M, or Enter to record."
   return long.length <= inner ? long : short
 }
 

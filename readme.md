@@ -76,7 +76,7 @@ With the pattern stopped:
 
 1. Clear it with `\` (press it twice), or pick an empty pattern with `1`–`4`.
 2. Move to a step with `←` `→` (`Shift`: a beat at a time).
-3. Set its pitch with `↑` `↓` (`Shift`: an octave). That turns the step on and plays the note. Or type a note with `Z`–`M`: it goes in at the cursor and the cursor moves on, so a line can be typed straight in.
+3. Set its pitch with `↑` `↓` (`Shift`: an octave). That turns the step on and plays the note. Or press `'` for [step entry](#step-entry) and type notes with `Z`–`M`: each goes in at the cursor and the cursor moves on, so a line can be typed straight in.
 4. Press `.` to turn a step on or off, `,` to accent it and `;` to slide from it into the next note.
 5. Press `Space` to hear it, and turn the knobs while it plays.
 
@@ -86,7 +86,7 @@ Each step shows its note, with `!` under it for an accent and `~` for a slide. A
 
 Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow. Each step's block sits under its cell in the grid, and a slide joins its note to the next one. When the grid takes more than one row, the strip is one column a step, with a space between beats.
 
-An empty pattern says so under its first row: type notes with `Z`–`M` while it's stopped, and each one goes in at the cursor, or press `Enter` to record.
+An empty pattern says so under its first row: press `'` while it's stopped and type notes with `Z`–`M`, and each one goes in at the cursor, or press `Enter` to record.
 
 ### Step entry
 
