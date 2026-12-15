@@ -189,6 +189,27 @@ test('the sample wave plays the set at the pitch of each note', (t) => {
   t.is(pitchOf(play(voice, 0.25)), 40)
 })
 
+test('a set with no notes is pitched from the note it sounds at', (t) => {
+  const directory = sampleFolder()
+  const data = tone(40, 1)
+  saveSliceSet(
+    'low',
+    {
+      data,
+      sampleRate: RATE,
+      trim: { start: 0, end: data.length },
+      markers: [],
+    },
+    { directory, kind: 'hits', fadeIn: 0, fadeOut: 0 }
+  )
+  const low = loadSampleSource(
+    { set: 'low', mode: 'pitched' },
+    { directory, sampleRate: RATE }
+  )
+  t.is(pitchOf(low.instrument.soundFor(40)!), 40)
+  t.is(sourceText(low), 'pitched from E2, plays E0–C5')
+})
+
 test('the sample goes through the filter like the oscillator', (t) => {
   const directory = sampleFolder()
   saveToneSet(directory, 'hum', [57])
