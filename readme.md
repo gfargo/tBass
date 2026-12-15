@@ -59,6 +59,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `<` `>`                       | Turn the pattern a step earlier / later                     |
 | `{` `}`                       | Transpose the pattern a semitone                            |
 | `Backspace`                   | Take back the last change                                   |
+| `Ctrl+Y`                      | Bring back what `Backspace` took back                       |
 | `\`                           | Clear the pattern (press twice)                             |
 | `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)     |
 | `A` / `Shift+A`               | Saw, square or sample wave / next starter sound             |
@@ -69,9 +70,9 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                  |
 | `Ctrl+C`                      | Quit (your patterns are saved)                              |
 
-The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
-`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). Before `\` clears a pattern, or `Shift+1`–`4` copies over one with notes in it, the message line asks you to press the key again.
+`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, or `Shift+1`–`4` copies over one with notes in it, the message line asks you to press the key again.
 
 ### Writing a line
 

@@ -101,6 +101,75 @@ test('backspace takes back changes, newest first', (t) => {
   t.is(machine.getState().message, 'Nothing to take back')
 })
 
+test('Ctrl+Y brings back what Backspace took back, last first', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.toggleStepEntry()
+  machine.noteDown(36, false)
+  machine.noteDown(38, true)
+  const written = machine.pattern
+  machine.takeBack()
+  machine.takeBack()
+  t.false(machine.pattern.steps[0]!.on)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Brought back step 1')
+  t.deepEqual(machine.pattern.steps[0], {
+    on: true,
+    note: 36,
+    accent: false,
+    slide: false,
+  })
+  t.false(machine.pattern.steps[1]!.on)
+  t.is(machine.getState().cursor, 0)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Brought back step 2')
+  t.deepEqual(machine.pattern, written)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Nothing to bring back')
+  // What came back can be taken back again.
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back step 2')
+  t.false(machine.pattern.steps[1]!.on)
+})
+
+test('with nothing taken back, Ctrl+Y says so and changes nothing', (t) => {
+  const { machine, changes } = makeMachine(bankWith('c2 d2'))
+  const start = machine.pattern
+  machine.bringBack()
+  t.is(machine.getState().message, 'Nothing to bring back')
+  t.is(machine.pattern, start)
+  t.is(changes.length, 0)
+})
+
+test('a new change ends what Ctrl+Y can bring back', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.toggleStepEntry()
+  machine.noteDown(36, false)
+  machine.noteDown(38, false)
+  machine.takeBack()
+  machine.setCursor(5)
+  machine.toggleStep()
+  machine.bringBack()
+  t.is(machine.getState().message, 'Nothing to bring back')
+  t.false(machine.pattern.steps[1]!.on)
+  t.true(machine.pattern.steps[5]!.on)
+})
+
+test('a recorded note ends what Ctrl+Y can bring back', (t) => {
+  const { machine, advance } = makeMachine(bankWith(), { countIn: 0 })
+  machine.toggleStep()
+  machine.takeBack()
+  t.false(machine.pattern.steps[0]!.on)
+  machine.toggleRecord()
+  advance(0.27)
+  machine.noteDown(41, false)
+  machine.noteUp(41)
+  machine.stop()
+  t.is(machine.pattern.steps[2]!.note, 41)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Nothing to bring back')
+  t.false(machine.pattern.steps[0]!.on)
+})
+
 test('recording puts a note on the step being heard', (t) => {
   const { machine, advance } = makeMachine(bankWith(), { countIn: 0 })
   machine.toggleRecord()
@@ -298,6 +367,33 @@ test('Backspace takes back whole-pattern changes in order', (t) => {
   t.is(machine.getState().message, 'Nothing to take back')
 })
 
+test('Ctrl+Y brings back whole-pattern changes in order', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2 e2 f2'))
+  machine.transpose(2)
+  machine.setCursor(3)
+  machine.rotate(1)
+  const turned = machine.pattern
+  const { cursor } = machine.getState()
+  machine.clearPattern()
+  const cleared = machine.pattern
+  machine.takeBack()
+  machine.takeBack()
+  machine.takeBack()
+  t.is(machine.pattern.steps[0]!.note, 36)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Brought back the transpose')
+  t.is(machine.pattern.steps[0]!.note, 38)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Brought back turning the pattern')
+  t.deepEqual(machine.pattern, turned)
+  t.is(machine.getState().cursor, cursor)
+  machine.bringBack()
+  t.is(machine.getState().message, 'Brought back clearing pattern 1')
+  t.deepEqual(machine.pattern, cleared)
+  machine.takeBack()
+  t.deepEqual(machine.pattern, turned)
+})
+
 test('a copy over another pattern can be taken back', (t) => {
   const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
   const second = machine.bank.patterns[1]
@@ -314,6 +410,8 @@ test('with --undo 0 nothing says Backspace takes back', (t) => {
   t.is(machine.getState().message, 'Cleared pattern 1')
   machine.takeBack()
   t.is(machine.getState().message, 'Nothing to take back')
+  machine.bringBack()
+  t.is(machine.getState().message, 'Nothing to bring back')
 })
 
 test('knobs turn within range and reach the voice', (t) => {

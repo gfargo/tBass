@@ -261,6 +261,22 @@ test('\\ asks before it clears the pattern', (t) => {
   t.is(machine.getState().message, 'Took back clearing pattern 1')
 })
 
+test('Ctrl+Y brings back what Backspace took back, and turns no knob', (t) => {
+  const { machine, controls } = setup()
+  const knob = machine.bank.sound.envMod
+  controls.handle(press('.'))
+  controls.handle(press('', { name: 'backspace' }))
+  t.false(machine.pattern.steps[0]!.on)
+  controls.handle(press('y', { ctrl: true }))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Brought back step 1')
+  controls.handle(press('y', { ctrl: true, type: 'repeat' }))
+  t.is(machine.getState().message, 'Brought back step 1')
+  controls.handle(press('y', { ctrl: true }))
+  t.is(machine.getState().message, 'Nothing to bring back')
+  t.is(machine.bank.sound.envMod, knob)
+})
+
 test('Shift and a number ask before copying over a pattern with notes', (t) => {
   const { machine, controls } = setup()
   controls.handle(press('.'))

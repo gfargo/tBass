@@ -444,6 +444,11 @@ export class Controls {
         break
       }
 
+      case 'bringBack': {
+        machine.bringBack()
+        break
+      }
+
       case 'clear': {
         this.clear()
         break
