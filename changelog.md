@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/gfargo/tBass/compare/v0.6.0...v0.6.1) (2026-12-15)
+
+
+### ✅ Tests
+
+* check keys against the shared list, like tPiano ([c93d768](https://github.com/gfargo/tBass/commit/c93d768b6829f3880f2b4d6e256dc7e58a958aaa))
+
 ## [0.6.0](https://github.com/gfargo/tBass/compare/v0.5.0...v0.6.0) (2026-12-15)
 
 
