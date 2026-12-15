@@ -127,6 +127,7 @@ export default function App({
   })
   const message = showNotice && notice !== undefined ? notice : state.message
   const cursorStep = pattern.steps[state.cursor]!
+  const stepEntryOn = state.stepEntry && !state.playing
 
   const help = {
     width: inner,
@@ -135,7 +136,7 @@ export default function App({
     syncText: machine.syncText(inner),
   }
   const footer = footerFor(
-    showHelp ? 'help' : picker === undefined ? 'main' : 'picker',
+    viewFor(showHelp, picker !== undefined, stepEntryOn),
     help
   )
 
@@ -170,7 +171,7 @@ export default function App({
                 cursorStep,
                 samplePlays(state, cursorStep.note)
               )}
-              {`   keys play ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
+              {`   keys ${stepEntryOn ? 'write' : 'play'} ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
             </Text>
           </Box>
           {layout.contour ? (
@@ -230,12 +231,17 @@ function Header({
         tBass
       </Text>
       <Text>{'  '}</Text>
-      <Text
-        color={state.playing ? COLORS.playhead : undefined}
-        bold={state.playing}
-      >
-        {state.playing ? '▶ playing' : '■ stopped'}
-      </Text>
+      {state.playing ? (
+        <Text bold color={COLORS.playhead}>
+          ▶ playing
+        </Text>
+      ) : state.stepEntry ? (
+        <Text bold color={COLORS.accent}>
+          ■ step entry
+        </Text>
+      ) : (
+        <Text>■ stopped</Text>
+      )}
       <Text>
         {'  '}
         <Text bold>{Math.round(bank.tempo * 10) / 10}</Text> BPM
@@ -370,20 +376,41 @@ The keys line while the sample set picker is open.
 */
 const PICKER_FOOTER = '↑↓ set  ←→ pitched/keys  Enter play  Esc close'
 
+type View = 'main' | 'help' | 'picker' | 'step entry'
+
 /**
-The keys line for what's open: the help's, the picker's or the main keys,
-the last two with Ctrl+C where it fits.
+What the keys line is for: the help or the picker when open, else step
+entry while it's on, else the main keys.
 */
-const footerFor = (
-  view: 'main' | 'help' | 'picker',
-  help: HelpProps
-): string => {
+const viewFor = (help: boolean, picker: boolean, stepEntry: boolean): View =>
+  help ? 'help' : picker ? 'picker' : stepEntry ? 'step entry' : 'main'
+
+/**
+The keys line in step entry, in as much room as there is. Exported for
+tests.
+*/
+export const stepEntryFooter = (inner: number): string => {
+  const wide =
+    "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help"
+  return wide.length <= inner ? wide : "ZSXDC… write  ' done  ? help"
+}
+
+/**
+The keys line for what's open: the help's, the picker's, step entry's or
+the main keys, the last three with Ctrl+C where it fits.
+*/
+const footerFor = (view: View, help: HelpProps): string => {
   const inner = help.width
   if (view === 'help') {
     return helpFooter(helpLayout(help).pages.length, inner)
   }
 
-  const keys = view === 'picker' ? PICKER_FOOTER : helpFooter(undefined, inner)
+  const keys =
+    view === 'picker'
+      ? PICKER_FOOTER
+      : view === 'step entry'
+        ? stepEntryFooter(inner)
+        : helpFooter(undefined, inner)
   return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
 }
 

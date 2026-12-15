@@ -11,7 +11,7 @@ import {
   KNOBS,
   type SampleMode,
 } from '../sound.js'
-import { noteOffset, PICKER_KEY, sharedAction } from './keys.js'
+import { noteOffset, PICKER_KEY, sharedAction, STEP_ENTRY_KEY } from './keys.js'
 
 /**
 What the arrows do: ← → move the cursor (Shift: a beat), ↑ ↓ change the
@@ -237,6 +237,11 @@ export class Controls {
 
       case ';': {
         machine.toggleSlide()
+        break
+      }
+
+      case STEP_ENTRY_KEY: {
+        machine.toggleStepEntry()
         break
       }
 

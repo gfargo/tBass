@@ -35,7 +35,7 @@ For the best sound, install [SoX](https://sourceforge.net/projects/sox/) (`brew 
 
 ## Playing
 
-Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is C♯, `X` is D, up to `M` for B. Hold `Shift` for an accent. `[` and `]` move the keys an octave down or up.
+Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is C♯, `X` is D, up to `M` for B. Hold `Shift` for an accent. `[` and `]` move the keys an octave down or up. While the line is stopped, notes only play, as in the other apps; to write them into the pattern, record them or use [step entry](#step-entry).
 
 ![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.svg)
 
@@ -51,6 +51,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `←` `→` (`Shift`: a beat)     | Move the cursor                                            |
 | `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                    |
 | `.` / `,` / `;`               | Step on or off / accent / slide                            |
+| `'`                           | Step entry on or off: notes write at the cursor            |
 | `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                   |
 | `<` `>`                       | Turn the pattern a step earlier / later                    |
 | `{` `}`                       | Transpose the pattern a semitone                           |
@@ -72,6 +73,10 @@ The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](
 Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
 
 Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow.
+
+### Step entry
+
+Press `'` while the line is stopped to write notes one step at a time. The header says `■ step entry`, and each note key writes its note on the step under the cursor and moves the cursor on, with `Shift` for an accent. The step keeps its slide. The message line says what went where (`E2 on step 2, Backspace takes back`), and `Backspace` takes it back. `←` `→` skip a step. Press `'` again to stop writing; playing the line ends step entry too.
 
 ### Recording
 

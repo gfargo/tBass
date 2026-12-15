@@ -46,6 +46,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['↑ ↓', 'pitch (Shift: an octave)'],
       ['.', 'step on / off'],
       [',  ;', 'accent, slide'],
+      ["'", 'step entry on / off'],
       ['L  Shift+L', 'longer / shorter'],
       ['< >', 'turn the pattern a step'],
       ['{ }', 'transpose a semitone'],

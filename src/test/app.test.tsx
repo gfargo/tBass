@@ -3,7 +3,12 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank, line } from '../bank.js'
 import { DEFAULT_SOUND } from '../sound.js'
-import App, { helpFooter, screenLayout, stepText } from '../ui/app.js'
+import App, {
+  helpFooter,
+  screenLayout,
+  stepEntryFooter,
+  stepText,
+} from '../ui/app.js'
 import { pickerWindow } from '../ui/picker.js'
 import { cellText, contourLines, rowWidth } from '../ui/grid.js'
 import { knobBar } from '../ui/knobs.js'
@@ -181,4 +186,25 @@ test('with the help open the footer says how to close it', async (t) => {
   t.regex(frame, /\? or Esc closes help/v)
   t.false(frame.includes('Ctrl+C quit'))
   app.unmount()
+})
+
+test('step entry shows in the header, the step line and the footer', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /■ stopped/v)
+  t.regex(strip(app.lastFrame()), /keys play C2–B2/v)
+  app.stdin.write("'")
+  await delay(20)
+  const frame = strip(app.lastFrame())
+  t.regex(frame, /■ step entry/v)
+  t.regex(frame, /keys write C2–B2/v)
+  t.regex(frame, /ZSXDC… write a step/v)
+  t.false(frame.includes('■ stopped'))
+  app.unmount()
+})
+
+test('the step entry footer fits narrow windows', (t) => {
+  t.is(stepEntryFooter(40), "ZSXDC… write  ' done  ? help")
+  t.true(stepEntryFooter(98).startsWith('ZSXDC… write a step'))
 })
