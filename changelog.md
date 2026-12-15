@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/gfargo/tBass/compare/v0.4.0...v0.5.0) (2026-12-15)
+
+
+### 🌟 New Features
+
+* hear a sample set as the picker moves to it ([dec27dd](https://github.com/gfargo/tBass/commit/dec27dde31dac82424d84479256d5514ea85f547))
+* hear a sample set before loading it ([b5d6467](https://github.com/gfargo/tBass/commit/b5d6467973389923ddaf8d19ea3bfdd7d9e76f06))
+
 ## [0.4.0](https://github.com/gfargo/tBass/compare/v0.3.0...v0.4.0) (2026-12-15)
 
 
