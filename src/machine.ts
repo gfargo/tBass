@@ -105,11 +105,26 @@ export type MachineState = {
     | undefined
 }
 
-type Recorded = {
-  readonly pattern: number
-  readonly index: number
-  readonly before: Step
-}
+/**
+A change Backspace can take back: one step, or a whole pattern as it was
+before a change to all of it (a clear, a copy over it, a transpose, a
+turn or a new length).
+*/
+type Recorded =
+  | {
+      readonly pattern: number
+      readonly index: number
+      readonly before: Step
+    }
+  | {
+      readonly pattern: number
+      readonly whole: Pattern
+      readonly cursor: number
+      /**
+      What was done, to follow "Took back".
+      */
+      readonly what: string
+    }
 
 export type MachineOptions = {
   readonly bank: Bank
@@ -312,7 +327,7 @@ export class BassMachine {
 
     this.say(
       this.recordingValue
-        ? 'Recording: notes you play land on the step you hear'
+        ? 'Recording: notes land on the step you hear'
         : undefined
     )
   }
@@ -402,10 +417,13 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(slot, `the copy over pattern ${slot + 1}`)
     const patterns = [...this.bankValue.patterns]
     patterns[slot] = this.pattern
     this.update({ ...this.bankValue, patterns })
-    this.say(`Copied pattern ${this.bankValue.current + 1} to ${slot + 1}`)
+    this.say(
+      `Copied pattern ${this.bankValue.current + 1} to ${slot + 1}${this.takeBackHint}`
+    )
     this.selectPattern(slot)
   }
 
@@ -478,12 +496,14 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(this.bankValue.current, 'the length change')
     this.replacePattern({ ...this.pattern, length })
     this.cursorValue = Math.min(this.cursorValue, length - 1)
-    this.say(`Pattern length ${length} steps`)
+    this.say(`Pattern length ${length} ${length === 1 ? 'step' : 'steps'}`)
   }
 
   rotate(by: number): void {
+    this.rememberPattern(this.bankValue.current, 'turning the pattern')
     this.replacePattern(rotate(this.pattern, by))
     this.cursorValue =
       (this.cursorValue + by + this.pattern.length) % this.pattern.length
@@ -502,13 +522,15 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(this.bankValue.current, 'the transpose')
     this.replacePattern(after)
   }
 
   clearPattern(): void {
+    const slot = this.bankValue.current
+    this.rememberPattern(slot, `clearing pattern ${slot + 1}`)
     this.replacePattern(emptyPattern(this.pattern.length))
-    this.history.forget((item) => item.pattern === this.bankValue.current)
-    this.say(`Cleared pattern ${this.bankValue.current + 1}`)
+    this.say(`Cleared pattern ${slot + 1}${this.takeBackHint}`)
   }
 
   /**
@@ -587,12 +609,25 @@ export class BassMachine {
   }
 
   /**
-  Take back the last note written, newest first.
+  Take back the last change, newest first: a step, or a change to a whole
+  pattern.
   */
   takeBack(): void {
     const last = this.history.takeBack()
     if (last === undefined) {
       this.say('Nothing to take back')
+      return
+    }
+
+    if ('whole' in last) {
+      const patterns = [...this.bankValue.patterns]
+      patterns[last.pattern] = last.whole
+      this.update({ ...this.bankValue, patterns })
+      if (last.pattern === this.bankValue.current) {
+        this.cursorValue = Math.min(last.cursor, this.pattern.length - 1)
+      }
+
+      this.say(`Took back ${last.what}`)
       return
     }
 
@@ -948,6 +983,27 @@ export class BassMachine {
     const frame = this.output.playFrame()
     this.engine.noteDown(note, accent, frame)
     this.engine.noteUp(note, frame + this.engine.stepFrames)
+  }
+
+  /**
+  How to take a change back, to end the line that reports it: nothing when
+  `--undo 0` keeps no history.
+  */
+  private get takeBackHint(): string {
+    return this.history.budget > 0 ? ', Backspace takes back' : ''
+  }
+
+  /**
+  Keep pattern `slot` as it is now, for Backspace to bring back after a
+  change to all of it.
+  */
+  private rememberPattern(slot: number, what: string): void {
+    this.history.add({
+      pattern: slot,
+      whole: this.bankValue.patterns[slot]!,
+      cursor: this.cursorValue,
+      what,
+    })
   }
 
   private replacePattern(pattern: Pattern): void {

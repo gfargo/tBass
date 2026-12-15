@@ -78,7 +78,9 @@ export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
         <Text dimColor> / </Text>
         <Text bold={sound.wave === 'sample'} dimColor={sound.wave !== 'sample'}>
           {sample === undefined
-            ? 'sample (K picks a set)'
+            ? width < 50
+              ? 'sample (K: sets)'
+              : 'sample (K picks a set)'
             : `sample "${sampleLabel(sample, width - 30)}"`}
         </Text>
       </Text>

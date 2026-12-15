@@ -21,7 +21,7 @@ map. What tBass does differently, on purpose:
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
   stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
 - \ asks to be pressed again before it clears the pattern, as in tPiano and
-  tBand: a pattern cleared can't be taken back.
+  tBand, and Backspace takes a clear back too.
 - `/` opens the help as well as `?`, as in tPiano and tDrums. tBand keeps
   `/` for its scenes.
 - With the help open, only ? / Esc, Ctrl+Z, Ctrl+C and Page Up and Page

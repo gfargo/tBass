@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'ava'
 import { detectPitch } from '@gfargo/tsoundkit/instrument'
+import { saveSliceSet } from '@gfargo/tsoundkit/slices'
 import { createBank, line, parseBank, serializeBank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
@@ -17,7 +18,14 @@ import {
   sourceText,
 } from '../samples.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
-import { makeMachine, RATE, rms, sampleFolder, saveToneSet } from './helpers.js'
+import {
+  makeMachine,
+  RATE,
+  rms,
+  sampleFolder,
+  saveToneSet,
+  tone,
+} from './helpers.js'
 
 /**
 A clean sound: the filter wide open with no ring, envelope or drive, so
@@ -181,6 +189,27 @@ test('the sample wave plays the set at the pitch of each note', (t) => {
   t.is(pitchOf(play(voice, 0.25)), 40)
 })
 
+test('a set with no notes is pitched from the note it sounds at', (t) => {
+  const directory = sampleFolder()
+  const data = tone(40, 1)
+  saveSliceSet(
+    'low',
+    {
+      data,
+      sampleRate: RATE,
+      trim: { start: 0, end: data.length },
+      markers: [],
+    },
+    { directory, kind: 'hits', fadeIn: 0, fadeOut: 0 }
+  )
+  const low = loadSampleSource(
+    { set: 'low', mode: 'pitched' },
+    { directory, sampleRate: RATE }
+  )
+  t.is(pitchOf(low.instrument.soundFor(40)!), 40)
+  t.is(sourceText(low), 'pitched from E2, plays E0–C5')
+})
+
 test('the sample goes through the filter like the oscillator', (t) => {
   const directory = sampleFolder()
   saveToneSet(directory, 'hum', [57])
@@ -275,6 +304,44 @@ test('picking a set plays it with the sample wave and saves it', (t) => {
   t.like(machine.getState().sample, { name: 'hum', mode: 'pitched' })
   t.regex(machine.getState().message ?? '', /"hum": pitched from A2/v)
   t.like(machine.getState().sample, { lowest: 9, highest: 81 })
+  machine.dispose()
+})
+
+test('a note ringing as another set is picked keeps its level', (t) => {
+  const directory = sampleFolder()
+  // Two sets of one tone, one loud and one quiet, turned up by very
+  // different gains.
+  for (const [name, level] of [
+    ['loud', 2],
+    ['quiet', 0.06],
+  ] as const) {
+    const data = tone(40, 3).map((value) => value * level)
+    saveSliceSet(
+      name,
+      {
+        data,
+        sampleRate: RATE,
+        trim: { start: 0, end: data.length },
+        markers: [],
+      },
+      { directory, kind: 'instrument', notes: [40], fadeIn: 0, fadeOut: 0 }
+    )
+  }
+
+  const { machine, output } = makeMachine(undefined, {
+    sampleDirectory: directory,
+  })
+  machine.pickSampleSet('loud')
+  machine.setSound({ ...machine.bank.sound, decay: 1, cutoff: 1 })
+  machine.noteDown(40, false)
+  output.heard = []
+  output.advance(0.3)
+  const before = rms(output.heard, output.heard.length - 400)
+  machine.pickSampleSet('quiet')
+  output.heard = []
+  output.advance(0.1)
+  const after = rms(output.heard, 0, 400)
+  t.true(after / before > 0.8 && after / before < 1.1, `${before} ${after}`)
   machine.dispose()
 })
 

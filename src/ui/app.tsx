@@ -156,12 +156,14 @@ export default function App({
           </Box>
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
             <Grid
+              emptyText={emptyText(inner)}
               pattern={pattern}
               cursor={state.cursor}
               playhead={playhead}
               perRow={perRow}
               first={layout.first}
               count={layout.count}
+              width={inner}
             />
           </Box>
           <Box flexShrink={0}>
@@ -176,7 +178,12 @@ export default function App({
           </Box>
           {layout.contour ? (
             <Box marginTop={1} flexShrink={0}>
-              <Contour pattern={pattern} playhead={playhead} height={3} />
+              <Contour
+                pattern={pattern}
+                playhead={playhead}
+                height={3}
+                wide={pattern.length <= perRow}
+              />
             </Box>
           ) : null}
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
@@ -196,7 +203,7 @@ export default function App({
               folder={machine.sampleFolder}
               inUse={state.sample}
               width={inner}
-              height={height - 6}
+              height={height - 4}
             />
           </Box>
         </Box>
@@ -214,6 +221,102 @@ export default function App({
   )
 }
 
+/**
+One part of the header: its text, how it's drawn, and how soon it goes
+when the window is too narrow for all of them (higher goes first; parts
+with no `drop` always stay).
+*/
+export type HeaderPart = {
+  readonly text: string
+  /**
+  Where the text starts with words drawn bold, such as the tempo's number.
+  */
+  readonly strong?: string
+  readonly drop?: number
+  readonly bold?: boolean
+  readonly dim?: boolean
+  readonly color?: string
+}
+
+/**
+The space between parts of the header.
+*/
+const PART_GAP = '  '
+
+/**
+The header's parts, in order, for this state.
+*/
+export const headerParts = (
+  state: MachineState,
+  keyRelease: string
+): HeaderPart[] => {
+  const { bank } = state
+  const swing = Math.round(bank.swing * 100)
+  const parts: Array<HeaderPart | false> = [
+    { text: 'tBass', bold: true, color: COLORS.brand },
+    state.playing
+      ? { text: '▶ playing', bold: true, color: COLORS.playhead }
+      : state.stepEntry
+        ? { text: '■ step entry', bold: true, color: COLORS.accent }
+        : { text: '■ stopped' },
+    {
+      text: `${Math.round(bank.tempo * 10) / 10} BPM`,
+      strong: `${Math.round(bank.tempo * 10) / 10}`,
+    },
+    state.recording &&
+      (state.playing
+        ? { text: '● REC', bold: true, color: COLORS.record }
+        : { text: '● REC', dim: true }),
+    state.click && { text: 'click', color: COLORS.accent, drop: 2 },
+    swing === 50
+      ? { text: 'swing 50%', dim: true, drop: 4 }
+      : { text: `swing ${swing}%`, drop: 1 },
+    keyRelease === 'estimated' && {
+      text: 'releases estimated',
+      dim: true,
+      drop: 3,
+    },
+    { text: `sound: ${state.sound}`, dim: true, drop: 5 },
+  ]
+  return parts.filter((part) => part !== false)
+}
+
+/**
+The parts that fit in `width` columns: the ones that go first are left
+out, whole, until the rest fit. Exported for tests.
+*/
+export const fitParts = (
+  parts: readonly HeaderPart[],
+  width: number
+): HeaderPart[] => {
+  let shown = [...parts]
+  const length = (list: readonly HeaderPart[]) =>
+    list.reduce((total, part) => total + [...part.text].length, 0) +
+    PART_GAP.length * Math.max(0, list.length - 1)
+  while (length(shown) > width) {
+    // The part that goes first, the last one on a tie.
+    let worst: HeaderPart | undefined
+    for (const part of shown) {
+      if (part.drop !== undefined && part.drop >= (worst?.drop ?? 0)) {
+        worst = part
+      }
+    }
+
+    if (worst === undefined) {
+      break
+    }
+
+    shown = shown.filter((part) => part !== worst)
+  }
+
+  return shown
+}
+
+/**
+The app's name, whether it plays, the tempo and what else is on, as much
+as fits on one line: the sound player goes first, then the swing while
+it's even, the key-release note, the click and the swing.
+*/
 function Header({
   state,
   inner,
@@ -223,63 +326,19 @@ function Header({
   readonly inner: number
   readonly keyRelease: string
 }) {
-  const { bank } = state
-  const swing = Math.round(bank.swing * 100)
+  const parts = fitParts(headerParts(state, keyRelease), inner)
   return (
     <Text wrap="truncate-end">
-      <Text bold color={COLORS.brand}>
-        tBass
-      </Text>
-      <Text>{'  '}</Text>
-      {state.playing ? (
-        <Text bold color={COLORS.playhead}>
-          ▶ playing
+      {parts.map((part, index) => (
+        <Text key={part.text}>
+          {index === 0 ? '' : PART_GAP}
+          <Text bold={part.bold} dimColor={part.dim} color={part.color}>
+            {part.strong === undefined ? null : <Text bold>{part.strong}</Text>}
+            {part.text.slice(part.strong?.length ?? 0)}
+          </Text>
         </Text>
-      ) : state.stepEntry ? (
-        <Text bold color={COLORS.accent}>
-          ■ step entry
-        </Text>
-      ) : (
-        <Text>■ stopped</Text>
-      )}
-      <Text>
-        {'  '}
-        <Text bold>{Math.round(bank.tempo * 10) / 10}</Text> BPM
-      </Text>
-      <RecordMark state={state} />
-      {state.click ? <Text color={COLORS.accent}>{'  click'}</Text> : null}
-      {swing === 50 && inner < 70 ? null : (
-        <Text dimColor={swing === 50}>
-          {'  '}swing {swing}%
-        </Text>
-      )}
-      {keyRelease === 'estimated' ? (
-        <Text dimColor>{'  releases estimated'}</Text>
-      ) : null}
-      {inner < 76 ? null : (
-        <Text dimColor>
-          {'  '}sound: {state.sound}
-        </Text>
-      )}
+      ))}
     </Text>
-  )
-}
-
-/**
-REC in the header, as in tDrums and tBand: dim while armed, red while
-recording.
-*/
-function RecordMark({ state }: { readonly state: MachineState }) {
-  if (!state.recording) {
-    return null
-  }
-
-  return state.playing ? (
-    <Text bold color={COLORS.record}>
-      {'  ● REC'}
-    </Text>
-  ) : (
-    <Text dimColor>{'  ● REC'}</Text>
   )
 }
 
@@ -326,7 +385,7 @@ function PatternLine({ state }: { readonly state: MachineState }) {
       })}
       <Text dimColor>
         {'  '}
-        {pattern.length} steps
+        {pattern.length} {pattern.length === 1 ? 'step' : 'steps'}
         {state.queued === undefined ? '' : `  ${state.queued + 1} plays next`}
       </Text>
     </Text>
@@ -372,9 +431,13 @@ const samplePlays = (state: MachineState, note: number): boolean => {
 }
 
 /**
-The keys line while the sample set picker is open.
+The keys line while the sample set picker is open, shorter in a narrow
+window. Exported for tests.
 */
-const PICKER_FOOTER = '↑↓ set  ←→ pitched/keys  Enter play  Esc close'
+export const pickerFooter = (inner: number): string => {
+  const wide = '↑↓ set  ←→ pitched/keys  Enter play  Esc close'
+  return wide.length <= inner ? wide : '↑↓ set  Enter play  Esc close'
+}
 
 type View = 'main' | 'help' | 'picker' | 'step entry'
 
@@ -407,11 +470,21 @@ const footerFor = (view: View, help: HelpProps): string => {
 
   const keys =
     view === 'picker'
-      ? PICKER_FOOTER
+      ? pickerFooter(inner)
       : view === 'step entry'
         ? stepEntryFooter(inner)
         : helpFooter(undefined, inner)
   return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
+}
+
+/**
+What the grid says under an empty pattern, shorter in a narrow window.
+Exported for tests.
+*/
+export const emptyText = (inner: number): string => {
+  const short = 'Type notes with Z–M, or Enter to record.'
+  const long = `Empty pattern: ${short.charAt(0).toLowerCase()}${short.slice(1)}`
+  return long.length <= inner ? long : short
 }
 
 /**
@@ -436,7 +509,8 @@ export const stepText = (index: number, step: Step, plays = true): string => {
 /**
 What fits in `height` rows: blank lines between the parts, the line's
 contour, and which steps of the grid show. When not every row of steps
-fits, the rows around `focus` (the step playing, or else the cursor) show.
+fits, as many rows as fit show around `focus` (the step playing, or else
+the cursor), and the grid says which steps are out of sight.
 Exported for tests.
 */
 export const screenLayout = ({
@@ -474,8 +548,18 @@ export const screenLayout = ({
     return { gaps: false, contour: false, ...all }
   }
 
+  // As many rows as fit, a page at a time, with the last page filled from
+  // the rows before it rather than left short.
   const rows = Math.max(1, Math.floor((height - fixed) / LINES_PER_ROW))
-  const page = rows * perRow
-  const first = Math.floor(focus / page) * page
-  return { gaps: false, contour: false, first, count: page }
+  const row = Math.floor(focus / perRow)
+  const firstRow = Math.max(
+    0,
+    Math.min(Math.floor(row / rows) * rows, gridRows - rows)
+  )
+  return {
+    gaps: false,
+    contour: false,
+    first: firstRow * perRow,
+    count: rows * perRow,
+  }
 }

@@ -3,7 +3,7 @@ import type { KeyPress } from '@gfargo/tsoundkit/keys'
 import { createBank } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
 import { Controls } from '../ui/controls.js'
-import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
+import { makeMachine, rms, sampleFolder, saveToneSet } from './helpers.js'
 
 const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
   char,
@@ -24,7 +24,7 @@ const setup = ({
 } = {}) => {
   const base = createBank()
   const bank = { ...base, patterns: base.patterns.map(() => emptyPattern()) }
-  const { machine, engine } = makeMachine(bank, { sampleDirectory })
+  const { machine, engine, output } = makeMachine(bank, { sampleDirectory })
   let quit = 0
   let suspend = 0
   const controls = new Controls({
@@ -40,6 +40,7 @@ const setup = ({
   return {
     machine,
     engine,
+    output,
     controls,
     quits: () => quit,
     suspends: () => suspend,
@@ -198,6 +199,30 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
   machine.dispose()
 })
 
+test('a note key let go with the picker or the help open ends its note', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  for (const open of [press('k'), press('/')]) {
+    const { machine, engine, output, controls } = setup({
+      sampleDirectory: directory,
+    })
+    // The terminal reports key releases.
+    controls.handle(press('x'))
+    controls.handle(press('x', { type: 'release' }))
+    controls.handle(press('z'))
+    output.advance(0.1)
+    controls.handle(open)
+    controls.handle(press('z', { type: 'release' }))
+    controls.handle(press('', { name: 'escape' }))
+    output.heard = []
+    output.advance(3)
+    t.false(engine.voice.sounding, open.char)
+    t.true(rms(output.heard, output.heard.length - 800) < 0.001, open.char)
+    machine.dispose()
+    controls.dispose()
+  }
+})
+
 test('K with no sets saved says where it looked', (t) => {
   const directory = sampleFolder()
   const { machine, controls } = setup({ sampleDirectory: directory })
@@ -230,7 +255,42 @@ test('\\ asks before it clears the pattern', (t) => {
   t.true(machine.pattern.steps[0]!.on)
   controls.handle(press('\\'))
   t.false(machine.pattern.steps[0]!.on)
-  t.is(machine.getState().message, 'Cleared pattern 1')
+  t.is(machine.getState().message, 'Cleared pattern 1, Backspace takes back')
+  controls.handle(press('', { name: 'backspace' }))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Took back clearing pattern 1')
+})
+
+test('Shift and a number ask before copying over a pattern with notes', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('.'))
+  // Pattern 2 is empty: the copy goes at once.
+  controls.handle(press('2', { shift: true }))
+  t.is(machine.bank.current, 1)
+  t.true(machine.pattern.steps[0]!.on)
+  controls.handle(press('', { name: 'right' }))
+  controls.handle(press('.'))
+  controls.handle(press('1', { shift: true }))
+  t.is(machine.bank.current, 1)
+  t.false(machine.bank.patterns[0]!.steps[1]!.on)
+  t.is(machine.getState().message, 'Press Shift+1 again to copy over pattern 1')
+  // Another number, or a repeat, isn't the second press.
+  controls.handle(press('1', { shift: true, type: 'repeat' }))
+  controls.handle(press('3', { shift: true }))
+  t.is(machine.bank.current, 2)
+  t.false(machine.bank.patterns[0]!.steps[1]!.on)
+  controls.handle(press('2'))
+  controls.handle(press('1', { shift: true }))
+  controls.handle(press('1', { shift: true }))
+  t.is(machine.bank.current, 0)
+  t.true(machine.bank.patterns[0]!.steps[1]!.on)
+  t.is(
+    machine.getState().message,
+    'Copied pattern 2 to 1, Backspace takes back'
+  )
+  controls.handle(press('', { name: 'backspace' }))
+  t.false(machine.bank.patterns[0]!.steps[1]!.on)
+  t.is(machine.getState().message, 'Took back the copy over pattern 1')
 })
 
 test('another key between the two presses of \\ keeps the pattern', (t) => {

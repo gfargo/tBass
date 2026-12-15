@@ -1,7 +1,7 @@
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
-import { makeMachine } from './helpers.js'
+import { makeMachine, rms } from './helpers.js'
 
 const bankWith = (...lines: string[]) => {
   const base = createBank()
@@ -147,6 +147,21 @@ test('playing without recording, notes are only heard', (t) => {
   t.true(machine.pattern.steps.every((step) => !step.on))
 })
 
+test('a key let go just before stop still ends its note', (t) => {
+  const { machine, output, advance } = makeMachine(bankWith())
+  machine.play()
+  advance(0.2)
+  machine.noteDown(40, false)
+  advance(0.2)
+  // The release waits for the output lead; stop comes before it is heard.
+  machine.noteUp(40)
+  machine.stop()
+  output.heard = []
+  advance(3)
+  t.false(machine.engine.voice.sounding)
+  t.true(rms(output.heard, output.heard.length - 800) < 0.001)
+})
+
 test('a pattern picked while playing waits for the end of this one', (t) => {
   const { machine, advance } = makeMachine(bankWith('c2 c2 c2 c2', 'g1 g1'))
   machine.play()
@@ -179,6 +194,53 @@ test('length, transpose and turning the pattern', (t) => {
   t.is(machine.pattern.steps[1]!.note, 48)
   machine.clearPattern()
   t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('Backspace takes back whole-pattern changes in order', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2 e2 f2'))
+  const start = machine.pattern
+  machine.toggleAccent()
+  machine.transpose(2)
+  machine.changeLength(2)
+  machine.setCursor(3)
+  machine.rotate(1)
+  t.is(machine.getState().cursor, 4)
+  machine.clearPattern()
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back clearing pattern 1')
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back turning the pattern')
+  t.is(machine.getState().cursor, 3)
+  t.is(machine.pattern.steps[0]!.note, 38)
+  machine.takeBack()
+  t.is(machine.pattern.length, 4)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back the transpose')
+  // The step from before the transpose comes back on its own.
+  t.is(machine.pattern.steps[0]!.note, 36)
+  t.true(machine.pattern.steps[0]!.accent)
+  machine.takeBack()
+  t.deepEqual(machine.pattern, start)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
+})
+
+test('a copy over another pattern can be taken back', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
+  const second = machine.bank.patterns[1]
+  machine.copyPatternTo(1)
+  t.is(machine.bank.current, 1)
+  t.deepEqual(machine.pattern, machine.bank.patterns[0])
+  machine.takeBack()
+  t.is(machine.bank.patterns[1], second)
+})
+
+test('with --undo 0 nothing says Backspace takes back', (t) => {
+  const { machine } = makeMachine(bankWith('c2'), { undo: 0 })
+  machine.clearPattern()
+  t.is(machine.getState().message, 'Cleared pattern 1')
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
 })
 
 test('knobs turn within range and reach the voice', (t) => {
