@@ -176,7 +176,7 @@ const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
 /**
 What to say when there's no song to play.
 */
-const EMPTY_SONG = "The song is empty: ' adds this pattern to it"
+const EMPTY_SONG = 'The song is empty: 6 adds this pattern to it'
 
 /**
 The bars a count-in can last.

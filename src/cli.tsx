@@ -242,7 +242,7 @@ if (cli.input[0] === 'export') {
   const { song } = cli.flags
   if (song && bank.song.length === 0) {
     fail(
-      "The song is empty. Add patterns to it with ' in tBass, then export again."
+      'The song is empty. Add patterns to it with 6 in tBass, then export again.'
     )
   }
 

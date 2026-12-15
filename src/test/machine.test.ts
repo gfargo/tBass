@@ -385,7 +385,7 @@ test('the filter alone redraws the screen about 30 times a second', (t) => {
   t.true(draws <= 2 * (34 + 8))
 })
 
-test("' adds the pattern being edited to the song; Shift+' takes the last off", (t) => {
+test('6 adds the pattern being edited to the song; Shift+6 takes the last off', (t) => {
   const { machine, changes } = makeMachine(bankWith('c2', 'd2', 'e2'))
   machine.addToSong()
   machine.addToSong()
@@ -479,7 +479,7 @@ test('picking a pattern leaves song mode; an empty song has no song mode', (t) =
   t.false(machine.getState().songMode)
   t.is(
     machine.getState().message,
-    "The song is empty: ' adds this pattern to it"
+    'The song is empty: 6 adds this pattern to it'
   )
   // Taking the last pattern off in song mode ends it.
   machine.addToSong()

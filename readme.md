@@ -49,7 +49,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                              |
 | `F` / `5`                     | Swing / click                                               |
 | `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there     |
-| `'` / `"`                     | Add this pattern to the song / take the last one off        |
+| `6` / `^` (`Shift+6`)         | Add this pattern to the song / take the last one off        |
 | `` ` `` / `~`                 | Play the song or one pattern / clear the song (press twice) |
 | `←` `→` (`Shift`: a beat)     | Move the cursor                                             |
 | `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                     |
@@ -103,7 +103,7 @@ Press `Enter` to record. From a stop, tBass counts you in with a bar of clicks f
 
 ### Songs
 
-A song plays your patterns in the order you pick, then starts again from the top. Go to a pattern and press `'` to add it to the end of the song; the same pattern can go in more than once, up to 32 in all. `"` takes the last one off, and `~` clears the song after asking.
+A song plays your patterns in the order you pick, then starts again from the top. Go to a pattern and press `6` to add it to the end of the song; the same pattern can go in more than once, up to 32 in all. `Shift+6` (`^`) takes the last one off, and `~` clears the song after asking.
 
 Press `` ` `` for song mode: the header shows `song`, and the song after the pattern numbers shows which of its patterns is playing. While playing, the song starts when the pattern playing ends; stopped, `Space` plays it from the top. Picking a pattern with `1`–`4`, or `` ` `` again, goes back to looping one pattern. The song is saved with your patterns, and `9` in song mode exports the song.
 

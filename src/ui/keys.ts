@@ -72,11 +72,13 @@ export const noteOffset = (char: string): number | undefined => {
 }
 
 /**
-The song's keys: ' adds this pattern to it (Shift: takes the last one
+The song's keys: 6 adds this pattern to it (Shift: takes the last one
 off), ` plays it (Shift: clears it). tDrums has its song on J and K, which
-tBass plays notes on and picks sample sets with.
+tBass plays notes on and picks sample sets with. Every unshifted symbol
+key is taken (' is step entry), and 6 is free in the shared key map, next
+to the pattern numbers the song chains.
 */
-export const SONG_KEYS = { add: "'", play: '`' } as const
+export const SONG_KEYS = { add: '6', play: '`' } as const
 
 /**
 The key that opens and closes the sample set picker.

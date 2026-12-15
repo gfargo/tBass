@@ -320,16 +320,16 @@ test('the export key says when it is still exporting', async (t) => {
   t.is(machine.getState().message, 'done')
 })
 
-test("' and Shift+' build the song; ` plays it", (t) => {
+test('6 and Shift+6 build the song; ` plays it', (t) => {
   const { machine, controls } = setup()
   controls.handle(press('`'))
   t.regex(machine.getState().message!, /song is empty/v)
-  controls.handle(press("'"))
+  controls.handle(press('6'))
   controls.handle(press('2'))
-  controls.handle(press("'"))
-  controls.handle(press("'"))
+  controls.handle(press('6'))
+  controls.handle(press('6'))
   t.deepEqual(machine.bank.song, [0, 1, 1])
-  controls.handle(press("'", { shift: true }))
+  controls.handle(press('6', { shift: true }))
   t.deepEqual(machine.bank.song, [0, 1])
   controls.handle(press('`'))
   t.true(machine.getState().songMode)
@@ -340,7 +340,7 @@ test("' and Shift+' build the song; ` plays it", (t) => {
 
 test('~ asks before it clears the song', (t) => {
   const { machine, controls } = setup()
-  controls.handle(press("'"))
+  controls.handle(press('6'))
   controls.handle(press('`', { shift: true }))
   t.is(machine.getState().message, 'Press ~ again to clear the song')
   // \ between the two presses keeps the song.

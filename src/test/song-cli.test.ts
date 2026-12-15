@@ -41,5 +41,5 @@ test('export --song with an empty song says how to fill it', (t) => {
   const folder = folderWith([])
   const empty = run(folder, 'export', 'song.wav', '--song')
   t.not(empty.status, 0)
-  t.regex(empty.stderr, /The song is empty\. Add patterns to it with '/v)
+  t.regex(empty.stderr, /The song is empty\. Add patterns to it with 6 /v)
 })
