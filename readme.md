@@ -79,7 +79,7 @@ With the pattern stopped:
 
 ### The grid
 
-Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
+Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video. In a window too small for every step, the grid shows as many rows as fit around the cursor, or the playing step while it plays, and says which steps are out of sight, such as `steps 25–32 ↓`.
 
 Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow.
 
