@@ -17,7 +17,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 - **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
 - **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive, and five starter sounds to begin from
 - **Recording** that puts the notes you play on the step you heard
-- **Swing, tap tempo and a click**, on the same keys as the other apps
+- **Swing, tap tempo and a click**, with tap and click on `0` and `5`, as in tPiano and tBand
 - **WAV and MIDI export**, from inside the app or the command line
 - **Plays in time with tDrums, tPiano and tBand** with `--sync`
 
@@ -70,7 +70,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                  |
 | `Ctrl+C`                      | Quit (your patterns are saved)                              |
 
-The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `5` (the click) and `9` (export) are too, with two exceptions: tDrums has its click on `B`, as its `5` picks a pattern, and tBand saves MIDI from its Song screen, as its `9` changes the scale. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
 `Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, or `Shift+1`–`4` copies over one with notes in it, the message line asks you to press the key again.
 
