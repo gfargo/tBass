@@ -29,8 +29,8 @@ map. What tBass does differently, on purpose:
   lets every key through.
 - Note keys only play while stopped, as in the other apps. `'` turns on
   step entry, where they write at the cursor instead.
-- Knobs on Q to P, the slide and accent marks and four patterns are tBass's
-  own.
+- Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
+  and accent marks and four patterns are tBass's own.
 */
 export const KEYS = keyMap({
   record: { label: 'record (counts in from a stop)' },
@@ -98,7 +98,8 @@ export const APP_KEYS: Record<string, ActionKeys> = {
     ),
     label: 'turn a knob',
   },
-  wave: { keys: chars('a'), label: 'saw / square / sample' },
+  wave: { keys: chars('a', false), label: 'saw / square / sample' },
+  starters: { keys: chars('a', true), label: 'next starter sound' },
   samples: { keys: chars(PICKER_KEY), label: 'pick a sample set' },
   swing: { keys: chars('f'), label: 'swing' },
   length: { keys: chars('l'), label: 'pattern length' },

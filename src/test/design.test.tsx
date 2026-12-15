@@ -90,7 +90,7 @@ test('the wave row says where sets are, in a narrow window too', (t) => {
   const wide = render(
     <Knobs sound={DEFAULT_SOUND} filter={0.3} width={78} />
   ).lastFrame()
-  t.regex(strip(wide), /sample \(K picks a set\)$/mv)
+  t.regex(strip(wide), /sample \(K picks a set\) {3}Shift\+A Default$/mv)
   const narrow = strip(
     render(<Knobs sound={DEFAULT_SOUND} filter={0.3} width={44} />).lastFrame()
   )

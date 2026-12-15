@@ -14,7 +14,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 - **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
 - **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
-- **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive
+- **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive, and five starter sounds to begin from
 - **Recording** that puts the notes you play on the step you heard
 - **Swing, tap tempo and a click**, on the same keys as the other apps
 - **WAV and MIDI export**, from inside the app or the command line
@@ -58,7 +58,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `Backspace`                   | Take back the last change                                  |
 | `\`                           | Clear the pattern (press twice)                            |
 | `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)    |
-| `A`                           | Saw, square or sample wave                                 |
+| `A` / `Shift+A`               | Saw, square or sample wave / next starter sound            |
 | `K`                           | Pick a sample set to play                                  |
 | `9`                           | Export the pattern as WAV and MIDI                         |
 | `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages) |
@@ -109,6 +109,18 @@ The five knobs shape one voice:
 - **Drive** pushes the voice into a soft clip.
 
 Hold a knob's key to sweep it while the pattern plays. The bars show where each knob sits, and the cutoff bar marks where the filter is right now as notes open it. The sound is saved with your patterns.
+
+`Shift+A` steps through five starter sounds, each a wave and a setting for every knob, to start from or to get back to:
+
+| Sound   | What it is                                                       |
+| ------- | ---------------------------------------------------------------- |
+| Default | The sound tBass starts with: a saw with some resonance and drive |
+| Sub     | A deep, round square wave with the filter nearly closed          |
+| Acid    | A saw with high resonance and a big envelope, to squelch         |
+| Pluck   | A short, bright attack that closes fast                          |
+| Square  | A hollow square wave, more open                                  |
+
+Once you turn a knob or change the wave, the sound is your own, and the next `Shift+A` goes back to Default. Your own sound waits after Square, so pressing on round brings it back until you quit. The starter in use shows beside the waves when the window is wide enough. A sample set you picked stays picked, for `A` to come back to.
 
 ### Sample sets
 

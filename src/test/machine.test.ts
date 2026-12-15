@@ -1,6 +1,13 @@
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
+import {
+  clampKnob,
+  DEFAULT_SOUND,
+  KNOBS,
+  STARTER_SOUNDS,
+  starterFor,
+} from '../sound.js'
 import { makeMachine, rms } from './helpers.js'
 
 const bankWith = (...lines: string[]) => {
@@ -376,4 +383,69 @@ test('the filter alone redraws the screen about 30 times a second', (t) => {
   // The 16 steps and about 30 filter moves a second, not every poll.
   t.true(draws >= 2 * 25)
   t.true(draws <= 2 * (34 + 8))
+})
+
+test('Shift+A steps through the starter sounds, Default first', (t) => {
+  const { machine, engine } = makeMachine(bankWith())
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+  const names: string[] = []
+  for (const _starter of STARTER_SOUNDS) {
+    machine.nextStarterSound()
+    names.push(starterFor(machine.bank.sound)?.name ?? 'none')
+  }
+
+  t.deepEqual(names, ['Sub', 'Acid', 'Pluck', 'Square', 'Default'])
+  machine.nextStarterSound()
+  t.is(machine.getState().message, 'Sound: Sub')
+  t.is(engine.voice.sound.wave, 'square')
+  t.is(engine.voice.sound.cutoff, 0.2)
+})
+
+test('a sound of your own goes to Default and comes back after Square', (t) => {
+  const { machine, changes } = makeMachine(bankWith())
+  machine.nextStarterSound()
+  machine.nextStarterSound()
+  machine.turnKnob('resonance', 0.1)
+  const own = machine.bank.sound
+  t.is(starterFor(own), undefined)
+  machine.nextStarterSound()
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+  t.deepEqual(machine.bank.sound, DEFAULT_SOUND)
+  t.regex(machine.getState().message ?? '', /yours comes back after Square/v)
+  for (let press = 0; press < 4; press++) {
+    machine.nextStarterSound()
+  }
+
+  t.is(starterFor(machine.bank.sound)?.name, 'Square')
+  machine.nextStarterSound()
+  t.deepEqual(machine.bank.sound, own)
+  t.is(machine.getState().message, 'Sound: your own again')
+  t.deepEqual(changes.at(-1)?.sound, own)
+  machine.nextStarterSound()
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+})
+
+test('a starter sound keeps the sample set picked', (t) => {
+  const sample = { set: 'voice', mode: 'pitched' } as const
+  const base = bankWith()
+  const { machine } = makeMachine({
+    ...base,
+    sound: { ...base.sound, wave: 'square', sample },
+  })
+  machine.nextStarterSound()
+  t.is(starterFor(machine.bank.sound)?.name, 'Default')
+  t.deepEqual(machine.bank.sound.sample, sample)
+})
+
+test('the starter sounds are in range and each its own', (t) => {
+  for (const { name, sound } of STARTER_SOUNDS) {
+    for (const knob of KNOBS) {
+      t.is(clampKnob(sound[knob]), sound[knob], `${name} ${knob}`)
+    }
+  }
+
+  t.is(new Set(STARTER_SOUNDS.map(({ name }) => name)).size, 5)
+  for (const { name, sound } of STARTER_SOUNDS) {
+    t.is(starterFor({ ...sound })?.name, name)
+  }
 })

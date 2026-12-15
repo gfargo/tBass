@@ -64,6 +64,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['O P', 'drive'],
       ['Shift', 'turn knobs further'],
       ['A', 'saw / square / sample'],
+      ['Shift+A', 'next starter sound'],
       ['K', 'pick a sample set'],
     ],
   ],

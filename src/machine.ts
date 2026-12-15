@@ -39,6 +39,8 @@ import {
   clampKnob,
   KNOB_INFO,
   knobText,
+  STARTER_SOUNDS,
+  starterFor,
   type Knob,
   type SampleMode,
   type Sound,
@@ -220,6 +222,11 @@ export class BassMachine {
   already sounding from the key, so the step stays quiet when it comes.
   */
   private skipOnce: { slot: number; index: number } | undefined
+  /**
+  The sound of your own that Shift+A stepped away from, to come back to
+  after the last starter sound.
+  */
+  private ownSound: Sound | undefined
 
   constructor(options: MachineOptions) {
     this.bankValue = options.bank
@@ -735,6 +742,39 @@ export class BassMachine {
       wave === 'sample' && this.source !== undefined
         ? `Wave: sample set "${this.source.name}"`
         : `Wave: ${wave}`
+    )
+  }
+
+  /**
+  The next starter sound. From a sound of your own it goes to Default, and
+  after the last starter back to your own, so stepping round loses nothing.
+  The sample set picked last stays, for the sample wave to come back to.
+  */
+  nextStarterSound(): void {
+    const { sound } = this.bankValue
+    const starter = starterFor(sound)
+    const index = starter === undefined ? -1 : STARTER_SOUNDS.indexOf(starter)
+    if (starter === undefined) {
+      this.ownSound = sound
+    }
+
+    const own = this.ownSound
+    if (own !== undefined && index === STARTER_SOUNDS.length - 1) {
+      this.setSound(own)
+      this.say('Sound: your own again')
+      return
+    }
+
+    const next = STARTER_SOUNDS[(index + 1) % STARTER_SOUNDS.length]!
+    this.setSound({
+      ...next.sound,
+      ...(sound.sample !== undefined && { sample: sound.sample }),
+    })
+    const last = STARTER_SOUNDS.at(-1)!.name
+    this.say(
+      starter === undefined
+        ? `Sound: ${next.name} (yours comes back after ${last})`
+        : `Sound: ${next.name}`
     )
   }
 
