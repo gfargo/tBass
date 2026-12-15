@@ -29,6 +29,7 @@ import {
 import {
   listSampleSets,
   loadSampleSource,
+  loadSetPreview,
   sourceForSound,
   sourcePlays,
   sourceText,
@@ -237,6 +238,11 @@ export class BassMachine {
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
   private warmTimer: ReturnType<typeof setTimeout> | undefined
+  /**
+  Counts the previews asked for, so one that loads after the next was asked
+  for stays quiet.
+  */
+  private previewsAsked = 0
   /**
   A step a note was just recorded on before it was reached: the note is
   already sounding from the key, so the step stays quiet when it comes.
@@ -945,6 +951,42 @@ export class BassMachine {
   }
 
   /**
+  Play a short piece of the set `name` once, in place of the one still
+  sounding, so a set is heard before it's picked. It loads without holding
+  up the screen and is dropped when another was asked for meanwhile. A set
+  that can't be read stays silent.
+  */
+  previewSampleSet(name: string): void {
+    const asked = ++this.previewsAsked
+    this.engine.stopPreview()
+    void this.playPreview(name, asked)
+  }
+
+  /**
+  Stop the preview sounding, and any still loading.
+  */
+  stopPreview(): void {
+    this.previewsAsked++
+    this.engine.stopPreview()
+  }
+
+  private async playPreview(name: string, asked: number): Promise<void> {
+    let sound: Float32Array
+    try {
+      sound = await loadSetPreview(name, {
+        directory: this.sampleFolder,
+        sampleRate: this.engine.sampleRate,
+      })
+    } catch {
+      return
+    }
+
+    if (asked === this.previewsAsked) {
+      this.engine.preview(sound, this.output.playFrame())
+    }
+  }
+
+  /**
   Play the set `name` from the slices folder with the sample wave. Says why
   and changes nothing when it can't be loaded.
   */
@@ -1140,6 +1182,7 @@ export class BassMachine {
 
     this.sync?.close()
     this.sync = undefined
+    this.stopPreview()
     this.engine.stop()
     this.listeners.clear()
   }
