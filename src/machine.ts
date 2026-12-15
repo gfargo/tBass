@@ -66,6 +66,10 @@ export type MachineState = {
   */
   readonly countingIn: number | undefined
   /**
+  Step entry: while stopped, note keys write at the cursor.
+  */
+  readonly stepEntry: boolean
+  /**
   The step being heard, while playing.
   */
   readonly step: number | undefined
@@ -108,11 +112,26 @@ export type MachineState = {
     | undefined
 }
 
-type Recorded = {
-  readonly pattern: number
-  readonly index: number
-  readonly before: Step
-}
+/**
+A change Backspace can take back: one step, or a whole pattern as it was
+before a change to all of it (a clear, a copy over it, a transpose, a
+turn or a new length).
+*/
+type Recorded =
+  | {
+      readonly pattern: number
+      readonly index: number
+      readonly before: Step
+    }
+  | {
+      readonly pattern: number
+      readonly whole: Pattern
+      readonly cursor: number
+      /**
+      What was done, to follow "Took back".
+      */
+      readonly what: string
+    }
 
 export type MachineOptions = {
   readonly bank: Bank
@@ -171,6 +190,7 @@ export class BassMachine {
   readonly output: AudioOutput
   private bankValue: Bank
   private recordingValue = false
+  private stepEntryValue = false
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
   private queuedValue: number | undefined
@@ -311,6 +331,8 @@ export class BassMachine {
 
     const start = this.sync?.startFrame() ?? this.output.playFrame()
     this.skipOnce = undefined
+    // Playing, notes are heard or recorded, never written at the cursor.
+    this.stepEntryValue = false
     this.engine.start(start, 0, countIn * STEPS_PER_BAR)
     this.changed()
   }
@@ -345,14 +367,14 @@ export class BassMachine {
     }
 
     if (this.playing) {
-      this.say('Recording: notes you play land on the step you hear')
+      this.say('Recording: notes land on the step you hear')
       return
     }
 
     this.play({ countIn: this.countInBars })
     this.say(
       this.countInBars === 0
-        ? 'Recording: notes you play land on the step you hear'
+        ? 'Recording: notes land on the step you hear'
         : `Recording after ${this.countInBars === 1 ? 'a bar' : `${this.countInBars} bars`} of clicks`
     )
   }
@@ -462,10 +484,13 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(slot, `the copy over pattern ${slot + 1}`)
     const patterns = [...this.bankValue.patterns]
     patterns[slot] = this.pattern
     this.update({ ...this.bankValue, patterns })
-    this.say(`Copied pattern ${this.bankValue.current + 1} to ${slot + 1}`)
+    this.say(
+      `Copied pattern ${this.bankValue.current + 1} to ${slot + 1}${this.takeBackHint}`
+    )
     this.selectPattern(slot)
   }
 
@@ -538,12 +563,14 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(this.bankValue.current, 'the length change')
     this.replacePattern({ ...this.pattern, length })
     this.cursorValue = Math.min(this.cursorValue, length - 1)
-    this.say(`Pattern length ${length} steps`)
+    this.say(`Pattern length ${length} ${length === 1 ? 'step' : 'steps'}`)
   }
 
   rotate(by: number): void {
+    this.rememberPattern(this.bankValue.current, 'turning the pattern')
     this.replacePattern(rotate(this.pattern, by))
     this.cursorValue =
       (this.cursorValue + by + this.pattern.length) % this.pattern.length
@@ -562,13 +589,38 @@ export class BassMachine {
       return
     }
 
+    this.rememberPattern(this.bankValue.current, 'the transpose')
     this.replacePattern(after)
   }
 
   clearPattern(): void {
+    const slot = this.bankValue.current
+    this.rememberPattern(slot, `clearing pattern ${slot + 1}`)
     this.replacePattern(emptyPattern(this.pattern.length))
-    this.history.forget((item) => item.pattern === this.bankValue.current)
-    this.say(`Cleared pattern ${this.bankValue.current + 1}`)
+    this.say(`Cleared pattern ${slot + 1}${this.takeBackHint}`)
+  }
+
+  /**
+  Step entry on or off. While it's on and the line is stopped, each note
+  key writes its note at the cursor and moves on. Starting the line ends
+  it.
+  */
+  toggleStepEntry(): void {
+    if (this.playing) {
+      this.say('Step entry works while stopped: Space stops the line')
+      return
+    }
+
+    this.stepEntryValue = !this.stepEntryValue
+    this.say(
+      this.stepEntryValue
+        ? "Step entry: notes go in at the cursor. ' ends it"
+        : 'Step entry off: notes only play'
+    )
+  }
+
+  get stepEntry(): boolean {
+    return this.stepEntryValue
   }
 
   changeOctave(by: number): void {
@@ -587,9 +639,9 @@ export class BassMachine {
   }
 
   /**
-  A note key went down. Recording, it lands on the step heard; stopped, it
-  goes in at the cursor and the cursor moves on; playing without
-  recording, it is only heard.
+  A note key went down. Recording, it lands on the step heard; stopped with
+  step entry on, it goes in at the cursor and the cursor moves on;
+  otherwise it is only heard, as in tPiano, tDrums and tBand.
   */
   noteDown(note: number, accent: boolean): void {
     this.engine.noteDown(note, accent, this.output.playFrame())
@@ -606,13 +658,17 @@ export class BassMachine {
       return
     }
 
-    if (this.playing) {
+    if (this.playing || !this.stepEntryValue) {
       return
     }
 
-    this.writeNote(this.cursorValue, note, accent)
-    this.cursorValue = (this.cursorValue + 1) % this.pattern.length
-    this.changed()
+    // A step's slide stays: it's its own key, and Shift gives the accent.
+    const index = this.cursorValue
+    this.writeNote(index, note, accent, this.pattern.steps[index]!.slide)
+    this.cursorValue = (index + 1) % this.pattern.length
+    this.say(
+      `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, Backspace takes back`
+    )
   }
 
   noteUp(note: number): void {
@@ -620,12 +676,25 @@ export class BassMachine {
   }
 
   /**
-  Take back the last note written, newest first.
+  Take back the last change, newest first: a step, or a change to a whole
+  pattern.
   */
   takeBack(): void {
     const last = this.history.takeBack()
     if (last === undefined) {
       this.say('Nothing to take back')
+      return
+    }
+
+    if ('whole' in last) {
+      const patterns = [...this.bankValue.patterns]
+      patterns[last.pattern] = last.whole
+      this.update({ ...this.bankValue, patterns })
+      if (last.pattern === this.bankValue.current) {
+        this.cursorValue = Math.min(last.cursor, this.pattern.length - 1)
+      }
+
+      this.say(`Took back ${last.what}`)
       return
     }
 
@@ -960,7 +1029,12 @@ export class BassMachine {
     return best
   }
 
-  private writeNote(index: number, note: number, accent: boolean): void {
+  private writeNote(
+    index: number,
+    note: number,
+    accent: boolean,
+    slide = false
+  ): void {
     if (index >= MAX_STEPS) {
       return
     }
@@ -968,7 +1042,7 @@ export class BassMachine {
     const before = this.pattern.steps[index]!
     this.history.add({ pattern: this.bankValue.current, index, before })
     this.replacePattern(
-      setStep(this.pattern, index, { on: true, note, accent, slide: false })
+      setStep(this.pattern, index, { on: true, note, accent, slide })
     )
   }
 
@@ -986,6 +1060,27 @@ export class BassMachine {
     const frame = this.output.playFrame()
     this.engine.noteDown(note, accent, frame)
     this.engine.noteUp(note, frame + this.engine.stepFrames)
+  }
+
+  /**
+  How to take a change back, to end the line that reports it: nothing when
+  `--undo 0` keeps no history.
+  */
+  private get takeBackHint(): string {
+    return this.history.budget > 0 ? ', Backspace takes back' : ''
+  }
+
+  /**
+  Keep pattern `slot` as it is now, for Backspace to bring back after a
+  change to all of it.
+  */
+  private rememberPattern(slot: number, what: string): void {
+    this.history.add({
+      pattern: slot,
+      whole: this.bankValue.patterns[slot]!,
+      cursor: this.cursorValue,
+      what,
+    })
   }
 
   private replacePattern(pattern: Pattern): void {
@@ -1006,6 +1101,7 @@ export class BassMachine {
       playing: this.playing,
       recording: this.recordingValue,
       countingIn: this.countingIn(),
+      stepEntry: this.stepEntryValue,
       step: this.heardStep(),
       cursor: this.cursorValue,
       octave: this.octaveValue,

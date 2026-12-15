@@ -59,8 +59,10 @@ export default function Picker({
     index,
     Math.max(1, height - PICKER_LINES)
   )
+  // Names get up to 24 columns, but leave the description about 26.
   const nameWidth = Math.min(
     24,
+    Math.max(10, width - 32),
     Math.max(...sets.map((set) => set.name.length), 4)
   )
   return (
@@ -70,6 +72,8 @@ export default function Picker({
           Sample sets
         </Text>
         <Text dimColor>
+          {'  '}
+          {index + 1}/{sets.length}
           {'  '}
           {folder}
         </Text>

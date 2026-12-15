@@ -3,9 +3,19 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank, line } from '../bank.js'
 import { DEFAULT_SOUND } from '../sound.js'
-import App, { helpFooter, screenLayout, stepText } from '../ui/app.js'
+import App, {
+  helpFooter,
+  screenLayout,
+  stepEntryFooter,
+  stepText,
+} from '../ui/app.js'
 import { pickerWindow } from '../ui/picker.js'
-import { cellText, contourLines, rowWidth } from '../ui/grid.js'
+import Grid, {
+  cellText,
+  contourLines,
+  hiddenText,
+  rowWidth,
+} from '../ui/grid.js'
 import { knobBar } from '../ui/knobs.js'
 import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
 
@@ -73,7 +83,61 @@ test('the layout drops the contour, then gaps, then pages the steps', (t) => {
   t.like(screenLayout({ ...base, height: 14 }), { contour: false, gaps: false })
   const paged = screenLayout({ length: 32, perRow: 8, focus: 20, height: 20 })
   t.deepEqual(paged, { gaps: false, contour: false, first: 0, count: 24 })
-  t.is(screenLayout({ length: 32, perRow: 8, focus: 26, height: 20 }).first, 24)
+})
+
+test('a small window fills the rows that fit around the step in focus', (t) => {
+  const base = { length: 32, perRow: 8, height: 20 }
+  // Three rows of eight fit: the last page is filled from the rows before.
+  t.like(screenLayout({ ...base, focus: 29 }), { first: 8, count: 24 })
+  t.like(screenLayout({ ...base, focus: 24 }), { first: 8, count: 24 })
+  t.like(screenLayout({ ...base, focus: 23 }), { first: 0, count: 24 })
+  // Two rows fit: pages of two rows.
+  t.like(screenLayout({ ...base, height: 17, focus: 17 }), {
+    first: 16,
+    count: 16,
+  })
+})
+
+test('the grid says which steps are out of sight', (t) => {
+  t.is(hiddenText(25, 32, '↓'), 'steps 25–32 ↓')
+  t.is(hiddenText(1, 8, '↑', 9), '1–8 ↑')
+  t.is(hiddenText(32, 32, '↓'), 'step 32 ↓')
+  const pattern = { ...line('c2 d2 e2 f2'), length: 32 }
+  const frame = (first: number) =>
+    strip(
+      render(
+        <Grid
+          pattern={pattern}
+          cursor={0}
+          playhead={undefined}
+          perRow={8}
+          first={first}
+          count={24}
+          width={58}
+        />
+      ).lastFrame()
+    )
+  const top = frame(0)
+  t.regex(top, /steps 25–32 ↓$/mv)
+  t.false(top.includes('↑'))
+  const bottom = frame(8)
+  t.regex(bottom.split('\n', 1)[0]!, /^9 .+steps 1–8 ↑$/v)
+  t.false(bottom.includes('↓'))
+  // Both markers start in the same column.
+  const middle = strip(
+    render(
+      <Grid
+        pattern={pattern}
+        cursor={0}
+        playhead={undefined}
+        perRow={8}
+        first={8}
+        count={16}
+        width={58}
+      />
+    ).lastFrame()
+  ).split('\n')
+  t.is(middle[0]!.indexOf('steps'), middle.at(-1)!.indexOf('steps'))
 })
 
 test('the contour rises with the notes', (t) => {
@@ -212,4 +276,25 @@ test('with the help open the footer says how to close it', async (t) => {
   t.regex(frame, /\? or Esc closes help/v)
   t.false(frame.includes('Ctrl+C quit'))
   app.unmount()
+})
+
+test('step entry shows in the header, the step line and the footer', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /■ stopped/v)
+  t.regex(strip(app.lastFrame()), /keys play C2–B2/v)
+  app.stdin.write("'")
+  await delay(20)
+  const frame = strip(app.lastFrame())
+  t.regex(frame, /■ step entry/v)
+  t.regex(frame, /keys write C2–B2/v)
+  t.regex(frame, /ZSXDC… write a step/v)
+  t.false(frame.includes('■ stopped'))
+  app.unmount()
+})
+
+test('the step entry footer fits narrow windows', (t) => {
+  t.is(stepEntryFooter(40), "ZSXDC… write  ' done  ? help")
+  t.true(stepEntryFooter(98).startsWith('ZSXDC… write a step'))
 })

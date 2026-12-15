@@ -32,7 +32,9 @@ test('the page line names Page Up and Page Down', (t) => {
   const help = render(<Help width={44} height={14} mode="estimated" />)
   const frame = help.lastFrame() ?? ''
   t.regex(frame, /PgDn more below \(page 1 of \d+\)/v)
-  t.notRegex(frame, /↓/v)
+  // The page line names the keys, not arrows (the notes may show arrows).
+  const pageLine = frame.split('\n').find((row) => row.includes('PgDn'))!
+  t.notRegex(pageLine, /↓/v)
   help.unmount()
 })
 

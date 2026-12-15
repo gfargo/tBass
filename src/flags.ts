@@ -16,6 +16,7 @@ export const FLAGS = {
   loops: { type: 'number', default: 1 },
   force: { type: 'boolean', default: false },
   sync: { type: 'boolean', default: false },
+  calibrate: { type: 'boolean', default: false },
 } as const
 
 /**

@@ -52,11 +52,11 @@ const cli = meow(
   `
   Usage
     $ tbass                    Play
-    $ tbass export [file]      Write the current pattern to a .wav or .mid file
+    $ tbass export [file]      Write a pattern to a .wav or .mid file
 
   Options
     --tempo, -t      Tempo in BPM
-    --pattern, -p    Pattern to start on, 1-${PATTERN_SLOTS}
+    --pattern, -p    Pattern to start on, or to export, 1-${PATTERN_SLOTS}
     --bank           Where patterns are saved (default: ${defaultBankPath()})
     --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
     --stream         Custom command that plays raw audio from stdin,
@@ -66,9 +66,17 @@ const cli = meow(
     --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
+    --calibrate      Measure how late your sound plays before you start: tap
+                     Space along to four bars of clicks, and the result is
+                     saved as your latency setting
     --loops          With export: how many times to play the pattern,
                      1-${MAX_LOOPS} (default 1)
     --force          With export: replace the file if it already exists
+
+  Writing a line
+    With the pattern stopped, move to a step with ← →, set its pitch with
+    ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
+    , accents it and ; slides it into the next note. Space plays the line.
 
   Sound
     tBass makes its own audio and streams it to a player on your PATH:
@@ -216,6 +224,10 @@ const writeExport = (
   return problem
 }
 
+if (cli.input[0] === 'export' && cli.flags.calibrate) {
+  fail('--calibrate goes with playing: tbass --calibrate')
+}
+
 if (cli.input[0] === 'export') {
   const file = path.resolve(
     cli.input[1] ?? `tbass-pattern-${bank.current + 1}-${timestamp()}.wav`
@@ -259,6 +271,19 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
     notices.push("Sync: couldn't reach the other apps; playing on its own")
     return undefined
   }
+}
+
+if (cli.flags.calibrate) {
+  const { calibrateLatency } = await import('./ui/calibrate.js')
+  const outcome = await calibrateLatency(defaultSettingsPath(), {
+    prefer: options.output,
+    streamCommand: options.stream,
+  })
+  if (outcome.quit) {
+    process.exit(0)
+  }
+
+  options.latency = outcome.latency ?? options.latency
 }
 
 const engine = new BassEngine(
