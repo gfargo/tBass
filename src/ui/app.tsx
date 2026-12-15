@@ -155,6 +155,7 @@ export default function App({
           </Box>
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
             <Grid
+              emptyText={emptyText(inner)}
               pattern={pattern}
               cursor={state.cursor}
               playhead={playhead}
@@ -451,6 +452,16 @@ const footerFor = (
   const keys =
     view === 'picker' ? pickerFooter(inner) : helpFooter(undefined, inner)
   return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
+}
+
+/**
+What the grid says under an empty pattern, shorter in a narrow window.
+Exported for tests.
+*/
+export const emptyText = (inner: number): string => {
+  const short = 'Type notes with Z–M, or Enter to record.'
+  const long = `Empty pattern: ${short.charAt(0).toLowerCase()}${short.slice(1)}`
+  return long.length <= inner ? long : short
 }
 
 /**

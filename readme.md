@@ -83,6 +83,8 @@ Each step shows its note, with `!` under it for an accent and `~` for a slide. A
 
 Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow. Each step's block sits under its cell in the grid, and a slide joins its note to the next one. When the grid takes more than one row, the strip is one column a step, with a space between beats.
 
+An empty pattern says so under its first row: type notes with `Z`–`M` while it's stopped, and each one goes in at the cursor, or press `Enter` to record.
+
 ### Recording
 
 Press `Enter` to record, then `Space` to play. The header shows `● REC`, dim until the pattern plays. Notes you play land on the step you heard them on, with your accents. `Backspace` takes back the last change, recorded or typed, up to the last 50 (`--undo` changes how many).
@@ -127,7 +129,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
---calibrate      Measure how late your sound plays before you start, and save it as your latency
+--calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and the result is saved as your latency setting
 --loops          With export: how many times to play the pattern, 1-64 (default 1)
 --force          With export: replace the file if it already exists
 ```

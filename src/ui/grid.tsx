@@ -2,6 +2,7 @@ import React, { memo } from 'react'
 import { Box, Text } from '@gfargo/tsoundkit/ink'
 import { noColor } from '@gfargo/tsoundkit/terminal'
 import {
+  isEmpty,
   noteName,
   noteRange,
   STEPS_PER_BAR,
@@ -47,6 +48,10 @@ export const cellText = (step: Step): string =>
 
 export type GridProps = {
   readonly pattern: Pattern
+  /**
+  What to say under the first row when every step is a rest.
+  */
+  readonly emptyText?: string
   readonly cursor: number
   /**
   The step being heard, while the pattern on screen plays.
@@ -91,6 +96,7 @@ not each time the filter marker moves.
 */
 function Grid({
   pattern,
+  emptyText,
   cursor,
   playhead,
   perRow,
@@ -98,6 +104,7 @@ function Grid({
   count = pattern.length,
   width,
 }: GridProps) {
+  const empty = emptyText !== undefined && isEmpty(pattern)
   const rows: number[][] = []
   const end = Math.min(pattern.length, first + count)
   for (let start = first; start < end; start += perRow) {
@@ -152,32 +159,38 @@ function Grid({
               />
             ))}
           </Text>
-          <Text>
-            {row.map((index) => {
-              const step = pattern.steps[index]!
-              return (
-                <Text key={index}>
-                  <Text bold color={COLORS.accent}>
-                    {` ${marks(step)[0]!}`}
+          {empty && rowIndex === 0 ? (
+            <Text dimColor wrap="truncate-end">
+              {emptyText}
+            </Text>
+          ) : (
+            <Text>
+              {row.map((index) => {
+                const step = pattern.steps[index]!
+                return (
+                  <Text key={index}>
+                    <Text bold color={COLORS.accent}>
+                      {` ${marks(step)[0]!}`}
+                    </Text>
+                    <Text bold color={COLORS.slide}>
+                      {marks(step)[1]!}
+                    </Text>
+                    <Text> </Text>
+                    {gap(index, row)}
                   </Text>
-                  <Text bold color={COLORS.slide}>
-                    {marks(step)[1]!}
-                  </Text>
-                  <Text> </Text>
-                  {gap(index, row)}
+                )
+              })}
+              {below !== undefined && rowIndex === rows.length - 1 ? (
+                <Text dimColor>
+                  {pad(
+                    row.length * CELL_WIDTH +
+                      row.filter((index) => gap(index, row) !== '').length
+                  )}
+                  {below}
                 </Text>
-              )
-            })}
-            {below !== undefined && rowIndex === rows.length - 1 ? (
-              <Text dimColor>
-                {pad(
-                  row.length * CELL_WIDTH +
-                    row.filter((index) => gap(index, row) !== '').length
-                )}
-                {below}
-              </Text>
-            ) : null}
-          </Text>
+              ) : null}
+            </Text>
+          )}
         </Box>
       ))}
     </Box>
