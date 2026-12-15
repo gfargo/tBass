@@ -51,11 +51,11 @@ const cli = meow(
   `
   Usage
     $ tbass                    Play
-    $ tbass export [file]      Write the current pattern to a .wav or .mid file
+    $ tbass export [file]      Write a pattern to a .wav or .mid file
 
   Options
     --tempo, -t      Tempo in BPM
-    --pattern, -p    Pattern to start on, 1-${PATTERN_SLOTS}
+    --pattern, -p    Pattern to start on, or to export, 1-${PATTERN_SLOTS}
     --bank           Where patterns are saved (default: ${defaultBankPath()})
     --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
     --stream         Custom command that plays raw audio from stdin,
@@ -67,6 +67,11 @@ const cli = meow(
     --loops          With export: how many times to play the pattern,
                      1-${MAX_LOOPS} (default 1)
     --force          With export: replace the file if it already exists
+
+  Writing a line
+    With the pattern stopped, move to a step with ← →, set its pitch with
+    ↑ ↓ (or type a note with Z–M), then . turns it on or off, , accents
+    it and ; slides it into the next note. Space plays the line.
 
   Sound
     tBass makes its own audio and streams it to a player on your PATH:

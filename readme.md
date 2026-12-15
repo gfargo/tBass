@@ -1,4 +1,4 @@
-# tBass
+# tBass 🎸
 
 [![npm](https://img.shields.io/npm/v/@gfargo/tbass)](https://www.npmjs.com/package/@gfargo/tbass)
 [![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org)
@@ -67,6 +67,16 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
+### Writing a line
+
+With the pattern stopped:
+
+1. Clear it with `\` (press it twice), or pick an empty pattern with `1`–`4`.
+2. Move to a step with `←` `→` (`Shift`: a beat at a time).
+3. Set its pitch with `↑` `↓` (`Shift`: an octave). That turns the step on and plays the note. Or type a note with `Z`–`M`: it goes in at the cursor and the cursor moves on, so a line can be typed straight in.
+4. Press `.` to turn a step on or off, `,` to accent it and `;` to slide from it into the next note.
+5. Press `Space` to hear it, and turn the knobs while it plays.
+
 ### The grid
 
 Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
@@ -110,7 +120,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 
 ```text
 --tempo, -t      Tempo in BPM
---pattern, -p    Pattern to start on, 1-4
+--pattern, -p    Pattern to start on, or to export, 1-4
 --bank           Where patterns are saved
 --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
 --stream         Custom command that plays raw audio from stdin
@@ -151,6 +161,7 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 tbass export line.wav             # render the current pattern
 tbass export line.wav --loops 4   # play it four times
 tbass export line.mid             # a MIDI track for your DAW
+tbass export line.wav --pattern 2 # pattern 2 rather than the current one
 ```
 
 The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. `9` inside tBass writes both files next to where you started it, or in the `exportFolder` setting's folder, with a new name each time.
