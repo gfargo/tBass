@@ -71,7 +71,7 @@ The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](
 
 Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
 
-Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow.
+Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow. Each step's block sits under its cell in the grid, and a slide joins its note to the next one. When the grid takes more than one row, the strip is one column a step, with a space between beats.
 
 ### Recording
 
