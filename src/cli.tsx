@@ -64,6 +64,9 @@ const cli = meow(
     --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
+    --calibrate      Measure how late your sound plays before you start: tap
+                     Space along to four bars of clicks, and the result is
+                     saved as your latency setting
     --loops          With export: how many times to play the pattern,
                      1-${MAX_LOOPS} (default 1)
     --force          With export: replace the file if it already exists
@@ -212,6 +215,10 @@ const writeExport = (
   return problem
 }
 
+if (cli.input[0] === 'export' && cli.flags.calibrate) {
+  fail('--calibrate goes with playing: tbass --calibrate')
+}
+
 if (cli.input[0] === 'export') {
   const file = path.resolve(
     cli.input[1] ?? `tbass-pattern-${bank.current + 1}-${timestamp()}.wav`
@@ -255,6 +262,19 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
     notices.push("Sync: couldn't reach the other apps; playing on its own")
     return undefined
   }
+}
+
+if (cli.flags.calibrate) {
+  const { calibrateLatency } = await import('./ui/calibrate.js')
+  const outcome = await calibrateLatency(defaultSettingsPath(), {
+    prefer: options.output,
+    streamCommand: options.stream,
+  })
+  if (outcome.quit) {
+    process.exit(0)
+  }
+
+  options.latency = outcome.latency ?? options.latency
 }
 
 const engine = new BassEngine(
