@@ -127,6 +127,7 @@ export default function App({
   })
   const message = showNotice && notice !== undefined ? notice : state.message
   const cursorStep = pattern.steps[state.cursor]!
+  const stepEntryOn = state.stepEntry && !state.playing
 
   const help = {
     width: inner,
@@ -135,7 +136,7 @@ export default function App({
     syncText: machine.syncText(inner),
   }
   const footer = footerFor(
-    showHelp ? 'help' : picker === undefined ? 'main' : 'picker',
+    viewFor(showHelp, picker !== undefined, stepEntryOn),
     help
   )
 
@@ -172,7 +173,7 @@ export default function App({
                 cursorStep,
                 samplePlays(state, cursorStep.note)
               )}
-              {`   keys play ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
+              {`   keys ${stepEntryOn ? 'write' : 'play'} ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
             </Text>
           </Box>
           {layout.contour ? (
@@ -255,7 +256,9 @@ export const headerParts = (
     { text: 'tBass', bold: true, color: COLORS.brand },
     state.playing
       ? { text: '▶ playing', bold: true, color: COLORS.playhead }
-      : { text: '■ stopped' },
+      : state.stepEntry
+        ? { text: '■ step entry', bold: true, color: COLORS.accent }
+        : { text: '■ stopped' },
     {
       text: `${Math.round(bank.tempo * 10) / 10} BPM`,
       strong: `${Math.round(bank.tempo * 10) / 10}`,
@@ -436,21 +439,41 @@ export const pickerFooter = (inner: number): string => {
   return wide.length <= inner ? wide : '↑↓ set  Enter play  Esc close'
 }
 
+type View = 'main' | 'help' | 'picker' | 'step entry'
+
 /**
-The keys line for what's open: the help's, the picker's or the main keys,
-the last two with Ctrl+C where it fits.
+What the keys line is for: the help or the picker when open, else step
+entry while it's on, else the main keys.
 */
-const footerFor = (
-  view: 'main' | 'help' | 'picker',
-  help: HelpProps
-): string => {
+const viewFor = (help: boolean, picker: boolean, stepEntry: boolean): View =>
+  help ? 'help' : picker ? 'picker' : stepEntry ? 'step entry' : 'main'
+
+/**
+The keys line in step entry, in as much room as there is. Exported for
+tests.
+*/
+export const stepEntryFooter = (inner: number): string => {
+  const wide =
+    "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help"
+  return wide.length <= inner ? wide : "ZSXDC… write  ' done  ? help"
+}
+
+/**
+The keys line for what's open: the help's, the picker's, step entry's or
+the main keys, the last three with Ctrl+C where it fits.
+*/
+const footerFor = (view: View, help: HelpProps): string => {
   const inner = help.width
   if (view === 'help') {
     return helpFooter(helpLayout(help).pages.length, inner)
   }
 
   const keys =
-    view === 'picker' ? pickerFooter(inner) : helpFooter(undefined, inner)
+    view === 'picker'
+      ? pickerFooter(inner)
+      : view === 'step entry'
+        ? stepEntryFooter(inner)
+        : helpFooter(undefined, inner)
   return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
 }
 
@@ -459,8 +482,9 @@ What the grid says under an empty pattern, shorter in a narrow window.
 Exported for tests.
 */
 export const emptyText = (inner: number): string => {
-  const short = 'Type notes with Z–M, or Enter to record.'
-  const long = `Empty pattern: ${short.charAt(0).toLowerCase()}${short.slice(1)}`
+  const short = "Press ' and type notes, or Enter to record."
+  const long =
+    "Empty pattern: press ' and type notes with Z–M, or Enter to record."
   return long.length <= inner ? long : short
 }
 

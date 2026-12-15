@@ -59,6 +59,10 @@ export type MachineState = {
   readonly playing: boolean
   readonly recording: boolean
   /**
+  Step entry: while stopped, note keys write at the cursor.
+  */
+  readonly stepEntry: boolean
+  /**
   The step being heard, while playing.
   */
   readonly step: number | undefined
@@ -163,6 +167,7 @@ export class BassMachine {
   readonly output: AudioOutput
   private bankValue: Bank
   private recordingValue = false
+  private stepEntryValue = false
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
   private queuedValue: number | undefined
@@ -294,6 +299,8 @@ export class BassMachine {
 
     const start = this.sync?.startFrame() ?? this.output.playFrame()
     this.skipOnce = undefined
+    // Playing, notes are heard or recorded, never written at the cursor.
+    this.stepEntryValue = false
     this.engine.start(start)
     this.changed()
   }
@@ -526,6 +533,29 @@ export class BassMachine {
     this.say(`Cleared pattern ${slot + 1}${this.takeBackHint}`)
   }
 
+  /**
+  Step entry on or off. While it's on and the line is stopped, each note
+  key writes its note at the cursor and moves on. Starting the line ends
+  it.
+  */
+  toggleStepEntry(): void {
+    if (this.playing) {
+      this.say('Step entry works while stopped: Space stops the line')
+      return
+    }
+
+    this.stepEntryValue = !this.stepEntryValue
+    this.say(
+      this.stepEntryValue
+        ? "Step entry: notes go in at the cursor. ' ends it"
+        : 'Step entry off: notes only play'
+    )
+  }
+
+  get stepEntry(): boolean {
+    return this.stepEntryValue
+  }
+
   changeOctave(by: number): void {
     this.octaveValue = Math.min(
       MAX_OCTAVE,
@@ -542,9 +572,9 @@ export class BassMachine {
   }
 
   /**
-  A note key went down. Recording, it lands on the step heard; stopped, it
-  goes in at the cursor and the cursor moves on; playing without
-  recording, it is only heard.
+  A note key went down. Recording, it lands on the step heard; stopped with
+  step entry on, it goes in at the cursor and the cursor moves on;
+  otherwise it is only heard, as in tPiano, tDrums and tBand.
   */
   noteDown(note: number, accent: boolean): void {
     this.engine.noteDown(note, accent, this.output.playFrame())
@@ -561,13 +591,17 @@ export class BassMachine {
       return
     }
 
-    if (this.playing) {
+    if (this.playing || !this.stepEntryValue) {
       return
     }
 
-    this.writeNote(this.cursorValue, note, accent)
-    this.cursorValue = (this.cursorValue + 1) % this.pattern.length
-    this.changed()
+    // A step's slide stays: it's its own key, and Shift gives the accent.
+    const index = this.cursorValue
+    this.writeNote(index, note, accent, this.pattern.steps[index]!.slide)
+    this.cursorValue = (index + 1) % this.pattern.length
+    this.say(
+      `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, Backspace takes back`
+    )
   }
 
   noteUp(note: number): void {
@@ -918,7 +952,12 @@ export class BassMachine {
     return best
   }
 
-  private writeNote(index: number, note: number, accent: boolean): void {
+  private writeNote(
+    index: number,
+    note: number,
+    accent: boolean,
+    slide = false
+  ): void {
     if (index >= MAX_STEPS) {
       return
     }
@@ -926,7 +965,7 @@ export class BassMachine {
     const before = this.pattern.steps[index]!
     this.history.add({ pattern: this.bankValue.current, index, before })
     this.replacePattern(
-      setStep(this.pattern, index, { on: true, note, accent, slide: false })
+      setStep(this.pattern, index, { on: true, note, accent, slide })
     )
   }
 
@@ -984,6 +1023,7 @@ export class BassMachine {
       bank: this.bankValue,
       playing: this.playing,
       recording: this.recordingValue,
+      stepEntry: this.stepEntryValue,
       step: this.heardStep(),
       cursor: this.cursorValue,
       octave: this.octaveValue,

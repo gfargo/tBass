@@ -11,7 +11,7 @@ import {
   KNOBS,
   type SampleMode,
 } from '../sound.js'
-import { noteOffset, PICKER_KEY, sharedAction } from './keys.js'
+import { noteOffset, PICKER_KEY, sharedAction, STEP_ENTRY_KEY } from './keys.js'
 
 /**
 The press a question waits for: \ for clearing, or Shift and a number for
@@ -255,6 +255,11 @@ export class Controls {
 
       case ';': {
         machine.toggleSlide()
+        break
+      }
+
+      case STEP_ENTRY_KEY: {
+        machine.toggleStepEntry()
         break
       }
 

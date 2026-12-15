@@ -32,6 +32,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['[ ]', 'octave down / up'],
       shared('playStop'),
       shared('record'),
+      ["'", 'step entry on / off'],
       [`${keysFor('tempoDown')} ${keysFor('tempoUp')}`, 'tempo (Shift: ±5)'],
       shared('tapTempo'),
       [`F  ${keysFor('click')}`, 'swing, click'],

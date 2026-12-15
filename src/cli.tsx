@@ -73,8 +73,8 @@ const cli = meow(
 
   Writing a line
     With the pattern stopped, move to a step with ← →, set its pitch with
-    ↑ ↓ (or type a note with Z–M), then . turns it on or off, , accents
-    it and ; slides it into the next note. Space plays the line.
+    ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
+    , accents it and ; slides it into the next note. Space plays the line.
 
   Sound
     tBass makes its own audio and streams it to a player on your PATH:

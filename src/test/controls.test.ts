@@ -47,8 +47,21 @@ const setup = ({
   }
 }
 
-test('note keys write notes, Shift for an accent', (t) => {
+test("stopped, note keys only play until ' turns on step entry", (t) => {
   const { machine, controls } = setup()
+  controls.handle(press('z'))
+  controls.handle(press('z', { type: 'release' }))
+  t.false(machine.pattern.steps[0]!.on)
+  controls.handle(press("'"))
+  controls.handle(press("'", { type: 'repeat' }))
+  t.true(machine.stepEntry)
+  controls.handle(press("'"))
+  t.false(machine.stepEntry)
+})
+
+test('in step entry note keys write notes, Shift for an accent', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press("'"))
   controls.handle(press('z', { shift: true }))
   controls.handle(press('z', { type: 'release' }))
   controls.handle(press('g'))
@@ -103,6 +116,7 @@ test('number keys pick and copy patterns; brackets move the octave', (t) => {
   t.is(machine.bank.current, 3)
   controls.handle(press(']'))
   t.is(machine.keyNote(0), 48)
+  controls.handle(press("'"))
   controls.handle(press('z'))
   t.is(machine.pattern.steps[0]!.note, 48)
   controls.handle(press(']', { shift: true }))
@@ -141,6 +155,7 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
   const { machine, engine, controls, quits } = setup({
     sampleDirectory: directory,
   })
+  controls.handle(press("'"))
   controls.handle(press('k'))
   const picker = controls.getState().picker!
   t.deepEqual(

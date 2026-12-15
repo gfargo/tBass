@@ -14,9 +14,23 @@ const bankWith = (...lines: string[]) => {
   }
 }
 
-test('stopped, a note key writes at the cursor and moves on', (t) => {
+test('stopped, a note key only plays, as in the other apps', (t) => {
   const { machine, changes } = makeMachine(bankWith())
   machine.noteDown(40, true)
+  machine.noteUp(40)
+  t.true(machine.pattern.steps.every((step) => !step.on))
+  t.is(machine.getState().cursor, 0)
+  t.is(changes.length, 0)
+  t.false(machine.getState().stepEntry)
+})
+
+test('step entry writes at the cursor, moves on and says so', (t) => {
+  const { machine, changes } = makeMachine(bankWith())
+  machine.toggleStepEntry()
+  t.true(machine.getState().stepEntry)
+  t.regex(machine.getState().message ?? '', /notes go in at the cursor/v)
+  machine.noteDown(40, true)
+  t.is(machine.getState().message, 'E2 accent on step 1, Backspace takes back')
   machine.noteUp(40)
   machine.noteDown(43, false)
   const { steps } = machine.pattern
@@ -41,8 +55,34 @@ test('step, accent and slide toggle at the cursor', (t) => {
   t.false(machine.pattern.steps[5]!.on)
 })
 
+test('step entry keeps a slide and ends when the line plays', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.toggleSlide()
+  machine.toggleStepEntry()
+  machine.noteDown(38, false)
+  t.deepEqual(machine.pattern.steps[0], {
+    on: true,
+    note: 38,
+    accent: false,
+    slide: true,
+  })
+  t.is(machine.getState().message, 'D2 on step 1, Backspace takes back')
+  machine.play()
+  t.false(machine.getState().stepEntry)
+  machine.toggleStepEntry()
+  t.false(machine.getState().stepEntry)
+  t.regex(machine.getState().message ?? '', /works while stopped/v)
+  machine.stop()
+  machine.noteDown(40, false)
+  t.false(machine.pattern.steps[1]!.on)
+  machine.toggleStepEntry()
+  machine.toggleStepEntry()
+  t.is(machine.getState().message, 'Step entry off: notes only play')
+})
+
 test('backspace takes back changes, newest first', (t) => {
   const { machine } = makeMachine(bankWith())
+  machine.toggleStepEntry()
   machine.noteDown(36, false)
   machine.noteDown(38, false)
   machine.takeBack()
