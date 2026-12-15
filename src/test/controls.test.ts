@@ -215,7 +215,42 @@ test('\\ asks before it clears the pattern', (t) => {
   t.true(machine.pattern.steps[0]!.on)
   controls.handle(press('\\'))
   t.false(machine.pattern.steps[0]!.on)
-  t.is(machine.getState().message, 'Cleared pattern 1')
+  t.is(machine.getState().message, 'Cleared pattern 1, Backspace takes back')
+  controls.handle(press('', { name: 'backspace' }))
+  t.true(machine.pattern.steps[0]!.on)
+  t.is(machine.getState().message, 'Took back clearing pattern 1')
+})
+
+test('Shift and a number ask before copying over a pattern with notes', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('.'))
+  // Pattern 2 is empty: the copy goes at once.
+  controls.handle(press('2', { shift: true }))
+  t.is(machine.bank.current, 1)
+  t.true(machine.pattern.steps[0]!.on)
+  controls.handle(press('', { name: 'right' }))
+  controls.handle(press('.'))
+  controls.handle(press('1', { shift: true }))
+  t.is(machine.bank.current, 1)
+  t.false(machine.bank.patterns[0]!.steps[1]!.on)
+  t.is(machine.getState().message, 'Press Shift+1 again to copy over pattern 1')
+  // Another number, or a repeat, isn't the second press.
+  controls.handle(press('1', { shift: true, type: 'repeat' }))
+  controls.handle(press('3', { shift: true }))
+  t.is(machine.bank.current, 2)
+  t.false(machine.bank.patterns[0]!.steps[1]!.on)
+  controls.handle(press('2'))
+  controls.handle(press('1', { shift: true }))
+  controls.handle(press('1', { shift: true }))
+  t.is(machine.bank.current, 0)
+  t.true(machine.bank.patterns[0]!.steps[1]!.on)
+  t.is(
+    machine.getState().message,
+    'Copied pattern 2 to 1, Backspace takes back'
+  )
+  controls.handle(press('', { name: 'backspace' }))
+  t.false(machine.bank.patterns[0]!.steps[1]!.on)
+  t.is(machine.getState().message, 'Took back the copy over pattern 1')
 })
 
 test('another key between the two presses of \\ keeps the pattern', (t) => {

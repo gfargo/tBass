@@ -67,6 +67,8 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
+`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). Before `\` clears a pattern, or `Shift+1`–`4` copies over one with notes in it, the message line asks you to press the key again.
+
 ### The grid
 
 Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
