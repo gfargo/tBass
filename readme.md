@@ -127,6 +127,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
+--calibrate      Measure how late your sound plays before you start, and save it as your latency
 --loops          With export: how many times to play the pattern, 1-64 (default 1)
 --force          With export: replace the file if it already exists
 ```
@@ -149,7 +150,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | -------------- | ----------- | ----------------------------------------------------------------- |
 | `output`       | `--output`  | A player name, or `none`                                          |
 | `stream`       | `--stream`  | A command that plays raw audio from stdin                         |
-| `latency`      | `--latency` | Output latency in seconds                                         |
+| `latency`      | `--latency` | Output latency in seconds (`--calibrate` measures and saves it)   |
 | `undo`         | `--undo`    | Changes `Backspace` can take back, 0 to 1000                      |
 | `exportFolder` |             | Where the export key saves (the folder you started in unless set) |
 
@@ -198,7 +199,17 @@ To use another player, pass a command that reads raw 16-bit little-endian audio 
 tbass --stream "pacat --raw --format=s16le --rate={rate} --channels={channels}"
 ```
 
-If recorded notes land a little late, set your output's delay with `--latency 0.05`, or as `latency` in your [settings file](#settings).
+If recorded notes land a little late, measure your output's delay with `--calibrate` (below), or set it yourself with `--latency 0.05` or as `latency` in your [settings file](#settings).
+
+### Measuring the latency
+
+Every player takes a moment to play what it's sent, and tBass allows for that when it places the notes you record. Its guess for each player is usually close, but Bluetooth headphones and some sound setups play later, so notes you play in time can land on the step after. To measure your own setup, start tBass with `--calibrate`:
+
+```bash
+tbass --calibrate
+```
+
+It plays four bars of clicks at 90 BPM, about ten seconds. Find the beat during the first bar, then tap `Space` on each click of the other three. tBass shows how late your sound plays, saves it as `latency` in your settings file (keeping everything else there as it was), and starts as usual when you press `Enter`. If fewer than eight taps land near a click, or they're too uneven to trust, it says so and saves nothing; press `R` to try again. `Esc` skips the check and `Ctrl+C` quits. On later starts, a `--latency` typed on the command line still wins over the saved value.
 
 ## Development
 
