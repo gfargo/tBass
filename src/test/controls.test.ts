@@ -244,3 +244,17 @@ test('the export key says when it is still exporting', async (t) => {
   })
   t.is(machine.getState().message, 'done')
 })
+
+test('A changes the wave and Shift+A the starter sound', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('a'))
+  t.is(machine.bank.sound.wave, 'square')
+  t.is(machine.getState().message, 'Wave: square')
+  controls.handle(press('a', { shift: true }))
+  t.is(machine.bank.sound.wave, 'saw')
+  t.regex(machine.getState().message ?? '', /^Sound: Default/v)
+  controls.handle(press('a', { shift: true }))
+  t.is(machine.getState().message, 'Sound: Sub')
+  controls.handle(press('a', { shift: true, type: 'repeat' }))
+  t.is(machine.getState().message, 'Sound: Sub')
+})

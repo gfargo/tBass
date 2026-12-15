@@ -27,8 +27,8 @@ map. What tBass does differently, on purpose:
 - With the help open, only ? / Esc, Ctrl+Z, Ctrl+C and Page Up and Page
   Down do anything, so a key can't change the pattern out of sight. tDrums
   lets every key through.
-- Knobs on Q to P, the slide and accent marks and four patterns are tBass's
-  own.
+- Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
+  and accent marks and four patterns are tBass's own.
 */
 export const KEYS = keyMap({
   record: { label: 'record what you play' },
@@ -90,7 +90,8 @@ export const APP_KEYS: Record<string, ActionKeys> = {
     ),
     label: 'turn a knob',
   },
-  wave: { keys: chars('a'), label: 'saw / square / sample' },
+  wave: { keys: chars('a', false), label: 'saw / square / sample' },
+  starters: { keys: chars('a', true), label: 'next starter sound' },
   samples: { keys: chars(PICKER_KEY), label: 'pick a sample set' },
   swing: { keys: chars('f'), label: 'swing' },
   length: { keys: chars('l'), label: 'pattern length' },

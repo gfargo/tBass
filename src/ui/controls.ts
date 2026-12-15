@@ -266,7 +266,12 @@ export class Controls {
       }
 
       case 'a': {
-        machine.toggleWave()
+        if (press.shift) {
+          machine.nextStarterSound()
+        } else {
+          machine.toggleWave()
+        }
+
         break
       }
 

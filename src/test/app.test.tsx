@@ -6,7 +6,7 @@ import { DEFAULT_SOUND } from '../sound.js'
 import App, { helpFooter, screenLayout, stepText } from '../ui/app.js'
 import { pickerWindow } from '../ui/picker.js'
 import { cellText, contourLines, rowWidth } from '../ui/grid.js'
-import { knobBar } from '../ui/knobs.js'
+import Knobs, { knobBar } from '../ui/knobs.js'
 import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
 
 /**
@@ -181,4 +181,14 @@ test('with the help open the footer says how to close it', async (t) => {
   t.regex(frame, /\? or Esc closes help/v)
   t.false(frame.includes('Ctrl+C quit'))
   app.unmount()
+})
+
+test('the starter sound shows beside the waves when there is room', (t) => {
+  const knobs = (sound = DEFAULT_SOUND, width = 98) =>
+    strip(
+      render(<Knobs sound={sound} filter={0} width={width} />).lastFrame()
+    ).split('\n', 6)[5]!
+  t.regex(knobs(), /sample \(K picks a set\) {3}Shift\+A Default$/v)
+  t.regex(knobs({ ...DEFAULT_SOUND, resonance: 0.9 }), /Shift\+A your own$/v)
+  t.notRegex(knobs(DEFAULT_SOUND, 58), /Shift\+A/v)
 })

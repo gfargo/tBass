@@ -1,6 +1,13 @@
 import React from 'react'
 import { Box, Text } from '@gfargo/tsoundkit/ink'
-import { KNOB_INFO, KNOBS, knobText, type Knob, type Sound } from '../sound.js'
+import {
+  KNOB_INFO,
+  KNOBS,
+  knobText,
+  starterFor,
+  type Knob,
+  type Sound,
+} from '../sound.js'
 import { COLORS } from './theme.js'
 
 /**
@@ -52,6 +59,14 @@ also marks where the filter is right now, so a sweep shows as it plays.
 export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
   // Keys, name and value take 26 columns; the bar gets the rest.
   const bar = Math.max(8, Math.min(32, width - 27))
+  const sampleText =
+    sample === undefined
+      ? 'sample (K picks a set)'
+      : `sample "${sampleLabel(sample, width - 30)}"`
+  // The starter sound, after the waves where there's room for it.
+  const starter = `Shift+A ${starterFor(sound)?.name ?? 'your own'}`
+  const waves = 13 + 'saw / square / '.length + sampleText.length
+  const showStarter = waves + 3 + starter.length <= width
   return (
     <Box flexDirection="column">
       {KNOBS.map((knob) => (
@@ -77,12 +92,28 @@ export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
         </Text>
         <Text dimColor> / </Text>
         <Text bold={sound.wave === 'sample'} dimColor={sound.wave !== 'sample'}>
-          {sample === undefined
-            ? 'sample (K picks a set)'
-            : `sample "${sampleLabel(sample, width - 30)}"`}
+          {sampleText}
         </Text>
+        {showStarter ? <StarterName text={starter} /> : null}
       </Text>
     </Box>
+  )
+}
+
+/**
+The starter sound playing, as `Shift+A Acid`: the key that steps on, then
+the name, or "your own" for a sound turned away from every starter.
+*/
+function StarterName({ text }: { readonly text: string }) {
+  const name = text.slice('Shift+A '.length)
+  return (
+    <>
+      <Text>{' '.repeat(3)}</Text>
+      <Text bold color={COLORS.brand}>
+        Shift+A
+      </Text>
+      <Text dimColor={name === 'your own'}> {name}</Text>
+    </>
   )
 }
 
