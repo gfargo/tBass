@@ -27,6 +27,16 @@ const resize = (stdout: EventEmitter, columns: number, rows: number) => {
 const pagesIn = (frame: string): number =>
   Number(/page \d+ of (?<pages>\d+)/v.exec(frame)?.groups?.['pages'] ?? 1)
 
+test('the help names Ctrl+Y beside Backspace', (t) => {
+  const keys = HELP_SECTIONS.flatMap(([, rows]) => rows.map(([key]) => key))
+  const backspace = keys.indexOf('Backspace')
+  t.not(backspace, -1)
+  t.is(keys[backspace + 1], 'Ctrl+Y')
+  const help = render(<Help width={100} height={30} mode="estimated" />)
+  t.regex(help.lastFrame() ?? '', /Ctrl\+Y\s+bring back what was taken back/v)
+  help.unmount()
+})
+
 test('the page line names Page Up and Page Down', (t) => {
   t.deepEqual(HELP_PAGE_KEYS, ['PgUp', 'PgDn'])
   const help = render(<Help width={44} height={14} mode="estimated" />)

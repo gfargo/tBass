@@ -53,6 +53,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['< >', 'turn the pattern a step'],
       ['{ }', 'transpose a semitone'],
       shared('takeBackNote'),
+      shared('bringBack'),
       shared('clear'),
     ],
   ],

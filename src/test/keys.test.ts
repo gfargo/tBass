@@ -30,6 +30,19 @@ test('the shared keys do what they do in the other apps', (t) => {
   t.is(sharedAction(press('z')), undefined)
 })
 
+test('Ctrl+Y brings back; Y alone is still a knob key', (t) => {
+  const press = (ctrl: boolean) => ({
+    char: 'y',
+    name: undefined,
+    shift: false,
+    ctrl,
+    meta: false,
+    type: undefined,
+  })
+  t.is(sharedAction(press(true)), 'bringBack')
+  t.is(sharedAction(press(false)), undefined)
+})
+
 test('? and plain / open the help, as in tPiano and tDrums', (t) => {
   const press = (shift: boolean) => ({
     char: '/',

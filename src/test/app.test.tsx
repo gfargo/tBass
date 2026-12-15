@@ -57,7 +57,26 @@ test('keys typed reach the machine', async (t) => {
   t.is(machine.bank.tempo, 121)
   app.stdin.write('?')
   await delay(20)
-  t.regex(strip(app.lastFrame()), /cutoff down \/ up/v)
+  t.regex(strip(app.lastFrame()), /take back the last change/v)
+  app.unmount()
+})
+
+test('Ctrl+Y typed brings back what Backspace took back', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  const knob = machine.bank.sound.envMod
+  const { on } = machine.pattern.steps[0]!
+  await delay(20)
+  app.stdin.write('.')
+  await delay(20)
+  app.stdin.write('\u{7F}')
+  await delay(20)
+  t.is(machine.pattern.steps[0]!.on, on)
+  app.stdin.write('\u{19}')
+  await delay(20)
+  t.is(machine.pattern.steps[0]!.on, !on)
+  t.is(machine.bank.sound.envMod, knob)
+  t.regex(strip(app.lastFrame()), /Brought back step 1/v)
   app.unmount()
 })
 

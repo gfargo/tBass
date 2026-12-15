@@ -15,7 +15,9 @@ map. What tBass does differently, on purpose:
 
 - Backspace takes back the last change, typed or recorded, where the other
   apps take back the last note or hit. tBass has no layers, so
-  Shift+Backspace and Delete do nothing of their own.
+  Shift+Backspace and Delete do nothing of their own. Ctrl+Y brings back
+  what Backspace took back, change by change, as the other apps bring back
+  notes and hits.
 - There's no snap to a grid: every note is on a step already, so 8 is
   free.
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
@@ -41,6 +43,7 @@ export const KEYS = keyMap({
     label: 'take back the last change',
   },
   takeBackLayer: undefined,
+  bringBack: { label: 'bring back what was taken back' },
   clear: { label: 'clear the pattern (press twice)' },
   tempoDown: { label: 'tempo down (Shift: 5)' },
   tempoUp: { label: 'tempo up (Shift: 5)' },

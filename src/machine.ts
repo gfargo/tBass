@@ -125,22 +125,24 @@ export type MachineState = {
 }
 
 /**
-A change Backspace can take back: one step, or a whole pattern as it was
-before a change to all of it (a clear, a copy over it, a transpose, a
-turn or a new length).
+A change Backspace can take back and Ctrl+Y can bring back: one step, or a
+whole pattern as it was before a change to all of it (a clear, a copy over
+it, a transpose, a turn or a new length). Taking it back or bringing it back
+swaps what it holds with what is there now, so the same change goes either
+way.
 */
 type Recorded =
   | {
       readonly pattern: number
       readonly index: number
-      readonly before: Step
+      step: Step
     }
   | {
       readonly pattern: number
-      readonly whole: Pattern
-      readonly cursor: number
+      whole: Pattern
+      cursor: number
       /**
-      What was done, to follow "Took back".
+      What was done, to follow "Took back" and "Brought back".
       */
       readonly what: string
     }
@@ -849,30 +851,21 @@ export class BassMachine {
       return
     }
 
-    if ('whole' in last) {
-      const patterns = [...this.bankValue.patterns]
-      patterns[last.pattern] = last.whole
-      this.update({ ...this.bankValue, patterns })
-      if (last.pattern === this.bankValue.current) {
-        this.cursorValue = Math.min(last.cursor, this.pattern.length - 1)
-      }
+    this.say(`Took back ${this.swap(last)}`)
+  }
 
-      this.say(`Took back ${last.what}`)
+  /**
+  Bring back the change taken back last, and the one before it on the next
+  press. A new change ends that: what was taken back before it stays gone.
+  */
+  bringBack(): void {
+    const last = this.history.bringBack()
+    if (last === undefined) {
+      this.say('Nothing to bring back')
       return
     }
 
-    const patterns = [...this.bankValue.patterns]
-    patterns[last.pattern] = setStep(
-      patterns[last.pattern]!,
-      last.index,
-      last.before
-    )
-    this.update({ ...this.bankValue, patterns })
-    if (last.pattern === this.bankValue.current) {
-      this.cursorValue = Math.min(last.index, this.pattern.length - 1)
-    }
-
-    this.say(`Took back step ${last.index + 1}`)
+    this.say(`Brought back ${this.swap(last)}`)
   }
 
   // Sound
@@ -1272,16 +1265,16 @@ export class BassMachine {
       return
     }
 
-    const before = this.pattern.steps[index]!
-    this.history.add({ pattern: this.bankValue.current, index, before })
+    const step = this.pattern.steps[index]!
+    this.history.add({ pattern: this.bankValue.current, index, step })
     this.replacePattern(
       setStep(this.pattern, index, { on: true, note, accent, slide })
     )
   }
 
   private editStep(index: number, change: Partial<Step>): void {
-    const before = this.pattern.steps[index]!
-    this.history.add({ pattern: this.bankValue.current, index, before })
+    const step = this.pattern.steps[index]!
+    this.history.add({ pattern: this.bankValue.current, index, step })
     this.replacePattern(setStep(this.pattern, index, change))
   }
 
@@ -1304,7 +1297,7 @@ export class BassMachine {
   }
 
   /**
-  Keep pattern `slot` as it is now, for Backspace to bring back after a
+  Keep pattern `slot` as it is now, for Backspace to put back after a
   change to all of it.
   */
   private rememberPattern(slot: number, what: string): void {
@@ -1314,6 +1307,37 @@ export class BassMachine {
       cursor: this.cursorValue,
       what,
     })
+  }
+
+  /**
+  Put back what a change holds, keep what was there in its place for the
+  way back, and move the cursor to it. Returns what to say after "Took
+  back" or "Brought back".
+  */
+  private swap(change: Recorded): string {
+    const patterns = [...this.bankValue.patterns]
+    const now = patterns[change.pattern]!
+    let cursor: number
+    let what: string
+    if ('whole' in change) {
+      patterns[change.pattern] = change.whole
+      cursor = change.cursor
+      what = change.what
+      change.whole = now
+      change.cursor = this.cursorValue
+    } else {
+      patterns[change.pattern] = setStep(now, change.index, change.step)
+      cursor = change.index
+      what = `step ${change.index + 1}`
+      change.step = now.steps[change.index]!
+    }
+
+    this.update({ ...this.bankValue, patterns })
+    if (change.pattern === this.bankValue.current) {
+      this.cursorValue = Math.min(cursor, this.pattern.length - 1)
+    }
+
+    return what
   }
 
   private replacePattern(pattern: Pattern): void {
