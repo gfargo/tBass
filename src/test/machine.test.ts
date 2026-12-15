@@ -156,6 +156,53 @@ test('length, transpose and turning the pattern', (t) => {
   t.true(machine.pattern.steps.every((step) => !step.on))
 })
 
+test('Backspace takes back whole-pattern changes in order', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2 e2 f2'))
+  const start = machine.pattern
+  machine.toggleAccent()
+  machine.transpose(2)
+  machine.changeLength(2)
+  machine.setCursor(3)
+  machine.rotate(1)
+  t.is(machine.getState().cursor, 4)
+  machine.clearPattern()
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back clearing pattern 1')
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back turning the pattern')
+  t.is(machine.getState().cursor, 3)
+  t.is(machine.pattern.steps[0]!.note, 38)
+  machine.takeBack()
+  t.is(machine.pattern.length, 4)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back the transpose')
+  // The step from before the transpose comes back on its own.
+  t.is(machine.pattern.steps[0]!.note, 36)
+  t.true(machine.pattern.steps[0]!.accent)
+  machine.takeBack()
+  t.deepEqual(machine.pattern, start)
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
+})
+
+test('a copy over another pattern can be taken back', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
+  const second = machine.bank.patterns[1]
+  machine.copyPatternTo(1)
+  t.is(machine.bank.current, 1)
+  t.deepEqual(machine.pattern, machine.bank.patterns[0])
+  machine.takeBack()
+  t.is(machine.bank.patterns[1], second)
+})
+
+test('with --undo 0 nothing says Backspace takes back', (t) => {
+  const { machine } = makeMachine(bankWith('c2'), { undo: 0 })
+  machine.clearPattern()
+  t.is(machine.getState().message, 'Cleared pattern 1')
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
+})
+
 test('knobs turn within range and reach the voice', (t) => {
   const { machine, engine } = makeMachine(bankWith())
   machine.turnKnob('cutoff', 5)
