@@ -61,7 +61,9 @@ export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
   const bar = Math.max(8, Math.min(32, width - 27))
   const sampleText =
     sample === undefined
-      ? 'sample (K picks a set)'
+      ? width < 50
+        ? 'sample (K: sets)'
+        : 'sample (K picks a set)'
       : `sample "${sampleLabel(sample, width - 30)}"`
   // The starter sound, after the waves where there's room for it.
   const starter = `Shift+A ${starterFor(sound)?.name ?? 'your own'}`

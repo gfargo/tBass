@@ -12,9 +12,11 @@ export const FLAGS = {
   latency: { type: 'number' },
   // Left without a default, so the settings file can set it.
   undo: { type: 'number' },
+  countIn: { type: 'number' },
   loops: { type: 'number', default: 1 },
   force: { type: 'boolean', default: false },
   sync: { type: 'boolean', default: false },
+  calibrate: { type: 'boolean', default: false },
 } as const
 
 /**

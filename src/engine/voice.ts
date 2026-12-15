@@ -117,6 +117,12 @@ export class BassVoice {
   */
   private buffer: Float32Array | undefined
   private bufferNote = 0
+  /**
+  The gain and mode of the set the sound came from, so a note keeps its
+  level and playback when another set is picked as it rings.
+  */
+  private bufferGain = 1
+  private bufferKeys = false
   private position = 0
   private readonly smooth: Record<
     'cutoff' | 'resonance' | 'envMod' | 'drive',
@@ -226,6 +232,8 @@ export class BassVoice {
     this.buffer = this.sampling
       ? this.source!.instrument.soundFor(note)
       : undefined
+    this.bufferGain = this.source?.gain ?? 1
+    this.bufferKeys = this.source?.mode === 'keys'
   }
 
   /**
@@ -267,11 +275,10 @@ export class BassVoice {
 
     const fraction = this.position - at
     const value = buffer[at]! + (buffer[at + 1]! - buffer[at]!) * fraction
-    this.position +=
-      this.source!.mode === 'keys'
-        ? 1
-        : this.frequency / noteFrequency(this.bufferNote)
-    return value * this.source!.gain
+    this.position += this.bufferKeys
+      ? 1
+      : this.frequency / noteFrequency(this.bufferNote)
+    return value * this.bufferGain
   }
 
   /**

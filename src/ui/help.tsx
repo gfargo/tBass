@@ -32,6 +32,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['[ ]', 'octave down / up'],
       shared('playStop'),
       shared('record'),
+      ["'", 'step entry on / off'],
       [`${keysFor('tempoDown')} ${keysFor('tempoUp')}`, 'tempo (Shift: ±5)'],
       shared('tapTempo'),
       [`F  ${keysFor('click')}`, 'swing, click'],
@@ -92,15 +93,19 @@ export type HelpProps = {
   readonly syncText?: string
 }
 
-const NOTES = [
+/**
+The notes under the keys. Exported for tests.
+*/
+export const HELP_NOTES = [
+  'To write a line: ← → to a step, ↑ ↓ for its pitch, then . on or off, , accent and ; slide.',
   'Hold a knob key to sweep it while the pattern plays.',
   'A slide glides into the next note and holds the note under it.',
 ]
 
 const helpNotes = (syncText: string | undefined): string[] =>
   syncText === undefined
-    ? NOTES
-    : [...NOTES, `${syncText}; tempo changes reach every app`]
+    ? HELP_NOTES
+    : [...HELP_NOTES, `${syncText}; tempo changes reach every app`]
 
 /**
 How the help is laid out in this much room: its columns and pages.
