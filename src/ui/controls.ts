@@ -11,15 +11,25 @@ import {
   KNOBS,
   type SampleMode,
 } from '../sound.js'
-import { noteOffset, PICKER_KEY, sharedAction, STEP_ENTRY_KEY } from './keys.js'
+import {
+  noteOffset,
+  PICKER_KEY,
+  sharedAction,
+  SONG_KEYS,
+  STEP_ENTRY_KEY,
+} from './keys.js'
 
 /**
-The press a question waits for: \ for clearing, or Shift and a number for
-copying over that pattern.
+The press a question waits for: \ for clearing the pattern, ~ for
+clearing the song, or Shift and a number for copying over that pattern.
 */
 const askKey = (press: KeyPress): string | undefined => {
   if (sharedAction(press) === 'clear') {
     return 'clear'
+  }
+
+  if (press.char === SONG_KEYS.play && press.shift && !press.ctrl) {
+    return 'clearSong'
   }
 
   return press.shift && /^[1-4]$/v.test(press.char)
@@ -288,6 +298,26 @@ export class Controls {
         break
       }
 
+      case SONG_KEYS.add: {
+        if (press.shift) {
+          machine.removeFromSong()
+        } else {
+          machine.addToSong()
+        }
+
+        break
+      }
+
+      case SONG_KEYS.play: {
+        if (press.shift) {
+          this.clearSong()
+        } else {
+          machine.toggleSong()
+        }
+
+        break
+      }
+
       case 'a': {
         if (press.shift) {
           machine.nextStarterSound()
@@ -489,6 +519,22 @@ export class Controls {
         machine.clearPattern()
       }
     )
+  }
+
+  /**
+  ~ clears the song on its second press, as \ does the pattern.
+  */
+  private clearSong(): void {
+    const { machine } = this.options
+    if (machine.bank.song.length === 0) {
+      this.ask = undefined
+      machine.clearSong()
+      return
+    }
+
+    this.confirm('clearSong', 'Press ~ again to clear the song', () => {
+      machine.clearSong()
+    })
   }
 
   /**

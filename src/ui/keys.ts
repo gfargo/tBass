@@ -30,7 +30,8 @@ map. What tBass does differently, on purpose:
 - Note keys only play while stopped, as in the other apps. `'` turns on
   step entry, where they write at the cursor instead.
 - Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
-  and accent marks and four patterns are tBass's own.
+  and accent marks and four patterns are tBass's own. The song is on 6 and
+  ` (with Shift), where tDrums has J and K.
 */
 export const KEYS = keyMap({
   record: { label: 'record (counts in from a stop)' },
@@ -71,6 +72,15 @@ export const noteOffset = (char: string): number | undefined => {
 }
 
 /**
+The song's keys: 6 adds this pattern to it (Shift: takes the last one
+off), ` plays it (Shift: clears it). tDrums has its song on J and K, which
+tBass plays notes on and picks sample sets with. Every unshifted symbol
+key is taken (' is step entry), and 6 is free in the shared key map, next
+to the pattern numbers the song chains.
+*/
+export const SONG_KEYS = { add: '6', play: '`' } as const
+
+/**
 The key that opens and closes the sample set picker.
 */
 export const PICKER_KEY = 'k'
@@ -108,6 +118,14 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   slide: { keys: chars(';'), label: 'slide' },
   stepEntry: { keys: chars(STEP_ENTRY_KEY), label: 'step entry on / off' },
   rotate: { keys: chars(',.', true), label: 'turn the pattern' },
+  songAdd: {
+    keys: chars(SONG_KEYS.add),
+    label: 'add to the song (Shift: take the last off)',
+  },
+  songPlay: {
+    keys: chars(SONG_KEYS.play),
+    label: 'play the song (Shift: clear it)',
+  },
   move: {
     keys: [
       { name: 'up' },

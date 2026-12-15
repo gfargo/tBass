@@ -36,6 +36,8 @@ export const HELP_SECTIONS: ReadonlyArray<
       [`${keysFor('tempoDown')} ${keysFor('tempoUp')}`, 'tempo (Shift: ±5)'],
       shared('tapTempo'),
       [`F  ${keysFor('click')}`, 'swing, click'],
+      ['6  ^', 'song: add / take the last off'],
+      ['`  ~', 'play the song / clear it (twice)'],
     ],
   ],
   [

@@ -2,7 +2,9 @@ import { encodeWav } from '@gfargo/tsoundkit/wav'
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import {
+  chainNotes,
   EXPORT_RATE,
+  exportOrder,
   exportFormat,
   freeExportBase,
   midiNotes,
@@ -98,4 +100,42 @@ test('the WAV made a slice at a time is the same file, with pauses', async (t) =
   // Two and a half seconds of audio, rendered then encoded a fifth of a
   // second at a time.
   t.true(pauses > 20)
+})
+
+test('a song exports its patterns in order, then the loops', (t) => {
+  const base = createBank()
+  const bank = {
+    ...base,
+    patterns: [
+      line('c2 . . .'),
+      line('e2 . . . . . . .'),
+      ...base.patterns.slice(2),
+    ],
+    tempo: 120,
+    swing: 0.5,
+    song: [0, 1, 0],
+  }
+  t.deepEqual(
+    exportOrder(bank, { chain: bank.song, loops: 2 }).map(
+      (pattern) => pattern.length
+    ),
+    [4, 8, 4, 4, 8, 4]
+  )
+  const midi = readMidi(patternToMidi(bank, { chain: bank.song }))
+  t.deepEqual(
+    midi.notes.map((note) => note.note),
+    [36, 40, 36]
+  )
+  // The second C comes after four steps of C and eight of E.
+  t.is(midi.notes[2]!.tick, midi.ticksPerBeat * 3)
+  t.deepEqual(
+    chainNotes(exportOrder(bank, { chain: bank.song }), 0.5).map(
+      (note) => note.tick
+    ),
+    midi.notes.map((note) => note.tick)
+  )
+  // Sixteen steps at 120 BPM is two seconds, plus the tail.
+  const audio = renderPattern(bank, { chain: bank.song })
+  const seconds = audio.length / 2 / EXPORT_RATE
+  t.true(seconds > 2 && seconds < 3)
 })

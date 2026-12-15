@@ -72,3 +72,17 @@ test('a file that cannot be read is kept as a .bak copy', (t) => {
   t.is(fs.readFileSync(`${file}.bak`, 'utf8'), '{ not json')
   t.not(loaded.keepFile, true)
 })
+
+test('the song is saved with the patterns, and odd entries are dropped', (t) => {
+  const bank = { ...createBank(), song: [0, 0, 2, 3] }
+  t.deepEqual(parseBank(serializeBank(bank)).song, [0, 0, 2, 3])
+  t.deepEqual(parseBank(JSON.stringify({ version: 1 })).song, [])
+  const odd = parseBank(
+    JSON.stringify({ version: 1, song: [1, 'two', 4, -1, 1.5, 3] })
+  )
+  t.deepEqual(odd.song, [1, 3])
+  const long = parseBank(
+    JSON.stringify({ version: 1, song: Array.from({ length: 40 }, () => 1) })
+  )
+  t.is(long.song.length, 32)
+})
