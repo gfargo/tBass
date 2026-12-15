@@ -1,4 +1,4 @@
-# tBass
+# tBass 🎸
 
 [![npm](https://img.shields.io/npm/v/@gfargo/tbass)](https://www.npmjs.com/package/@gfargo/tbass)
 [![Node.js 22+](https://img.shields.io/badge/node-%3E%3D22-339933?logo=node.js&logoColor=white)](https://nodejs.org)
@@ -67,11 +67,21 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `-` `=`, `0`, `5`, `9`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. A few differ: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
+### Writing a line
+
+With the pattern stopped:
+
+1. Clear it with `\` (press it twice), or pick an empty pattern with `1`–`4`.
+2. Move to a step with `←` `→` (`Shift`: a beat at a time).
+3. Set its pitch with `↑` `↓` (`Shift`: an octave). That turns the step on and plays the note. Or type a note with `Z`–`M`: it goes in at the cursor and the cursor moves on, so a line can be typed straight in.
+4. Press `.` to turn a step on or off, `,` to accent it and `;` to slide from it into the next note.
+5. Press `Space` to hear it, and turn the knobs while it plays.
+
 ### The grid
 
-Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
+Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video. In a window too small for every step, the grid shows as many rows as fit around the cursor, or the playing step while it plays, and says which steps are out of sight, such as `steps 25–32 ↓`.
 
-Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow.
+Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow. Each step's block sits under its cell in the grid, and a slide joins its note to the next one. When the grid takes more than one row, the strip is one column a step, with a space between beats.
 
 An empty pattern says so under its first row: type notes with `Z`–`M` while it's stopped, and each one goes in at the cursor, or press `Enter` to record.
 
@@ -112,13 +122,14 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 
 ```text
 --tempo, -t      Tempo in BPM
---pattern, -p    Pattern to start on, 1-4
+--pattern, -p    Pattern to start on, or to export, 1-4
 --bank           Where patterns are saved
 --output         Sound output to use: pacat, aplay, sox, ffplay, ..., or none
 --stream         Custom command that plays raw audio from stdin
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
+--calibrate      Measure how late your sound plays before you start, and save it as your latency
 --loops          With export: how many times to play the pattern, 1-64 (default 1)
 --force          With export: replace the file if it already exists
 ```
@@ -141,7 +152,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | -------------- | ----------- | ----------------------------------------------------------------- |
 | `output`       | `--output`  | A player name, or `none`                                          |
 | `stream`       | `--stream`  | A command that plays raw audio from stdin                         |
-| `latency`      | `--latency` | Output latency in seconds                                         |
+| `latency`      | `--latency` | Output latency in seconds (`--calibrate` measures and saves it)   |
 | `undo`         | `--undo`    | Changes `Backspace` can take back, 0 to 1000                      |
 | `exportFolder` |             | Where the export key saves (the folder you started in unless set) |
 
@@ -153,6 +164,7 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 tbass export line.wav             # render the current pattern
 tbass export line.wav --loops 4   # play it four times
 tbass export line.mid             # a MIDI track for your DAW
+tbass export line.wav --pattern 2 # pattern 2 rather than the current one
 ```
 
 The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. `9` inside tBass writes both files next to where you started it, or in the `exportFolder` setting's folder, with a new name each time.
@@ -189,7 +201,17 @@ To use another player, pass a command that reads raw 16-bit little-endian audio 
 tbass --stream "pacat --raw --format=s16le --rate={rate} --channels={channels}"
 ```
 
-If recorded notes land a little late, set your output's delay with `--latency 0.05`, or as `latency` in your [settings file](#settings).
+If recorded notes land a little late, measure your output's delay with `--calibrate` (below), or set it yourself with `--latency 0.05` or as `latency` in your [settings file](#settings).
+
+### Measuring the latency
+
+Every player takes a moment to play what it's sent, and tBass allows for that when it places the notes you record. Its guess for each player is usually close, but Bluetooth headphones and some sound setups play later, so notes you play in time can land on the step after. To measure your own setup, start tBass with `--calibrate`:
+
+```bash
+tbass --calibrate
+```
+
+It plays four bars of clicks at 90 BPM, about ten seconds. Find the beat during the first bar, then tap `Space` on each click of the other three. tBass shows how late your sound plays, saves it as `latency` in your settings file (keeping everything else there as it was), and starts as usual when you press `Enter`. If fewer than eight taps land near a click, or they're too uneven to trust, it says so and saves nothing; press `R` to try again. `Esc` skips the check and `Ctrl+C` quits. On later starts, a `--latency` typed on the command line still wins over the saved value.
 
 ## Development
 
