@@ -176,7 +176,12 @@ export default function App({
           </Box>
           {layout.contour ? (
             <Box marginTop={1} flexShrink={0}>
-              <Contour pattern={pattern} playhead={playhead} height={3} />
+              <Contour
+                pattern={pattern}
+                playhead={playhead}
+                height={3}
+                wide={pattern.length <= perRow}
+              />
             </Box>
           ) : null}
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
