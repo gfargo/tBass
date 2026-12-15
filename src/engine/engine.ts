@@ -87,7 +87,19 @@ export class BassEngine {
   */
   private nextLine = 0
   private nextIndex = 0
+  /**
+  Steps since play started, below 0 while counting in.
+  */
   private nextCount = 0
+  /**
+  The step play started on, and the grid line it fell on, once reached.
+  */
+  private firstIndex = 0
+  private firstLine: number | undefined
+  /**
+  Steps of clicks before the pattern, when play started with a count-in.
+  */
+  private countInSteps = 0
   /**
   The voice is held over from a step that slides.
   */
@@ -154,15 +166,43 @@ export class BassEngine {
   }
 
   /**
-  Start the pattern from step 1 at `frame`.
+  Start the pattern from step 1 at `frame`, or with `countIn` steps of
+  clicks first: a click on each beat, louder on the first of the bar, then
+  the pattern on the next line. The count-in clicks with the click off too.
   */
-  start(frame = this.frame, index = 0): void {
+  start(frame = this.frame, index = 0, countIn = 0): void {
     this.playingValue = true
     this.nextLine = Math.max(frame, this.frame)
     this.nextIndex = index
-    this.nextCount = 0
+    this.firstIndex = index
+    this.firstLine = undefined
+    this.countInSteps = Math.max(0, Math.round(countIn))
+    this.nextCount = -this.countInSteps
     this.holding = false
     this.started.length = 0
+  }
+
+  /**
+  The steps of clicks play started with, 0 for none.
+  */
+  get countIn(): number {
+    return this.playingValue ? this.countInSteps : 0
+  }
+
+  /**
+  Where the first step of the pattern falls after a count-in, while no step
+  of it has started yet: its frame (unswung grid line) and its index.
+  */
+  get downbeat(): { frame: number; index: number } | undefined {
+    if (!this.playingValue || this.started.length > 0) {
+      return undefined
+    }
+
+    const frame =
+      this.nextCount <= 0
+        ? this.nextLine - this.nextCount * this.stepFrames
+        : this.firstLine
+    return frame === undefined ? undefined : { frame, index: this.firstIndex }
   }
 
   stop(): void {
@@ -189,8 +229,22 @@ export class BassEngine {
     const lines = Math.round((this.nextLine - frame) / step)
     this.nextLine = Math.max(this.frame, frame + lines * step)
     const inBar = ((lines % STEPS_PER_BAR) + STEPS_PER_BAR) % STEPS_PER_BAR
-    const off = inBar - (this.nextCount % STEPS_PER_BAR)
+    const position =
+      ((this.nextCount % STEPS_PER_BAR) + STEPS_PER_BAR) % STEPS_PER_BAR
+    const off = inBar - position
     if (off === 0) {
+      return
+    }
+
+    // Counting in, the count moves with the bar and the pattern waits for
+    // it, still counting in.
+    if (this.nextCount < 0) {
+      let count = this.nextCount + off
+      while (count >= 0) {
+        count -= STEPS_PER_BAR
+      }
+
+      this.nextCount = count
       return
     }
 
@@ -258,6 +312,11 @@ export class BassEngine {
   A grid line is reached: play its step, with swing on every second one.
   */
   private line(): void {
+    if (this.nextCount < 0) {
+      this.countLine()
+      return
+    }
+
     const pattern = this.pattern()
     if (this.nextIndex >= pattern.length) {
       this.nextIndex = 0
@@ -274,6 +333,11 @@ export class BassEngine {
     const at = this.nextLine
     const index = this.nextIndex
     const count = this.nextCount
+
+    if (count === 0) {
+      this.firstLine = at
+    }
+
     const swung =
       count % 2 === 1 ? at + (this.swing - 0.5) * 2 * this.stepFrames : at
     this.schedule(swung, () => {
@@ -288,6 +352,24 @@ export class BassEngine {
     this.nextLine += this.stepFrames
     this.nextCount++
     this.nextIndex = (index + 1) % Math.max(1, this.pattern().length)
+  }
+
+  /**
+  A grid line of the count-in: a click on each beat, and no step.
+  */
+  private countLine(): void {
+    const count = this.nextCount
+    if (count % STEPS_PER_BEAT === 0) {
+      const sound =
+        count % STEPS_PER_BAR === 0 ? this.clicks.high : this.clicks.low
+      this.clickVoices.push({
+        sound,
+        at: Math.round(this.nextLine) - this.blockStart,
+      })
+    }
+
+    this.nextLine += this.stepFrames
+    this.nextCount++
   }
 
   private playStep(index: number, count: number): void {

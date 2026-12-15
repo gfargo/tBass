@@ -33,10 +33,11 @@ import {
   timestamp,
 } from './export.js'
 import { FLAGS } from './flags.js'
-import { BassMachine } from './machine.js'
+import { BassMachine, DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import { sourceForSound, type SampleSource } from './samples.js'
 import {
+  countInProblem,
   defaultSettingsPath,
   latencyProblem,
   readSettings,
@@ -62,6 +63,7 @@ const cli = meow(
                      e.g. "pacat --raw --rate={rate} --channels={channels}"
     --latency        Output latency in seconds, to line up recorded notes
     --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
     --calibrate      Measure how late your sound plays before you start: tap
@@ -88,8 +90,8 @@ const cli = meow(
     (TSOUNDKIT_SLICES_DIR moves it). The set is saved with your sound.
 
   Settings
-    Defaults for --output, --stream, --latency and --undo can be kept in
-    ${defaultSettingsPath()}
+    Defaults for --output, --stream, --latency, --undo and --count-in
+    can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
     where the export key saves. Flags typed on the command line win.
 
@@ -144,6 +146,7 @@ const flagProblem =
     ? undefined
     : undoBudgetProblem(cli.flags.undo)) ??
   latencyProblem(cli.flags.latency) ??
+  countInProblem(cli.flags.countIn) ??
   outputNameProblem(cli.flags.output) ??
   commandProblem('--stream', cli.flags.stream)
 if (flagProblem !== undefined) {
@@ -160,6 +163,7 @@ const options = startOptions(settings, {
   stream: cli.flags.stream,
   latency: cli.flags.latency,
   undo: cli.flags.undo,
+  countIn: cli.flags.countIn,
 })
 
 const bankFile = path.resolve(cli.flags.bank ?? defaultBankPath())
@@ -320,6 +324,7 @@ const machine = new BassMachine({
   engine,
   output,
   undo: options.undo,
+  countIn: options.countIn,
   sync: link,
   onBankChange(next) {
     latestBank = next

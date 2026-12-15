@@ -215,6 +215,37 @@ test('REC shows after the tempo, as in tDrums', async (t) => {
   app.unmount()
 })
 
+test('the header counts the beats in before recording', async (t) => {
+  const { machine, advance } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  machine.toggleRecord()
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /120 BPM {2}● REC {2}count-in 4/v)
+  advance(1.6)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /count-in 1/v)
+  advance(0.5)
+  await delay(20)
+  t.false(strip(app.lastFrame()).includes('count-in'))
+  t.regex(strip(app.lastFrame()), /● REC/v)
+  app.unmount()
+})
+
+test('in a narrow window the count-in shows without REC, so it fits', async (t) => {
+  const { machine } = makeMachine({ ...createBank(), tempo: 120.5 })
+  const app = render(<App machine={machine} />)
+  // Ink's test output is 100 columns: draw the header at the floor's width.
+  const { stdout } = app
+  Object.defineProperty(stdout, 'columns', { value: 46 })
+  stdout.emit('resize')
+  machine.toggleRecord()
+  await delay(20)
+  const header = strip(app.lastFrame()).split('\n', 1)[0]!
+  t.regex(header, /120\.5 BPM {2}count-in 4/v)
+  t.false(header.includes('REC'))
+  app.unmount()
+})
+
 test('the header says when no player was found', async (t) => {
   const { machine, output } = makeMachine(createBank())
   t.is(machine.getState().sound, 'test')

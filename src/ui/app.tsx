@@ -263,10 +263,20 @@ export const headerParts = (
       text: `${Math.round(bank.tempo * 10) / 10} BPM`,
       strong: `${Math.round(bank.tempo * 10) / 10}`,
     },
+    // Counting in, REC is dim beside the beats left, and goes before the
+    // count-in so its number always fits.
     state.recording &&
-      (state.playing
-        ? { text: '● REC', bold: true, color: COLORS.record }
-        : { text: '● REC', dim: true }),
+      (state.countingIn === undefined
+        ? state.playing
+          ? { text: '● REC', bold: true, color: COLORS.record }
+          : { text: '● REC', dim: true }
+        : { text: '● REC', dim: true, drop: 3.5 }),
+    state.recording &&
+      state.countingIn !== undefined && {
+        text: `count-in ${state.countingIn}`,
+        bold: true,
+        color: COLORS.accent,
+      },
     state.click && { text: 'click', color: COLORS.accent, drop: 2 },
     swing === 50
       ? { text: 'swing 50%', dim: true, drop: 4 }
