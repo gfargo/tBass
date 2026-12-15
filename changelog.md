@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.4.0](https://github.com/gfargo/tBass/compare/v0.3.0...v0.4.0) (2026-12-15)
+
+
+### 🌟 New Features
+
+* chain patterns into a song ([5830f47](https://github.com/gfargo/tBass/commit/5830f4735ebc1361c4b0c9e205cc3254f8a2179e))
+* count in a bar before recording from a stop ([c7ee283](https://github.com/gfargo/tBass/commit/c7ee283a993011e2dd3e7629417163ccda0dddaf))
+* fit the header, picker and wave row to narrow windows ([876f61f](https://github.com/gfargo/tBass/commit/876f61f2343cca51913a6e185ebbef3835ac4b2b))
+* line the shape strip up with the grid ([0166402](https://github.com/gfargo/tBass/commit/0166402dce24b2255b0163569b6212036c242101))
+* measure the output latency with --calibrate ([b0d3d64](https://github.com/gfargo/tBass/commit/b0d3d64b0f1f5f3060fe4f858a3033d41573bbee))
+* say what to do on an empty pattern ([4fb0084](https://github.com/gfargo/tBass/commit/4fb00840f1be95fc8bff15f940ae0774cca00209))
+* show which steps are out of sight in a small window ([7df3329](https://github.com/gfargo/tBass/commit/7df33293fcf590616f056444f167ff7d19d61515))
+* starter sounds on Shift+A, with a way back to the default ([f0a2a34](https://github.com/gfargo/tBass/commit/f0a2a34bb100839c3d8eeb56af6b0cea030ab299))
+
+
+### 🐞 Bug Fixes
+
+* end a held note when its key is let go under the picker or help ([7e9d62c](https://github.com/gfargo/tBass/commit/7e9d62c01c04c0d7fba1d640efe4a69077e27c3a))
+* keep a ringing note at its own set's level when another is picked ([794357c](https://github.com/gfargo/tBass/commit/794357cacbc98a48dd4acc755ff4c7fa704ee334))
+* let a key go just before stop and its note still ends ([f817fd9](https://github.com/gfargo/tBass/commit/f817fd90d69ad982d214dbd879e9f7707a3d57ba))
+* let Backspace take back whole-pattern changes ([840d3c9](https://github.com/gfargo/tBass/commit/840d3c9ed0670bfece84ece8ca4bd8763a0968d0))
+* move song add off ' so step entry keeps it ([e36627c](https://github.com/gfargo/tBass/commit/e36627cd08a6d1874f87dc2a9681aa1ca5037ecb))
+* only play notes while stopped; ' turns on step entry ([704dd11](https://github.com/gfargo/tBass/commit/704dd11b14c068c762696756d93bf8144dee0f46))
+* pitch a set with no notes from the note it sounds at ([bd8874d](https://github.com/gfargo/tBass/commit/bd8874d90f111ecf1b22b07e78661ef6c897a6b3))
+* readme --calibrate line matches --help ([23ba64e](https://github.com/gfargo/tBass/commit/23ba64ebffa9bea31e4248d502e5f20896da8166))
+* say ' turns on step entry wherever typing notes is explained ([5bf5bc5](https://github.com/gfargo/tBass/commit/5bf5bc5d7614098ae613fd473cf29fcabfc93816))
+* song keys in the help's Play column so the help keeps its pages ([5536333](https://github.com/gfargo/tBass/commit/553633399f34f2a6362238313f889e22d8c30a87))
+
+
+### 📝 Documentation
+
+* make the package, readme and --help say the same things ([949321e](https://github.com/gfargo/tBass/commit/949321eb5d532add0c57d4af0c9246de20523747))
+* retake the screenshots ([b7ffad3](https://github.com/gfargo/tBass/commit/b7ffad3e3cd5bfcd261dd4836b2d519daf847f12))
+
+
+### ✅ Tests
+
+* count-in in the fitted header and --count-in in the readme check ([6645326](https://github.com/gfargo/tBass/commit/664532634334a519f893c737b950d45960ec3d6f))
+* the wave row check allows the starter sound after it ([bc65bdb](https://github.com/gfargo/tBass/commit/bc65bdb86a076d3dc85ba38535a7653fbc3f7df6))
+
 ## [0.3.0](https://github.com/gfargo/tBass/compare/v0.2.0...v0.3.0) (2026-12-14)
 
 
