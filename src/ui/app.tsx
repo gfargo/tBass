@@ -161,6 +161,7 @@ export default function App({
               perRow={perRow}
               first={layout.first}
               count={layout.count}
+              emptyText={emptyText(inner)}
             />
           </Box>
           <Box flexShrink={0}>
@@ -385,6 +386,16 @@ const footerFor = (
 
   const keys = view === 'picker' ? PICKER_FOOTER : helpFooter(undefined, inner)
   return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
+}
+
+/**
+What the grid says under an empty pattern, shorter in a narrow window.
+Exported for tests.
+*/
+export const emptyText = (inner: number): string => {
+  const short = 'Type notes with Z–M, or Enter to record.'
+  const long = `Empty pattern: ${short.charAt(0).toLowerCase()}${short.slice(1)}`
+  return long.length <= inner ? long : short
 }
 
 /**

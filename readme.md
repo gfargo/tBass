@@ -69,7 +69,7 @@ The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](
 
 ### The grid
 
-Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video.
+Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video. An empty pattern says so under its first row: type notes with `Z`–`M` while it's stopped, and each one goes in at the cursor, or press `Enter` to record.
 
 Under the grid, a strip draws the line's shape: how high each note is, with accents in yellow.
 
