@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import test from 'ava'
 import type { KeyPress } from '@gfargo/tsoundkit/keys'
 import { createBank } from '../bank.js'
@@ -147,7 +149,7 @@ test('the export key reports what it saved', async (t) => {
   t.is(machine.getState().message, 'exported')
 })
 
-test('K opens the sample set picker; Enter plays the set picked', (t) => {
+test('` opens the sample set picker; Enter plays the set picked', (t) => {
   const directory = sampleFolder()
   saveToneSet(directory, 'hits', [undefined], { kind: 'hits' })
   saveToneSet(directory, 'hum', [45])
@@ -156,7 +158,10 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
     sampleDirectory: directory,
   })
   controls.handle(press("'"))
+  // K opened it before; it does nothing now.
   controls.handle(press('k'))
+  t.is(controls.getState().picker, undefined)
+  controls.handle(press('`'))
   const picker = controls.getState().picker!
   t.deepEqual(
     picker.sets.map((set) => set.kind),
@@ -164,19 +169,27 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
   )
   t.is(picker.index, 0)
   t.is(picker.mode, 'pitched')
-  // Arrows pick a set and how it plays; note keys and Enter's recording
-  // don't reach the pattern while it's open.
+  t.is(picker.directory, directory)
+  // The arrows stop at the ends of the list, held or not; note keys and
+  // Enter's recording don't reach the pattern while it's open.
   controls.handle(press('', { name: 'up' }))
-  t.is(controls.getState().picker!.index, 2)
-  controls.handle(press('', { name: 'down', type: 'repeat' }))
   t.is(controls.getState().picker!.index, 0)
-  const row = picker.sets.findIndex((set) => set.name === 'row')
-  for (let at = 0; at < row; at++) {
-    controls.handle(press('', { name: 'down' }))
+  for (let at = 0; at < 4; at++) {
+    controls.handle(press('', { name: 'down', type: 'repeat' }))
   }
 
-  controls.handle(press('', { name: 'right' }))
+  t.is(controls.getState().picker!.index, 2)
+  const row = picker.sets.findIndex((set) => set.name === 'row')
+  while (controls.getState().picker!.index > row) {
+    controls.handle(press('', { name: 'up' }))
+  }
+
+  // Tab changes how the set plays, Shift+Tab back.
+  controls.handle(press('', { name: 'tab' }))
   t.is(controls.getState().picker!.mode, 'keys')
+  controls.handle(press('', { name: 'tab', shift: true }))
+  t.is(controls.getState().picker!.mode, 'pitched')
+  controls.handle(press('', { name: 'tab' }))
   controls.handle(press('z'))
   t.false(machine.pattern.steps[0]!.on)
   controls.handle(press('', { name: 'return' }))
@@ -186,23 +199,63 @@ test('K opens the sample set picker; Enter plays the set picked', (t) => {
   t.is(machine.bank.sound.wave, 'sample')
   t.is(engine.voice.source?.name, 'row')
   // Opened again, it starts on the set in use, as it plays.
-  controls.handle(press('k'))
+  controls.handle(press('`'))
   t.like(controls.getState().picker, { index: row, mode: 'keys' })
   controls.handle(press('', { name: 'escape' }))
   t.is(controls.getState().picker, undefined)
-  controls.handle(press('k'))
-  controls.handle(press('k'))
+  // ` closes it too, and a held ` doesn't open it again.
+  controls.handle(press('`'))
+  controls.handle(press('`'))
   t.is(controls.getState().picker, undefined)
-  controls.handle(press('k'))
+  controls.handle(press('`', { type: 'repeat' }))
+  t.is(controls.getState().picker, undefined)
+  controls.handle(press('`'))
   controls.handle(press('c', { ctrl: true }))
   t.is(quits(), 1)
+  controls.dispose()
+  machine.dispose()
+})
+
+test('a set that will not load is marked, and the picker stays open', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  saveToneSet(directory, 'broken', [40])
+  const { machine, controls } = setup({ sampleDirectory: directory })
+  controls.handle(press('`'))
+  const { sets } = controls.getState().picker!
+  const broken = sets.findIndex((set) => set.name === 'broken')
+  fs.writeFileSync(path.join(directory, 'broken', '01.wav'), 'not a wave')
+  while (controls.getState().picker!.index < broken) {
+    controls.handle(press('', { name: 'down' }))
+  }
+
+  while (controls.getState().picker!.index > broken) {
+    controls.handle(press('', { name: 'up' }))
+  }
+
+  controls.handle(press('', { name: 'return' }))
+  const picker = controls.getState().picker!
+  t.truthy(picker)
+  t.regex(picker.problems['broken'] ?? '', /\S/v)
+  t.is(machine.bank.sound.sample, undefined)
+  t.regex(
+    machine.getState().message ?? '',
+    /Couldn't load the sample set "broken"/v
+  )
+  // Another set still loads.
+  const hum = sets.findIndex((set) => set.name === 'hum')
+  controls.handle(press('', { name: hum < broken ? 'up' : 'down' }))
+  controls.handle(press('', { name: 'return' }))
+  t.is(controls.getState().picker, undefined)
+  t.deepEqual(machine.bank.sound.sample, { set: 'hum', mode: 'pitched' })
+  controls.dispose()
   machine.dispose()
 })
 
 test('a note key let go with the picker or the help open ends its note', (t) => {
   const directory = sampleFolder()
   saveToneSet(directory, 'hum', [45])
-  for (const open of [press('k'), press('/')]) {
+  for (const open of [press('`'), press('/')]) {
     const { machine, engine, output, controls } = setup({
       sampleDirectory: directory,
     })
@@ -223,12 +276,15 @@ test('a note key let go with the picker or the help open ends its note', (t) => 
   }
 })
 
-test('K with no sets saved says where it looked', (t) => {
+test('` with no sets saved shows where it looked', (t) => {
   const directory = sampleFolder()
-  const { machine, controls } = setup({ sampleDirectory: directory })
-  controls.handle(press('k'))
+  const { controls } = setup({ sampleDirectory: directory })
+  controls.handle(press('`'))
+  t.like(controls.getState().picker, { sets: [], directory })
+  // Enter has nothing to play, so it closes.
+  controls.handle(press('', { name: 'return' }))
   t.is(controls.getState().picker, undefined)
-  t.regex(machine.getState().message ?? '', /No sample sets in .+tSampler/v)
+  controls.dispose()
 })
 
 test('/ opens the help too, and Ctrl+Z suspends with the help open', (t) => {
@@ -336,9 +392,9 @@ test('the export key says when it is still exporting', async (t) => {
   t.is(machine.getState().message, 'done')
 })
 
-test('6 and Shift+6 build the song; ` plays it', (t) => {
+test('6 and Shift+6 build the song; 7 plays it', (t) => {
   const { machine, controls } = setup()
-  controls.handle(press('`'))
+  controls.handle(press('7'))
   t.regex(machine.getState().message!, /song is empty/v)
   controls.handle(press('6'))
   controls.handle(press('2'))
@@ -347,25 +403,30 @@ test('6 and Shift+6 build the song; ` plays it', (t) => {
   t.deepEqual(machine.bank.song, [0, 1, 1])
   controls.handle(press('6', { shift: true }))
   t.deepEqual(machine.bank.song, [0, 1])
-  controls.handle(press('`'))
+  controls.handle(press('7'))
   t.true(machine.getState().songMode)
   t.is(machine.bank.current, 0)
-  controls.handle(press('`'))
+  controls.handle(press('7'))
   t.false(machine.getState().songMode)
 })
 
-test('~ asks before it clears the song', (t) => {
+test('Shift+7 asks before it clears the song', (t) => {
   const { machine, controls } = setup()
   controls.handle(press('6'))
-  controls.handle(press('`', { shift: true }))
-  t.is(machine.getState().message, 'Press ~ again to clear the song')
+  controls.handle(press('7', { shift: true }))
+  t.is(machine.getState().message, 'Press Shift+7 again to clear the song')
   // \ between the two presses keeps the song.
   controls.handle(press('\\'))
-  controls.handle(press('`', { shift: true }))
+  controls.handle(press('7', { shift: true }))
   t.deepEqual(machine.bank.song, [0])
-  controls.handle(press('`', { shift: true }))
+  controls.handle(press('7', { shift: true }))
   t.deepEqual(machine.bank.song, [])
   t.is(machine.getState().message, 'Cleared the song')
+  // ~ cleared it before; it does nothing now.
+  controls.handle(press('6'))
+  controls.handle(press('`', { shift: true }))
+  controls.handle(press('`', { shift: true }))
+  t.deepEqual(machine.bank.song, [0])
 })
 
 test('A changes the wave and Shift+A the starter sound', (t) => {

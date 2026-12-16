@@ -1,6 +1,12 @@
 import test from 'ava'
-import { unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
-import { APP_KEYS, KEYS, noteOffset, sharedAction } from '../ui/keys.js'
+import { knownKeyMap, unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
+import {
+  APP_KEYS,
+  KEYS,
+  noteOffset,
+  sharedAction,
+  SONG_KEYS,
+} from '../ui/keys.js'
 
 // The known list in tSoundKit has what tBass keeps on purpose (no layers
 // or grid, plain / for help, letters tDrums uses); clashes are checked too.
@@ -9,7 +15,7 @@ test('tBass keys differ from the shared ones only in the known ways', (t) => {
 })
 
 test('a new tBass key on a shared key would show up', (t) => {
-  const stray = { keys: [{ char: '8' }], label: 'stray' }
+  const stray = { keys: [{ char: '8', shift: false }], label: 'stray' }
   t.deepEqual(unexpectedKeyDifferences('tbass', KEYS, { ...APP_KEYS, stray }), [
     {
       status: 'unexpected',
@@ -71,4 +77,30 @@ test('? and plain / open the help, as in tPiano and tDrums', (t) => {
   })
   t.is(sharedAction(press(true)), 'help')
   t.is(sharedAction(press(false)), 'help')
+})
+
+test('the shared keys are the ones tSoundKit expects of tBass', (t) => {
+  const keysOf = (map: typeof KEYS) =>
+    Object.fromEntries(
+      Object.entries(map).map(([action, { keys }]) => [action, keys])
+    )
+  t.deepEqual(keysOf(KEYS), keysOf(knownKeyMap('tbass')))
+})
+
+test('` opens the sample sets, and the song is on 6 and 7', (t) => {
+  const press = (char: string, shift = false) => ({
+    char,
+    name: undefined,
+    shift,
+    ctrl: false,
+    meta: false,
+    type: undefined,
+  })
+  t.is(sharedAction(press('`')), 'sampleSets')
+  t.is(sharedAction(press('`', true)), undefined)
+  t.is(sharedAction(press('k')), undefined)
+  t.deepEqual(SONG_KEYS, { add: '6', play: '7' })
+  t.is(sharedAction(press('7')), undefined)
+  t.is(sharedAction(press('7', true)), undefined)
+  t.false('samples' in APP_KEYS)
 })

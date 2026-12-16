@@ -27,13 +27,10 @@ import {
   type Step,
 } from './pattern.js'
 import {
-  listSampleSets,
   loadSampleSource,
-  loadSetPreview,
   sourceForSound,
   sourcePlays,
   sourceText,
-  type SampleSetInfo,
   type SampleSource,
 } from './samples.js'
 import {
@@ -240,11 +237,6 @@ export class BassMachine {
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
   private warmTimer: ReturnType<typeof setTimeout> | undefined
-  /**
-  Counts the previews asked for, so one that loads after the next was asked
-  for stays quiet.
-  */
-  private previewsAsked = 0
   /**
   A step a note was just recorded on before it was reached: the note is
   already sounding from the key, so the step stays quiet when it comes.
@@ -930,13 +922,6 @@ export class BassMachine {
   // Sample sets
 
   /**
-  The saved sample sets, for the picker: instrument sets first.
-  */
-  sampleSets(): SampleSetInfo[] {
-    return listSampleSets(this.sampleFolder)
-  }
-
-  /**
   Where the sample sets are looked for.
   */
   get sampleFolder(): string {
@@ -944,55 +929,42 @@ export class BassMachine {
   }
 
   /**
-  Play a short piece of the set `name` once, in place of the one still
-  sounding, so a set is heard before it's picked. It loads without holding
-  up the screen and is dropped when another was asked for meanwhile. A set
-  that can't be read stays silent.
+  Play `sound` once, from the frame the speakers play next, in place of the
+  preview still sounding; with none, stop the preview. The sample set
+  picker plays a set this way before it's loaded.
   */
-  previewSampleSet(name: string): void {
-    const asked = ++this.previewsAsked
-    this.engine.stopPreview()
-    void this.playPreview(name, asked)
-  }
-
-  /**
-  Stop the preview sounding, and any still loading.
-  */
-  stopPreview(): void {
-    this.previewsAsked++
-    this.engine.stopPreview()
-  }
-
-  private async playPreview(name: string, asked: number): Promise<void> {
-    let sound: Float32Array
-    try {
-      sound = await loadSetPreview(name, {
-        directory: this.sampleFolder,
-        sampleRate: this.engine.sampleRate,
-      })
-    } catch {
+  preview(sound: Float32Array | undefined): void {
+    if (sound === undefined) {
+      this.engine.stopPreview()
       return
     }
 
-    if (asked === this.previewsAsked) {
-      this.engine.preview(sound, this.output.playFrame())
-    }
+    this.engine.preview(sound, this.output.playFrame())
+  }
+
+  /**
+  Stop the preview sounding.
+  */
+  stopPreview(): void {
+    this.engine.stopPreview()
   }
 
   /**
   Play the set `name` from the slices folder with the sample wave. Says why
-  and changes nothing when it can't be loaded.
+  and changes nothing when it can't be loaded, and returns the reason;
+  nothing when it loaded.
   */
-  pickSampleSet(name: string, mode: SampleMode = 'pitched'): boolean {
+  pickSampleSet(
+    name: string,
+    mode: SampleMode = 'pitched'
+  ): string | undefined {
     let source: SampleSource
     try {
       source = this.loadSource(name, mode)
     } catch (error) {
-      this.say(
-        `Couldn't load the sample set "${name}": ${(error as Error).message}`,
-        8
-      )
-      return false
+      const reason = (error as Error).message
+      this.say(`Couldn't load the sample set "${name}": ${reason}`, 8)
+      return reason
     }
 
     this.setSource(source)
@@ -1006,7 +978,7 @@ export class BassMachine {
         ? ` (${source.problems.length} slice${source.problems.length === 1 ? '' : 's'} couldn't be read)`
         : ''
     this.say(`Sample set "${name}": ${sourceText(source)}${skipped}`, 6)
-    return true
+    return undefined
   }
 
   /**
@@ -1030,7 +1002,7 @@ export class BassMachine {
 
       this.setSound({ ...sound, wave: 'saw' })
       this.say(
-        `Couldn't load the sample set "${sound.sample.set}" (${(error as Error).message}), so the bass plays saw. K picks a set.`,
+        `Couldn't load the sample set "${sound.sample.set}" (${(error as Error).message}), so the bass plays saw. \` picks a set.`,
         12
       )
     }

@@ -1,5 +1,6 @@
 import path from 'node:path'
 import fs from 'node:fs'
+import { isSetName } from '@gfargo/tsoundkit/sample-sets'
 import { configDirectory } from '@gfargo/tsoundkit/settings'
 import { clampTempo, DEFAULT_TEMPO, SWINGS } from './engine/engine.js'
 import {
@@ -12,7 +13,6 @@ import {
   type Pattern,
   type Step,
 } from './pattern.js'
-import { isSetName } from './samples.js'
 import {
   clampKnob,
   DEFAULT_SOUND,

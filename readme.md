@@ -50,7 +50,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `F` / `5`                     | Swing / click                                               |
 | `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there     |
 | `6` / `^` (`Shift+6`)         | Add this pattern to the song / take the last one off        |
-| `` ` `` / `~`                 | Play the song or one pattern / clear the song (press twice) |
+| `7` / `&` (`Shift+7`)         | Play the song or one pattern / clear the song (press twice) |
 | `←` `→` (`Shift`: a beat)     | Move the cursor                                             |
 | `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                     |
 | `.` / `,` / `;`               | Step on or off / accent / slide                             |
@@ -63,14 +63,14 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `\`                           | Clear the pattern (press twice)                             |
 | `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)     |
 | `A` / `Shift+A`               | Saw, square or sample wave / next starter sound             |
-| `K`                           | Pick a sample set to play                                   |
+| `` ` ``                       | Pick a sample set to play                                   |
 | `9`                           | Export the pattern (or the song) as WAV and MIDI            |
 | `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages)  |
 | `Esc`                         | Silence everything, or close the help                       |
 | `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                  |
 | `Ctrl+C`                      | Quit (your patterns are saved)                              |
 
-The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `5` (the click) and `9` (export) are too, with two exceptions: tDrums has its click on `B`, as its `5` picks a pattern, and tBand saves MIDI from its Song screen, as its `9` changes the scale. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `` ` `` opens the same sample set picker as in tPiano and tDrums; tBand keeps it for its piano roll. `5` (the click) and `9` (export) are too, with two exceptions: tDrums has its click on `B`, as its `5` picks a pattern, and tBand saves MIDI from its Song screen, as its `9` changes the scale. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
 `Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, or `Shift+1`–`4` copies over one with notes in it, the message line asks you to press the key again.
 
@@ -104,9 +104,9 @@ Press `Enter` to record. From a stop, tBass counts you in with a bar of clicks f
 
 ### Songs
 
-A song plays your patterns in the order you pick, then starts again from the top. Go to a pattern and press `6` to add it to the end of the song; the same pattern can go in more than once, up to 32 in all. `Shift+6` (`^`) takes the last one off, and `~` clears the song after asking.
+A song plays your patterns in the order you pick, then starts again from the top. Go to a pattern and press `6` to add it to the end of the song; the same pattern can go in more than once, up to 32 in all. `Shift+6` (`^`) takes the last one off, and `Shift+7` (`&`) clears the song after asking.
 
-Press `` ` `` for song mode: the header shows `song`, and the song after the pattern numbers shows which of its patterns is playing. While playing, the song starts when the pattern playing ends; stopped, `Space` plays it from the top. Picking a pattern with `1`–`4`, or `` ` `` again, goes back to looping one pattern. The song is saved with your patterns, and `9` in song mode exports the song.
+Press `7` for song mode: the header shows `song`, and the song after the pattern numbers shows which of its patterns is playing. While playing, the song starts when the pattern playing ends; stopped, `Space` plays it from the top. Picking a pattern with `1`–`4`, or `7` again, goes back to looping one pattern. The song is saved with your patterns, and `9` in song mode exports the song.
 
 ### Sound
 
@@ -134,12 +134,12 @@ Once you turn a knob or change the wave, the sound is your own, and the next `Sh
 
 ### Sample sets
 
-The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `K` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. `↑` `↓` pick one, `←` `→` choose how it plays, and `Enter` plays it:
+The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `` ` `` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. This is the same picker as in tPiano and tDrums. `↑` `↓` pick one, `Tab` chooses how it plays (`Shift+Tab` back), `Enter` plays it, and `Esc` or `` ` `` closes the list:
 
 - **Pitched** (the default) bends a slice up or down to every note. A set with slices at several notes uses the nearest one for each note, and a set with no notes plays its first slice as if it were C4. Notes more than three octaves from every slice stay silent.
 - **Keys** puts each slice on a note of its own, at its own pitch: the first on C2 (the `Z` key at the starting octave), the next on C♯2 and so on. Notes with no slice stay silent.
 
-Each move to a set in the list plays its first slice once, for up to two seconds, so you hear a set before you load it.
+Each move to a set in the list plays its first slice once, for up to two seconds, as loud as a note of the set plays once it's loaded, so you hear a set before you load it. The last few sets heard are kept, so moving back to one plays it at once. A set that can't be heard or loaded is marked in the list with why, and the list stays open for another.
 
 The set plays through the same filter, envelope, accent and drive as the oscillator, so the knobs shape it the same way. A slide bends the sound playing into the next note without starting it again (in keys mode it moves to the next note's slice). The step line says when the set doesn't reach the note under the cursor.
 
@@ -261,7 +261,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 
 - `src/pattern.ts` holds patterns and the edits on them; `src/bank.ts` saves and loads them.
 - `src/engine` is the sound: `voice.ts` is the bass voice and `engine.ts` is the sequencer, which renders every note on its exact sample.
-- `src/samples.ts` lists and loads sample sets for the voice to play.
+- `src/samples.ts` loads sample sets for the voice to play, and says how loud the picker plays them. The picker itself is tSoundKit's.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
 - Key press and release, the shared key map, settings, sync, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
 - `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one.

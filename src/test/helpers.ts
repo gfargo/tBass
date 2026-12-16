@@ -128,7 +128,8 @@ export const tone = (note: number, seconds = 0.6, sampleRate = RATE) => {
 
 /**
 Save a set in `directory` with one slice for each of `notes`, each a tone
-at its note. A note given as undefined is a slice with no note.
+at its note, times its `levels` (1 where none is given). A note given as
+undefined is a slice with no note.
 */
 export const saveToneSet = (
   directory: string,
@@ -137,9 +138,16 @@ export const saveToneSet = (
   {
     kind = 'instrument',
     seconds = 0.6,
-  }: { kind?: 'hits' | 'instrument'; seconds?: number } = {}
+    levels = [],
+  }: {
+    kind?: 'hits' | 'instrument'
+    seconds?: number
+    levels?: readonly number[]
+  } = {}
 ) => {
-  const parts = notes.map((note = 60) => tone(note, seconds))
+  const parts = notes.map((note, index) =>
+    tone(note ?? 60, seconds).map((value) => value * (levels[index] ?? 1))
+  )
   const data = new Float32Array(
     parts.reduce((sum, part) => sum + part.length, 0)
   )

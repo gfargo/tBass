@@ -10,7 +10,6 @@ import App, {
   stepEntryFooter,
   stepText,
 } from '../ui/app.js'
-import { pickerWindow } from '../ui/picker.js'
 import Grid, {
   cellText,
   contourLines,
@@ -175,15 +174,15 @@ test('knob bars fill in eighths', (t) => {
   t.is(knobBar(DEFAULT_SOUND.cutoff, 10).length, 10)
 })
 
-test('K lists the sample sets, and the wave row names the one in use', async (t) => {
+test('` lists the sample sets, and the wave row names the one in use', async (t) => {
   const directory = sampleFolder()
   saveToneSet(directory, 'hum', [45])
   saveToneSet(directory, 'chop', [undefined, undefined], { kind: 'hits' })
   const { machine } = makeMachine(createBank(), { sampleDirectory: directory })
   const app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sample \(K picks a set\)/v)
-  app.stdin.write('k')
+  t.regex(strip(app.lastFrame()), /sample \(` picks a set\)/v)
+  app.stdin.write('`')
   await delay(20)
   const list = strip(app.lastFrame())
   t.regex(list, /Sample sets/v)
@@ -216,13 +215,6 @@ test('the step line says when the set does not reach a note', (t) => {
   )
   app.unmount()
   machine.dispose()
-})
-
-test('the picker shows the sets around the one picked', (t) => {
-  t.deepEqual(pickerWindow(3, 2, 10), { first: 0, count: 3 })
-  t.deepEqual(pickerWindow(20, 0, 5), { first: 0, count: 5 })
-  t.deepEqual(pickerWindow(20, 10, 5), { first: 8, count: 5 })
-  t.deepEqual(pickerWindow(20, 19, 5), { first: 15, count: 5 })
 })
 
 test('REC shows after the tempo, as in tDrums', async (t) => {
@@ -306,7 +298,7 @@ test('the song shows after the patterns, the one playing marked', async (t) => {
   })
   const app = render(<App machine={machine} />)
   let frame = strip(app.lastFrame())
-  t.regex(frame, /Song 1 1 2 3 {2}` plays it/v)
+  t.regex(frame, /Song 1 1 2 3 {2}7 plays it/v)
   machine.toggleSong()
   machine.play()
   advance(0.01)
@@ -330,7 +322,7 @@ test('the starter sound shows beside the waves when there is room', (t) => {
     strip(
       render(<Knobs sound={sound} filter={0} width={width} />).lastFrame()
     ).split('\n', 6)[5]!
-  t.regex(knobs(), /sample \(K picks a set\) {3}Shift\+A Default$/v)
+  t.regex(knobs(), /sample \(` picks a set\) {3}Shift\+A Default$/v)
   t.regex(knobs({ ...DEFAULT_SOUND, resonance: 0.9 }), /Shift\+A your own$/v)
   t.notRegex(knobs(DEFAULT_SOUND, 58), /Shift\+A/v)
 })

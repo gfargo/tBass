@@ -37,7 +37,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       shared('tapTempo'),
       [`F  ${keysFor('click')}`, 'swing, click'],
       ['6  ^', 'song: add / take the last off'],
-      ['`  ~', 'play the song / clear it (twice)'],
+      ['7  &', 'play the song / clear it (twice)'],
     ],
   ],
   [
@@ -68,7 +68,7 @@ export const HELP_SECTIONS: ReadonlyArray<
       ['Shift', 'turn knobs further'],
       ['A', 'saw / square / sample'],
       ['Shift+A', 'next starter sound'],
-      ['K', 'pick a sample set'],
+      shared('sampleSets'),
     ],
   ],
   [
