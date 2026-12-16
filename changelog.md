@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.7.0](https://github.com/gfargo/tBass/compare/v0.6.1...v0.7.0) (2026-12-16)
+
+
+### 🌟 New Features
+
+* count down the beats while play waits for the next bar ([cd90c6f](https://github.com/gfargo/tBass/commit/cd90c6f61ba4e02397735c5963d227246cb6af5a))
+* count down the beats while play waits for the next bar ([07d2e1d](https://github.com/gfargo/tBass/commit/07d2e1dcd6428a1d7b64631f78599b743f8fd6f5))
+
+
+### 🎨 Styles
+
+* satisfy xo ([f40386f](https://github.com/gfargo/tBass/commit/f40386fff24673fbe00074f9a03d68c5bfdd8de7))
+* satisfy xo ([82ae258](https://github.com/gfargo/tBass/commit/82ae258c0e415359c8f5c82864efb36cfb27eff7))
+
 ## [0.6.1](https://github.com/gfargo/tBass/compare/v0.6.0...v0.6.1) (2026-12-15)
 
 
