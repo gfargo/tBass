@@ -128,8 +128,9 @@ export const tone = (note: number, seconds = 0.6, sampleRate = RATE) => {
 
 /**
 Save a set in `directory` with one slice for each of `notes`, each a tone
-at its note, times its `levels` (1 where none is given). A note given as
-undefined is a slice with no note.
+at its note, times its `levels` (1 where none is given), and with its
+`loops` range where one is given. A note given as undefined is a slice with
+no note.
 */
 export const saveToneSet = (
   directory: string,
@@ -139,10 +140,12 @@ export const saveToneSet = (
     kind = 'instrument',
     seconds = 0.6,
     levels = [],
+    loops,
   }: {
     kind?: 'hits' | 'instrument'
     seconds?: number
     levels?: readonly number[]
+    loops?: ReadonlyArray<{ start: number; end: number } | undefined>
   } = {}
 ) => {
   const parts = notes.map((note, index) =>
@@ -165,6 +168,6 @@ export const saveToneSet = (
   return saveSliceSet(
     name,
     { data, sampleRate: RATE, trim: { start: 0, end: data.length }, markers },
-    { directory, kind, notes, fadeIn: 0, fadeOut: 0 }
+    { directory, kind, notes, loops, fadeIn: 0, fadeOut: 0 }
   )
 }
