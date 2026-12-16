@@ -8,6 +8,10 @@ import { makeMachine, RATE } from './helpers.js'
 const headerText = (parts: ReadonlyArray<{ text: string }>) =>
   parts.map((part) => part.text).join('  ')
 
+/** The header as text, every part kept, as a wide terminal shows it. */
+const headerAt = (state: Parameters<typeof headerParts>[0]) =>
+  headerText(headerParts(state, '', 200))
+
 /**
 A machine linked to the other apps, on a grid whose next bar is 1.9 s
 away: nearly four beats at 120 BPM. The link's clock is the engine's.
@@ -44,17 +48,14 @@ test('following the others, the header counts down the beats to the bar', (t) =>
   const state = machine.getState()
   t.not(state.barWait, undefined)
   t.regex(
-    headerText(headerParts(state, '', 200)),
+    headerAt(state),
     /^tBass {2}starts on the next bar, in 4 beats {2}120 BPM/v
   )
   advance(0.6)
-  t.regex(
-    headerText(headerParts(machine.getState(), '', 200)),
-    /starts on the next bar, in 3 beats/v
-  )
+  t.regex(headerAt(machine.getState()), /starts on the next bar, in 3 beats/v)
   advance(0.9)
   t.regex(
-    headerText(headerParts(machine.getState(), '', 200)),
+    headerAt(machine.getState()),
     /starts on the next bar, in 1 beat {2}/v
   )
   t.is(machine.getState().step, undefined)
@@ -62,7 +63,7 @@ test('following the others, the header counts down the beats to the bar', (t) =>
   advance(0.5)
   t.is(machine.getState().barWait, undefined)
   t.is(machine.getState().step, 0)
-  t.regex(headerText(headerParts(machine.getState(), '', 200)), /▶ playing/v)
+  t.regex(headerAt(machine.getState()), /▶ playing/v)
   machine.dispose()
 })
 
@@ -83,10 +84,8 @@ test('the countdown takes only the room the line has spare', (t) => {
   t.not(waiting[1]!.text, '▶ playing')
   t.true(headerText(waiting).length <= 60)
   // At its narrowest, the beats left, no wider than the label.
-  t.regex(
-    headerText(fitParts(headerParts(state, '', 10), 10)),
-    /^tBass {2}in 4 {2}120 BPM/v
-  )
+  const narrow = fitParts(headerParts(state, '', 10), 10)
+  t.regex(headerText(narrow), /^tBass {2}in 4 {2}120 BPM/v)
   machine.dispose()
 })
 

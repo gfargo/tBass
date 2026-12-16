@@ -215,11 +215,9 @@ export class BassEngine {
   until then. It moves with the grid until that line is reached.
   */
   get firstSound(): number | undefined {
-    if (!this.playingValue) {
-      return undefined
-    }
-
-    return this.firstSoundLine ?? this.nextLine
+    return this.playingValue
+      ? (this.firstSoundLine ?? this.nextLine)
+      : undefined
   }
 
   /**

@@ -469,7 +469,7 @@ export class BassMachine {
   */
   waitingForBar(): BarWait | undefined {
     const first = this.engine.firstSound
-    if (this.sync === undefined || first === undefined) {
+    if (first === undefined || this.sync === undefined) {
       return undefined
     }
 
