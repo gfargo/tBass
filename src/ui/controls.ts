@@ -1,26 +1,22 @@
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
+import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
 import { isEmpty } from '../pattern.js'
-import type { SampleSetInfo } from '../samples.js'
+import { PREVIEW_LEVEL } from '../samples.js'
 import {
   KNOB_BIG_STEP,
   KNOB_INFO,
   KNOB_STEP,
   KNOBS,
+  SAMPLE_MODES,
   type SampleMode,
 } from '../sound.js'
-import {
-  noteOffset,
-  PICKER_KEY,
-  sharedAction,
-  SONG_KEYS,
-  STEP_ENTRY_KEY,
-} from './keys.js'
+import { noteOffset, sharedAction, SONG_KEYS, STEP_ENTRY_KEY } from './keys.js'
 
 /**
-The press a question waits for: \ for clearing the pattern, ~ for
+The press a question waits for: \ for clearing the pattern, Shift+7 for
 clearing the song, or Shift and a number for copying over that pattern.
 */
 const askKey = (press: KeyPress): string | undefined => {
@@ -49,14 +45,14 @@ const ARROWS: Partial<Record<string, readonly ['cursor' | 'pitch', number]>> = {
 }
 
 /**
-The sample set picker, while it's open: the sets, the one picked and how
-it will play.
+The sample set picker, while it's open: tSoundKit's, as every app has it.
 */
-export type PickerState = {
-  readonly sets: readonly SampleSetInfo[]
-  readonly index: number
-  readonly mode: SampleMode
-}
+export type PickerState = SetPickerState<SampleMode>
+
+/**
+The keys, besides Esc, that close the picker: the one that opens it.
+*/
+const PICKER_CLOSE_KEYS = ['`']
 
 export type ControlsState = {
   readonly showHelp: boolean
@@ -93,8 +89,29 @@ export class Controls {
   names the press it waits for; `message` is the line asking for it.
   */
   private ask: { key: string; message: string } | undefined
+  /**
+  The sample set picker: its sets, its keys and the previews it plays as
+  it moves, levelled as each set plays once it's loaded and kept for when
+  it moves back.
+  */
+  private readonly picker: SetPicker<SampleMode>
 
   constructor(private readonly options: ControlsOptions) {
+    const { machine } = options
+    this.picker = new SetPicker<SampleMode>({
+      directory: machine.sampleFolder,
+      sampleRate: machine.engine.sampleRate,
+      ...PREVIEW_LEVEL,
+      modes: SAMPLE_MODES,
+      closeKeys: PICKER_CLOSE_KEYS,
+      list: { first: 'instrument' },
+      onChange: (picker) => {
+        this.set({ picker })
+      },
+      preview(sound) {
+        machine.preview(sound)
+      },
+    })
     this.tracker = new KeyTracker({
       onDown: (char) => {
         this.noteDown(char)
@@ -120,6 +137,7 @@ export class Controls {
   getState = (): ControlsState => this.state
 
   dispose(): void {
+    this.picker.close()
     this.tracker.releaseAll()
     this.tracker.dispose()
     this.listeners.clear()
@@ -175,7 +193,7 @@ export class Controls {
     const repeat = press.type === 'repeat'
     const shared = sharedAction(press)
     if (this.state.picker !== undefined) {
-      this.pickerKey(this.state.picker, press, shared)
+      this.pickerKey(press, shared)
       return
     }
 
@@ -328,11 +346,6 @@ export class Controls {
         break
       }
 
-      case PICKER_KEY: {
-        this.openPicker()
-        break
-      }
-
       case 'f': {
         machine.cycleSwing()
         machine.say(
@@ -348,79 +361,47 @@ export class Controls {
   }
 
   /**
-  Open the sample set picker on the set playing now, or say there are none.
+  Open the sample set picker on the set playing now, played the way it
+  plays. With no sets saved it says where it looked.
   */
   private openPicker(): void {
-    const { machine } = this.options
-    const sets = machine.sampleSets()
-    if (sets.length === 0) {
-      machine.say(
-        `No sample sets in ${machine.sampleFolder} yet. Cut some in tSampler.`,
-        8
-      )
-      return
-    }
-
-    const chosen = machine.bank.sound.sample
-    const index = Math.max(
-      0,
-      sets.findIndex((set) => set.name === chosen?.set)
+    const chosen = this.options.machine.bank.sound.sample
+    this.picker.open(
+      chosen === undefined ? {} : { current: chosen.set, mode: chosen.mode }
     )
-    this.set({
-      picker: { sets, index, mode: chosen?.mode ?? 'pitched' },
-    })
   }
 
   /**
-  A key while the picker is open: ↑ ↓ pick a set and play a little of it,
-  ← → pitched or keys, Enter plays it, Esc or K closes.
+  A key while the picker is open: tSoundKit's picker keys (↑ ↓ hear a set,
+  Tab pitched or keys, Enter plays it, Esc or ` closes), and Ctrl+C still
+  quits.
   */
   private pickerKey(
-    picker: PickerState,
     press: KeyPress,
     shared: ReturnType<typeof sharedAction>
   ): void {
-    const { machine } = this.options
     if (shared === 'quit') {
       this.options.onQuit?.()
       return
     }
 
-    if (press.name === 'up' || press.name === 'down') {
-      const by = press.name === 'up' ? -1 : 1
-      const { length } = picker.sets
-      const index = (((picker.index + by) % length) + length) % length
-      this.set({ picker: { ...picker, index } })
-      machine.previewSampleSet(picker.sets[index]!.name)
-      return
-    }
-
-    // The rest act once per press.
-    if (press.type === 'repeat') {
-      return
-    }
-
-    if (press.name === 'left' || press.name === 'right') {
-      this.set({
-        picker: {
-          ...picker,
-          mode: picker.mode === 'pitched' ? 'keys' : 'pitched',
-        },
-      })
-    } else if (press.name === 'return') {
-      this.closePicker()
-      machine.pickSampleSet(picker.sets[picker.index]!.name, picker.mode)
-    } else if (shared === 'silence' || press.char === PICKER_KEY) {
-      this.closePicker()
+    const step = this.picker.key(press)
+    if (step.kind === 'choose') {
+      this.choose(step.set.name, step.mode ?? SAMPLE_MODES[0])
     }
   }
 
   /**
-  Close the picker, and stop the set it was playing.
+  Load the set chosen in the picker and close it, or mark it with why it
+  couldn't be loaded and keep the picker open for another.
   */
-  private closePicker(): void {
-    this.set({ picker: undefined })
-    this.options.machine.stopPreview()
+  private choose(name: string, mode: SampleMode): void {
+    const problem = this.options.machine.pickSampleSet(name, mode)
+    if (problem === undefined) {
+      this.picker.close()
+    } else {
+      this.picker.failed(name, problem)
+    }
   }
 
   private shared(
@@ -479,6 +460,11 @@ export class Controls {
         break
       }
 
+      case 'sampleSets': {
+        this.openPicker()
+        break
+      }
+
       case 'help': {
         this.set({ showHelp: true })
         break
@@ -502,7 +488,7 @@ export class Controls {
         break
       }
 
-      // Neither is in tBass: it has no layers and no snap to a grid.
+      // None is in tBass: it has no layers and no snap to a grid.
       case 'takeBackLayer':
       case 'quantize':
       case 'snapLoop': {
@@ -533,7 +519,7 @@ export class Controls {
   }
 
   /**
-  ~ clears the song on its second press, as \ does the pattern.
+  Shift+7 clears the song on its second press, as \ does the pattern.
   */
   private clearSong(): void {
     const { machine } = this.options
@@ -543,7 +529,8 @@ export class Controls {
       return
     }
 
-    this.confirm('clearSong', 'Press ~ again to clear the song', () => {
+    const again = `Press Shift+${SONG_KEYS.play} again to clear the song`
+    this.confirm('clearSong', again, () => {
       machine.clearSong()
     })
   }

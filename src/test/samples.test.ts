@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'ava'
 import { detectPitch } from '@gfargo/tsoundkit/instrument'
+import { isSetName } from '@gfargo/tsoundkit/sample-sets'
 import { saveSliceSet } from '@gfargo/tsoundkit/slices'
 import { createBank, line, parseBank, serializeBank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
@@ -9,11 +10,8 @@ import { BassVoice } from '../engine/voice.js'
 import { patternToWav, patternToWavInSlices, renderPattern } from '../export.js'
 import { emptyPattern } from '../pattern.js'
 import {
-  isSetName,
   KEYS_FIRST_NOTE,
-  listSampleSets,
   loadSampleSource,
-  setText,
   sourceForSound,
   sourceText,
 } from '../samples.js'
@@ -103,35 +101,6 @@ test('an odd saved set is dropped, and the sample wave with no set is saw', (t) 
     sample: { set: 'hum', mode: 'pitched' },
   })
   t.false('sample' in read({ wave: 'square' }))
-})
-
-test('the picker lists instrument sets first, with their notes', (t) => {
-  const directory = sampleFolder()
-  // Saved oldest first; the hits are the newest of all.
-  const ages = { keys: 300, hum: 200, drums: 100 }
-  saveToneSet(directory, 'drums', [undefined, undefined], { kind: 'hits' })
-  saveToneSet(directory, 'hum', [45])
-  saveToneSet(directory, 'keys', [36, 40, 43])
-  for (const [name, age] of Object.entries(ages)) {
-    const when = new Date(Date.now() - age * 1000)
-    fs.utimesSync(path.join(directory, name, 'slices.json'), when, when)
-  }
-
-  fs.mkdirSync(path.join(directory, 'not-a-set'))
-  const sets = listSampleSets(directory)
-  t.deepEqual(
-    sets.map((set) => set.name),
-    ['hum', 'keys', 'drums']
-  )
-  const hum = sets.find((set) => set.name === 'hum')!
-  t.deepEqual(hum, { name: 'hum', kind: 'instrument', slices: 1, roots: [45] })
-  t.is(setText(hum), 'instrument, 1 slice, at A2')
-  t.is(
-    setText(sets.find((set) => set.name === 'keys')!),
-    'instrument, 3 slices, C2–G2'
-  )
-  t.is(setText(sets.at(-1)!), 'hits, 2 slices')
-  t.deepEqual(listSampleSets(path.join(directory, 'nowhere')), [])
 })
 
 test('a loaded set knows its reach and is turned up to full level', (t) => {
@@ -317,11 +286,7 @@ test('picking a set plays it with the sample wave and saves it', (t) => {
     sampleDirectory: directory,
   })
   t.is(machine.sampleFolder, directory)
-  t.deepEqual(
-    machine.sampleSets().map((set) => set.name),
-    ['hum']
-  )
-  t.true(machine.pickSampleSet('hum'))
+  t.is(machine.pickSampleSet('hum'), undefined)
   t.is(machine.bank.sound.wave, 'sample')
   t.deepEqual(machine.bank.sound.sample, { set: 'hum', mode: 'pitched' })
   t.deepEqual(changes.at(-1)!.sound.sample, { set: 'hum', mode: 'pitched' })
@@ -374,7 +339,7 @@ test('a set that cannot be loaded changes nothing', (t) => {
   const { machine } = makeMachine(createBank(), {
     sampleDirectory: sampleFolder(),
   })
-  t.false(machine.pickSampleSet('gone'))
+  t.is(machine.pickSampleSet('gone'), 'not a slice set')
   t.is(machine.bank.sound.wave, 'saw')
   t.is(machine.bank.sound.sample, undefined)
   t.regex(

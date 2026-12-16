@@ -202,7 +202,6 @@ export default function App({
           <Box marginTop={1} flexShrink={0}>
             <Picker
               picker={picker}
-              folder={machine.sampleFolder}
               inUse={state.sample}
               width={inner}
               height={height - 4}
@@ -588,7 +587,7 @@ The keys line while the sample set picker is open, shorter in a narrow
 window. Exported for tests.
 */
 export const pickerFooter = (inner: number): string => {
-  const wide = '↑↓ hear a set  ←→ pitched/keys  Enter play  Esc close'
+  const wide = '↑↓ hear a set  Tab pitched/keys  Enter play  Esc close'
   return wide.length <= inner ? wide : '↑↓ hear a set  Enter play  Esc close'
 }
 

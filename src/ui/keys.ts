@@ -18,8 +18,8 @@ map. What tBass does differently, on purpose:
   Shift+Backspace and Delete do nothing of their own. Ctrl+Y brings back
   what Backspace took back, change by change, as the other apps bring back
   notes and hits.
-- There's no snap to a grid: every note is on a step already, so 8 is
-  free.
+- There's no snap to a grid: every note is on a step already, so 8 and
+  Shift+8 are free.
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
   stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
   Not every app has them all: tDrums keeps its click on B (its 5 picks a
@@ -34,9 +34,11 @@ map. What tBass does differently, on purpose:
   lets every key through.
 - Note keys only play while stopped, as in the other apps. `'` turns on
   step entry, where they write at the cursor instead.
+- ` opens the sample set picker, as in tPiano and tDrums. tBand keeps `
+  for its piano roll.
 - Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
   and accent marks and four patterns are tBass's own. The song is on 6 and
-  ` (with Shift), where tDrums has J and K.
+  7 (with Shift), where tDrums has J and K.
 */
 export const KEYS = keyMap({
   record: { label: 'record (counts in from a stop)' },
@@ -55,6 +57,7 @@ export const KEYS = keyMap({
   quantize: undefined,
   snapLoop: undefined,
   exportMidi: { label: 'export WAV and MIDI' },
+  sampleSets: { label: 'pick a sample set' },
   help: {
     keys: [
       { char: '/', shift: true },
@@ -80,17 +83,12 @@ export const noteOffset = (char: string): number | undefined => {
 
 /**
 The song's keys: 6 adds this pattern to it (Shift: takes the last one
-off), ` plays it (Shift: clears it). tDrums has its song on J and K, which
-tBass plays notes on and picks sample sets with. Every unshifted symbol
-key is taken (' is step entry), and 6 is free in the shared key map, next
-to the pattern numbers the song chains.
+off), 7 plays it (Shift: clears it). tDrums has its song on J and K, which
+tBass plays notes on. Every unshifted symbol key is taken (` opens the
+sample sets, ' is step entry), and 6 and 7 are free in the shared key map,
+next to the pattern numbers the song chains.
 */
-export const SONG_KEYS = { add: '6', play: '`' } as const
-
-/**
-The key that opens and closes the sample set picker.
-*/
-export const PICKER_KEY = 'k'
+export const SONG_KEYS = { add: '6', play: '7' } as const
 
 /**
 The key that turns step entry on and off: beside `;`, after the other
@@ -117,7 +115,6 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   },
   wave: { keys: chars('a', false), label: 'saw / square / sample' },
   starters: { keys: chars('a', true), label: 'next starter sound' },
-  samples: { keys: chars(PICKER_KEY), label: 'pick a sample set' },
   swing: { keys: chars('f'), label: 'swing' },
   length: { keys: chars('l'), label: 'pattern length' },
   step: { keys: chars('.', false), label: 'step on / off' },

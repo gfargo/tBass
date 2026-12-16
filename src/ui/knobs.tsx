@@ -8,6 +8,7 @@ import {
   type Knob,
   type Sound,
 } from '../sound.js'
+import { keysFor } from './keys.js'
 import { COLORS } from './theme.js'
 
 /**
@@ -62,8 +63,8 @@ export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
   const sampleText =
     sample === undefined
       ? width < 50
-        ? 'sample (K: sets)'
-        : 'sample (K picks a set)'
+        ? `sample (${keysFor('sampleSets')}: sets)`
+        : `sample (${keysFor('sampleSets')} picks a set)`
       : `sample "${sampleLabel(sample, width - 30)}"`
   // The starter sound, after the waves where there's room for it.
   const starter = `Shift+A ${starterFor(sound)?.name ?? 'your own'}`
