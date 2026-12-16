@@ -504,7 +504,8 @@ export class Controls {
 
       // Neither is in tBass: it has no layers and no snap to a grid.
       case 'takeBackLayer':
-      case 'quantize': {
+      case 'quantize':
+      case 'snapLoop': {
         break
       }
     }

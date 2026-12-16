@@ -20,6 +20,15 @@ test('a new tBass key on a shared key would show up', (t) => {
         action: 'quantize',
       },
     },
+    {
+      status: 'unexpected',
+      difference: {
+        kind: 'ownKey',
+        own: 'stray',
+        key: '8',
+        action: 'snapLoop',
+      },
+    },
   ])
 })
 

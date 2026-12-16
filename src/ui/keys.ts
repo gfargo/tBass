@@ -53,6 +53,7 @@ export const KEYS = keyMap({
   tapTempo: { label: 'tap the tempo' },
   click: { label: 'click on / off' },
   quantize: undefined,
+  snapLoop: undefined,
   exportMidi: { label: 'export WAV and MIDI' },
   help: {
     keys: [
