@@ -6,6 +6,7 @@ import React, {
   useSyncExternalStore,
 } from 'react'
 import { Box, Text } from '@gfargo/tsoundkit/ink'
+import { barWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
@@ -245,18 +246,36 @@ The space between parts of the header.
 const PART_GAP = '  '
 
 /**
-The header's parts, in order, for this state.
+Columns the parts take, with the gaps between them.
 */
-export const headerParts = (
+const partsLength = (list: readonly HeaderPart[]): number =>
+  list.reduce((total, part) => total + [...part.text].length, 0) +
+  PART_GAP.length * Math.max(0, list.length - 1)
+
+/**
+The playing label, which the countdown takes the place of while play waits
+for the other apps' next bar.
+*/
+const PLAYING: HeaderPart = {
+  text: '▶ playing',
+  bold: true,
+  color: COLORS.playhead,
+}
+
+/**
+The header's parts with `playing` for the playing label.
+*/
+const partsFor = (
   state: MachineState,
-  keyRelease: string
+  keyRelease: string,
+  playing: HeaderPart
 ): HeaderPart[] => {
   const { bank } = state
   const swing = Math.round(bank.swing * 100)
   const parts: Array<HeaderPart | false> = [
     { text: 'tBass', bold: true, color: COLORS.brand },
     state.playing
-      ? { text: '▶ playing', bold: true, color: COLORS.playhead }
+      ? playing
       : state.stepEntry
         ? { text: '■ step entry', bold: true, color: COLORS.accent }
         : { text: '■ stopped' },
@@ -269,7 +288,7 @@ export const headerParts = (
     // count-in so its number always fits.
     state.recording &&
       (state.countingIn === undefined
-        ? state.playing
+        ? state.playing && state.barWait === undefined
           ? { text: '● REC', bold: true, color: COLORS.record }
           : { text: '● REC', dim: true }
         : { text: '● REC', dim: true, drop: 3.5 }),
@@ -302,10 +321,7 @@ export const fitParts = (
   width: number
 ): HeaderPart[] => {
   let shown = [...parts]
-  const length = (list: readonly HeaderPart[]) =>
-    list.reduce((total, part) => total + [...part.text].length, 0) +
-    PART_GAP.length * Math.max(0, list.length - 1)
-  while (length(shown) > width) {
+  while (partsLength(shown) > width) {
     // The part that goes first, the last one on a tie.
     let worst: HeaderPart | undefined
     for (const part of shown) {
@@ -325,6 +341,36 @@ export const fitParts = (
 }
 
 /**
+The header's parts, in order, for this state, in `width` columns. While
+play waits for the other apps' next bar, the playing label counts down the
+beats, in tSoundKit's words, as long as fits in the room the label and the
+space left at the end of the line give it, so no other part moves.
+*/
+export const headerParts = (
+  state: MachineState,
+  keyRelease: string,
+  width = Infinity
+): HeaderPart[] => {
+  const parts = partsFor(state, keyRelease, PLAYING)
+  if (state.barWait === undefined) {
+    return parts
+  }
+
+  const spare = Math.max(0, width - partsLength(fitParts(parts, width)))
+  const text = barWait({
+    ...state.barWait,
+    room: [...PLAYING.text].length + spare,
+  })
+  return text === undefined
+    ? parts
+    : partsFor(state, keyRelease, {
+        text,
+        bold: true,
+        color: COLORS.accent,
+      })
+}
+
+/**
 The app's name, whether it plays, the tempo and what else is on, as much
 as fits on one line: the sound player goes first, then the swing while
 it's even, the key-release note, the click and the swing.
@@ -338,7 +384,7 @@ function Header({
   readonly inner: number
   readonly keyRelease: string
 }) {
-  const parts = fitParts(headerParts(state, keyRelease), inner)
+  const parts = fitParts(headerParts(state, keyRelease, inner), inner)
   return (
     <Text wrap="truncate-end">
       {parts.map((part, index) => (
