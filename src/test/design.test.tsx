@@ -1,8 +1,8 @@
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
+import { listSampleSets } from '@gfargo/tsoundkit/sample-sets'
 import { createBank } from '../bank.js'
-import { listSampleSets } from '../samples.js'
 import { fitParts, headerParts, pickerFooter } from '../ui/app.js'
 import Knobs from '../ui/knobs.js'
 import Picker from '../ui/picker.js'
@@ -84,7 +84,7 @@ test('one step is a step, not steps', async (t) => {
 test('the picker keys line shortens in a narrow window', (t) => {
   t.is(
     pickerFooter(78),
-    '↑↓ hear a set  ←→ pitched/keys  Enter play  Esc close'
+    '↑↓ hear a set  Tab pitched/keys  Enter play  Esc close'
   )
   t.is(pickerFooter(44), '↑↓ hear a set  Enter play  Esc close')
 })
@@ -93,15 +93,15 @@ test('the wave row says where sets are, in a narrow window too', (t) => {
   const wide = render(
     <Knobs sound={DEFAULT_SOUND} filter={0.3} width={78} />
   ).lastFrame()
-  t.regex(strip(wide), /sample \(K picks a set\) {3}Shift\+A Default$/mv)
+  t.regex(strip(wide), /sample \(` picks a set\) {3}Shift\+A Default$/mv)
   const narrow = strip(
     render(<Knobs sound={DEFAULT_SOUND} filter={0.3} width={44} />).lastFrame()
   )
-  t.regex(narrow, /sample \(K: sets\)$/mv)
+  t.regex(narrow, /sample \(`: sets\)$/mv)
   t.false(narrow.includes('…'))
 })
 
-test('the picker counts the sets and gives the descriptions room', (t) => {
+test('the picker keeps its title and mode line, and counts a long list', (t) => {
   const directory = sampleFolder()
   saveToneSet(directory, 'a-rather-long-set-name', [45])
   for (const name of ['b1', 'b2', 'b3', 'b4', 'b5']) {
@@ -112,14 +112,48 @@ test('the picker counts the sets and gives the descriptions room', (t) => {
   const frame = strip(
     render(
       <Picker
-        picker={{ sets, index: 2, mode: 'pitched' }}
-        folder={directory}
-        inUse={undefined}
-        width={44}
-        height={6}
+        picker={{
+          sets,
+          index: 2,
+          mode: 'keys',
+          directory,
+          problems: { b5: 'it is silent' },
+        }}
+        inUse={{ name: 'b5' }}
+        width={60}
+        height={5}
       />
     ).lastFrame()
   )
-  t.regex(frame, new RegExp(`Sample sets {2}3/${sets.length}`, 'v'))
-  t.regex(frame, /instrument, 1 slice, at A2$/mv)
+  const lines = frame.split('\n')
+  t.is(lines[0], `Sample sets  3 of ${sets.length}`)
+  t.regex(
+    lines[1]!,
+    /^Play as {2}pitched {2}keys {3}each note plays its own slice/v
+  )
+  t.is(lines.length, 5)
+  t.regex(frame, /› \S+\s+instrument, 1 slice, at A2$/mv)
+})
+
+test('the picker says where it looked when there are no sets', (t) => {
+  const directory = sampleFolder()
+  const frame = strip(
+    render(
+      <Picker
+        picker={{
+          sets: [],
+          index: 0,
+          mode: 'pitched',
+          directory,
+          problems: {},
+        }}
+        inUse={undefined}
+        width={200}
+        height={10}
+      />
+    ).lastFrame()
+  )
+  t.regex(frame, /^Sample sets$/mv)
+  t.true(frame.includes(`No sample sets saved in ${directory} yet.`))
+  t.regex(frame, /tSampler/v)
 })

@@ -89,7 +89,7 @@ const cli = meow(
     winget install sox.
 
   Sample sets
-    K picks a sample set cut in tSampler for the bass to play, through
+    \` picks a sample set cut in tSampler for the bass to play, through
     its filter: sets are read from ${slicesDirectory()}
     (TSOUNDKIT_SLICES_DIR moves it). The set is saved with your sound.
 
@@ -279,7 +279,7 @@ if (cli.input[0] === 'export') {
   fail(`Unknown command "${cli.input[0]}". Run tbass --help.`)
 } else if (cli.flags.song) {
   fail(
-    '--song goes with export: tbass export [file] --song. In tBass, ` plays the song.'
+    '--song goes with export: tbass export [file] --song. In tBass, 7 plays the song.'
   )
 }
 

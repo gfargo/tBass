@@ -34,6 +34,13 @@ room under the limiter.
 */
 const OUTPUT_GAIN = 0.42
 
+/**
+What a note without an accent is multiplied by on its way out, before the
+filter and drive shape it: the sample set picker plays its previews at
+this level, so a set sounds as loud there as it does once it's loaded.
+*/
+export const PLAIN_NOTE_GAIN = NORMAL_LEVEL * OUTPUT_GAIN
+
 const fastTanh = (x: number): number => {
   if (x > 3) {
     return 1
