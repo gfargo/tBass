@@ -81,7 +81,8 @@ the line plays is heard at once.
 
 With the `sample` wave and a `source`, a sample set takes the
 oscillator's place and goes through the same filter, envelope, accent and
-drive. Each note starts the set's sound made for that note. A slide keeps
+drive. Each note starts the set's sound made for that note, and a slice
+with a loop goes round it for as long as the note lasts. A slide keeps
 the sound going and bends it to the next note as it plays (in `keys` mode,
 where each note is its own slice, it moves to the next note's slice
 instead). A note the set doesn't reach is silent.
@@ -117,6 +118,11 @@ export class BassVoice {
   */
   private buffer: Float32Array | undefined
   private bufferNote = 0
+  /**
+  Where the sample sound goes round again from once it reaches its end, for
+  a slice with a loop.
+  */
+  private bufferLoop: number | undefined
   /**
   The gain and mode of the set the sound came from, so a note keeps its
   level and playback when another set is picked as it rings.
@@ -229,9 +235,11 @@ export class BassVoice {
   private startSample(note: number): void {
     this.position = 0
     this.bufferNote = note
-    this.buffer = this.sampling
-      ? this.source!.instrument.soundFor(note)
+    const held = this.sampling
+      ? this.source!.instrument.noteFor(note)
       : undefined
+    this.buffer = held?.sound
+    this.bufferLoop = held?.loopFrom
     this.bufferGain = this.source?.gain ?? 1
     this.bufferKeys = this.source?.mode === 'keys'
   }
@@ -259,22 +267,36 @@ export class BassVoice {
 
   /**
   The next sample of the sample sound, read between samples at the rate
-  the glide asks for. Silence once it has run out.
+  the glide asks for. A sound with a loop goes round it; one without is
+  silence once it has run out.
   */
   private sampleWave(): number {
-    const { buffer } = this
+    const { buffer, bufferLoop } = this
     if (buffer === undefined) {
       return 0
     }
 
+    if (bufferLoop !== undefined) {
+      const loop = buffer.length - bufferLoop
+      while (this.position >= buffer.length) {
+        this.position -= loop
+      }
+    }
+
     const at = Math.floor(this.position)
-    if (at + 1 >= buffer.length) {
+    const next =
+      at + 1 < buffer.length
+        ? buffer[at + 1]
+        : bufferLoop === undefined
+          ? undefined
+          : buffer[bufferLoop]
+    if (next === undefined) {
       this.buffer = undefined
       return 0
     }
 
     const fraction = this.position - at
-    const value = buffer[at]! + (buffer[at + 1]! - buffer[at]!) * fraction
+    const value = buffer[at]! + (next - buffer[at]!) * fraction
     this.position += this.bufferKeys
       ? 1
       : this.frequency / noteFrequency(this.bufferNote)

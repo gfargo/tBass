@@ -137,7 +137,12 @@ export const saveToneSet = (
   {
     kind = 'instrument',
     seconds = 0.6,
-  }: { kind?: 'hits' | 'instrument'; seconds?: number } = {}
+    loops,
+  }: {
+    kind?: 'hits' | 'instrument'
+    seconds?: number
+    loops?: ReadonlyArray<{ start: number; end: number } | undefined>
+  } = {}
 ) => {
   const parts = notes.map((note = 60) => tone(note, seconds))
   const data = new Float32Array(
@@ -157,6 +162,6 @@ export const saveToneSet = (
   return saveSliceSet(
     name,
     { data, sampleRate: RATE, trim: { start: 0, end: data.length }, markers },
-    { directory, kind, notes, fadeIn: 0, fadeOut: 0 }
+    { directory, kind, notes, loops, fadeIn: 0, fadeOut: 0 }
   )
 }

@@ -189,6 +189,31 @@ test('the sample wave plays the set at the pitch of each note', (t) => {
   t.is(pitchOf(play(voice, 0.25)), 40)
 })
 
+test('a slice with a loop keeps ringing while the note is held', (t) => {
+  const directory = sampleFolder()
+  // A short slice: 0.3 seconds, looped from 0.1 to 0.25.
+  saveToneSet(directory, 'held', [45], {
+    seconds: 0.3,
+    loops: [{ start: Math.round(RATE * 0.1), end: Math.round(RATE * 0.25) }],
+  })
+  saveToneSet(directory, 'once', [45], { seconds: 0.3 })
+  const held = voiceWith(directory, 'held')
+  held.noteOn(52, false)
+  const ringing = play(held, 1.5)
+  // A second after the slice ran out, still sounding at its pitch.
+  const late = ringing.subarray(-4000)
+  t.true(rms(late) > 0.02)
+  t.is(pitchOf(late), 52)
+  // Let go, it fades with the envelope.
+  held.noteOff()
+  play(held, 0.2)
+  t.true(rms(play(held, 0.1)) < 1e-4)
+  // Without the loop the same note stops when the slice runs out.
+  const once = voiceWith(directory, 'once')
+  once.noteOn(52, false)
+  t.true(rms(play(once, 1.5).subarray(-4000)) < 1e-4)
+})
+
 test('a set with no notes is pitched from the note it sounds at', (t) => {
   const directory = sampleFolder()
   const data = tone(40, 1)
