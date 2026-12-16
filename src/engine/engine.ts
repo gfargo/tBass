@@ -118,6 +118,11 @@ export class BassEngine {
   */
   private countInSteps = 0
   /**
+  The frame the first line of this play fell on, a count-in click or a
+  step, once it has been reached.
+  */
+  private firstSoundLine: number | undefined
+  /**
   The voice is held over from a step that slides.
   */
   private holding = false
@@ -201,6 +206,18 @@ export class BassEngine {
     this.nextCount = -this.countInSteps
     this.holding = false
     this.started.length = 0
+    this.firstSoundLine = undefined
+  }
+
+  /**
+  Where the first thing this play sounds falls, the first click of a
+  count-in or else the first step, as an engine frame: where play waits for
+  until then. It moves with the grid until that line is reached.
+  */
+  get firstSound(): number | undefined {
+    return this.playingValue
+      ? (this.firstSoundLine ?? this.nextLine)
+      : undefined
   }
 
   /**
@@ -374,6 +391,7 @@ export class BassEngine {
   A grid line is reached: play its step, with swing on every second one.
   */
   private line(): void {
+    this.firstSoundLine ??= this.nextLine
     if (this.nextCount < 0) {
       this.countLine()
       return

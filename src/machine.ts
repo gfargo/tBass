@@ -1,4 +1,5 @@
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
+import { beatsUntil, type BarWait } from '@gfargo/tsoundkit/sync'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
 import { UndoHistory } from '@gfargo/tsoundkit/undo'
 import { PATTERN_SLOTS, SONG_LENGTH, songText, type Bank } from './bank.js'
@@ -65,6 +66,12 @@ export type MachineState = {
   in.
   */
   readonly countingIn: number | undefined
+  /**
+  While play waits for the other apps' next bar (`--sync`) with nothing
+  heard yet: when it starts, the time heard now and the tempo, for
+  tSoundKit's countdown. Undefined otherwise.
+  */
+  readonly barWait: BarWait | undefined
   /**
   Step entry: while stopped, note keys write at the cursor.
   */
@@ -233,6 +240,7 @@ export class BassMachine {
   private readonly countInBars: number
   private lastStep: number | undefined
   private lastCount: number | undefined
+  private lastWait: number | undefined
   private lastFilter = 0
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
@@ -320,11 +328,18 @@ export class BassMachine {
   tick(): void {
     const step = this.heardStep()
     const count = this.countingIn()
+    const wait = this.waitingForBar()
+    // The countdown changes once a beat.
+    const waitBeats =
+      wait === undefined
+        ? undefined
+        : beatsUntil(wait.startsAt, wait.now, wait.tempo)
     const filter = this.filterPosition()
     const now = this.now()
     if (
       step === this.lastStep &&
       count === this.lastCount &&
+      waitBeats === this.lastWait &&
       (!(Math.abs(filter - this.lastFilter) > 0.01) ||
         now - this.lastTickDraw < FILTER_REDRAW_GAP)
     ) {
@@ -333,6 +348,7 @@ export class BassMachine {
 
     this.lastStep = step
     this.lastCount = count
+    this.lastWait = waitBeats
     this.lastFilter = filter
     this.lastTickDraw = now
     this.changed()
@@ -419,7 +435,12 @@ export class BassMachine {
   countingIn(): number | undefined {
     const { downbeat } = this.engine
     const steps = this.engine.countIn
-    if (downbeat === undefined || steps === 0) {
+    // Waiting for the other apps' bar, the count-in hasn't begun.
+    if (
+      downbeat === undefined ||
+      steps === 0 ||
+      this.waitingForBar() !== undefined
+    ) {
       return undefined
     }
 
@@ -430,6 +451,31 @@ export class BassMachine {
 
     const beat = this.engine.stepFrames * STEPS_PER_BEAT
     return Math.min(steps / STEPS_PER_BEAT, Math.ceil(left / beat))
+  }
+
+  /**
+  While play waits for the other apps' next bar (`--sync`) and nothing of
+  it is heard yet, not even a count-in click: when it starts and the time
+  heard now, in seconds on the engine's clock, and the tempo. Undefined
+  otherwise, and always without the other apps, where play starts at once.
+  */
+  waitingForBar(): BarWait | undefined {
+    const first = this.engine.firstSound
+    if (first === undefined || this.sync === undefined) {
+      return undefined
+    }
+
+    const heard = this.output.heardFrame()
+    if (heard >= first) {
+      return undefined
+    }
+
+    const rate = this.engine.sampleRate
+    return {
+      startsAt: first / rate,
+      now: heard / rate,
+      tempo: this.engine.tempo,
+    }
   }
 
   silence(): void {
@@ -1330,6 +1376,7 @@ export class BassMachine {
       playing: this.playing,
       recording: this.recordingValue,
       countingIn: this.countingIn(),
+      barWait: this.waitingForBar(),
       stepEntry: this.stepEntryValue,
       step: this.heardStep(),
       cursor: this.cursorValue,
