@@ -8,7 +8,9 @@ import { makeMachine, RATE } from './helpers.js'
 const headerText = (parts: ReadonlyArray<{ text: string }>) =>
   parts.map((part) => part.text).join('  ')
 
-/** The header as text, every part kept, as a wide terminal shows it. */
+/**
+The header as text, every part kept, as a wide terminal shows it.
+*/
 const headerAt = (state: Parameters<typeof headerParts>[0]) =>
   headerText(headerParts(state, '', 200))
 
