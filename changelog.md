@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/gfargo/tBass/compare/v0.7.0...v0.8.0) (2026-12-16)
+
+
+### 🌟 New Features
+
+* a sample set's notes keep ringing through their loop ([d524b17](https://github.com/gfargo/tBass/commit/d524b173d040a0c8c63ac9e6b79089887a1bf24b))
+* use the shared sample set picker on ` ([fc8ecd1](https://github.com/gfargo/tBass/commit/fc8ecd1bff27fef09f8c1735ca132e14905c4363))
+
 ## [0.7.0](https://github.com/gfargo/tBass/compare/v0.6.1...v0.7.0) (2026-12-16)
 
 
