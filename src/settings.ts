@@ -1,16 +1,17 @@
 import os from 'node:os'
 import path from 'node:path'
-import { commandProblem } from '@gfargo/tsoundkit/players'
+import { splitCommand } from '@gfargo/tsoundkit/players'
 import {
+  latencyReason,
   loadSettings,
   mergeOptions,
   settingsPath,
   SHARED_SETTINGS,
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
-import { DEFAULT_UNDO_STEPS, undoBudgetProblem } from '@gfargo/tsoundkit/undo'
+import { DEFAULT_UNDO_STEPS, undoBudgetReason } from '@gfargo/tsoundkit/undo'
 import { DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
-import { outputNameProblem } from './output.js'
+import { outputNameReason } from './output.js'
 
 /**
 What `settings.json` can hold: the settings every app shares, how many
@@ -37,43 +38,58 @@ export type StartOptions = {
 export type Settings = SettingValues<typeof SETTINGS>
 
 /**
-Why a latency can't be used, or undefined.
+Why a count-in can't be used, worded to follow its name, or undefined:
+whole bars from 0 to 2, as in tDrums.
 */
-export const latencyProblem = (
-  value: number | undefined
-): string | undefined =>
-  value === undefined || (Number.isFinite(value) && value >= 0 && value <= 2)
-    ? undefined
-    : '--latency needs a number of seconds from 0 to 2'
-
-/**
-Why a count-in can't be used, or undefined: whole bars from 0 to 2, as in
-tDrums.
-*/
-export const countInProblem = (
-  value: number | undefined
-): string | undefined =>
+export const countInReason = (value: number | undefined): string | undefined =>
   value === undefined ||
   (Number.isSafeInteger(value) && value >= 0 && value <= MAX_COUNT_IN)
     ? undefined
-    : `--count-in needs a whole number of bars from 0 to ${MAX_COUNT_IN}`
+    : `must be a whole number of bars from 0 to ${MAX_COUNT_IN}`
 
 /**
-Why a value can't be used, with the flag's name in front, or undefined.
-The same checks as the flags, so the file and the flags agree.
+Checks the count-in flag. Returns why it can't be used, such as `--count-in
+must be a whole number of bars from 0 to 2`, or undefined.
+*/
+export const countInProblem = (
+  value: number | undefined
+): string | undefined => {
+  const reason = countInReason(value)
+  return reason === undefined ? undefined : `--count-in ${reason}`
+}
+
+/**
+Why a command can't be split into words, or undefined: tSoundKit's own
+reason, the one `--stream` gives.
+*/
+const commandReason = (value: string | undefined): string | undefined => {
+  if (value === undefined) {
+    return undefined
+  }
+
+  try {
+    splitCommand(value)
+    return undefined
+  } catch (error) {
+    return (error as Error).message
+  }
+}
+
+/**
+Why a value can't be used, worded to follow its name, or undefined. The
+same checks as the flags, so the file and the flags agree.
 */
 const checks: {
   readonly [K in keyof Settings]-?: (value: Settings[K]) => string | undefined
 } = {
-  output: (value) => outputNameProblem(value),
-  stream: (value) => commandProblem('--stream', value),
+  output: (value) => outputNameReason(value),
+  stream: commandReason,
   // The command for playing a file, which tBass never does.
   player: () => undefined,
-  latency: latencyProblem,
-  undo: (value) => (value === undefined ? undefined : undoBudgetProblem(value)),
-  countIn: countInProblem,
-  exportFolder: (value) =>
-    value?.trim() === '' ? '--exportFolder needs a folder' : undefined,
+  latency: latencyReason,
+  undo: (value) => (value === undefined ? undefined : undoBudgetReason(value)),
+  countIn: countInReason,
+  exportFolder: (value) => (value?.trim() === '' ? 'is empty' : undefined),
 }
 
 /**
@@ -107,9 +123,7 @@ export const readSettings = (
       values[name] =
         name === 'exportFolder' ? settingFolder(value as string, file) : value
     } else {
-      problems.push(
-        `${problem.replace(/^--\S+/v, () => `"${name}" in ${file}`)}, so it was skipped`
-      )
+      problems.push(`"${name}" in ${file} ${problem}, so it was skipped`)
     }
   }
 

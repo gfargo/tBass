@@ -6,6 +6,7 @@ import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { commandProblem } from '@gfargo/tsoundkit/players'
+import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
@@ -40,7 +41,6 @@ import { sourceForSound, type SampleSource } from './samples.js'
 import {
   countInProblem,
   defaultSettingsPath,
-  latencyProblem,
   readSettings,
   startOptions,
 } from './settings.js'
@@ -137,11 +137,13 @@ const wholeNumberProblem = (
   value: number | undefined,
   low: number,
   high: number
-): string | undefined =>
-  value === undefined ||
-  (Number.isSafeInteger(value) && value >= low && value <= high)
-    ? undefined
-    : `--${name} needs a whole number from ${low} to ${high}`
+): string | undefined => {
+  const reason =
+    value === undefined
+      ? undefined
+      : rangeCheck(low, high, { wholeNumber: true })(value)
+  return reason === undefined ? undefined : `--${name} ${reason}`
+}
 
 const flagProblem =
   wholeNumberProblem('pattern', cli.flags.pattern, 1, PATTERN_SLOTS) ??
@@ -158,7 +160,7 @@ if (flagProblem !== undefined) {
 }
 
 if (cli.flags.tempo !== undefined && !Number.isFinite(cli.flags.tempo)) {
-  fail('--tempo needs a number of beats per minute')
+  fail('--tempo must be a number of beats per minute')
 }
 
 const { values: settings, problems: settingsProblems } = readSettings()

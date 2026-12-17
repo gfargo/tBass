@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
+import { MAX_UNDO_STEPS } from '@gfargo/tsoundkit/undo'
 import { readSettings, startOptions } from '../settings.js'
 
 /**
@@ -45,20 +46,29 @@ test('a latency out of range is skipped', (t) => {
   for (const latency of [-0.5, 3]) {
     const { values, problems } = readSettings(settingsFile({ latency }))
     t.is(values.latency, undefined)
-    t.regex(problems[0]!, /"latency" in .* needs a number of seconds/v)
+    t.regex(
+      problems[0]!,
+      /"latency" in .* must be a number of seconds from 0 to 2, so it was skipped$/v
+    )
   }
 })
 
 test('an output that tBass has no player for is skipped', (t) => {
   const { values, problems } = readSettings(settingsFile({ output: 'winamp' }))
   t.is(values.output, undefined)
-  t.regex(problems[0]!, /"output" in .* must be one of/v)
+  t.regex(
+    problems[0]!,
+    /"output" in .* must be one of: .*none, so it was skipped$/v
+  )
 })
 
 test('an undo budget out of range is skipped', (t) => {
-  const { values, problems } = readSettings(settingsFile({ undo: -1 }))
+  const file = settingsFile({ undo: -1 })
+  const { values, problems } = readSettings(file)
   t.is(values.undo, undefined)
-  t.is(problems.length, 1)
+  t.deepEqual(problems, [
+    `"undo" in ${file} must be a whole number from 0 to ${MAX_UNDO_STEPS}, so it was skipped`,
+  ])
 })
 
 test('the export folder can start from home or the settings folder', (t) => {
@@ -80,7 +90,7 @@ test('an empty export folder is skipped', (t) => {
   for (const exportFolder of ['', '  ']) {
     const { values, problems } = readSettings(settingsFile({ exportFolder }))
     t.is(values.exportFolder, undefined)
-    t.regex(problems[0]!, /"exportFolder" in .* needs a folder/v)
+    t.regex(problems[0]!, /"exportFolder" in .* is empty, so it was skipped$/v)
   }
 })
 
@@ -93,6 +103,9 @@ test('the count-in is read, and one out of range is skipped', (t) => {
   for (const countIn of [3, -1, 1.5]) {
     const { values, problems } = readSettings(settingsFile({ countIn }))
     t.is(values.countIn, undefined)
-    t.regex(problems[0]!, /"countIn" in .* needs a whole number of bars/v)
+    t.regex(
+      problems[0]!,
+      /"countIn" in .* must be a whole number of bars from 0 to 2, so it was skipped$/v
+    )
   }
 })
