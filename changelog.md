@@ -5,7 +5,6 @@
 
 ### 🐞 Bug Fixes
 
-* **deps:** move to tSoundKit 0.19.0 so settings errors say "must be" ([97e7182](https://github.com/gfargo/tBass/commit/97e71826cc05a9b73d0e3a2afb8d5ceea5224ae4))
 * **deps:** move to tSoundKit 0.19.0 so settings errors say "must be" ([734233e](https://github.com/gfargo/tBass/commit/734233ef367d553eef765df41308c720711c9152))
 
 ## [0.8.2](https://github.com/gfargo/tBass/compare/v0.8.1...v0.8.2) (2026-12-17)
