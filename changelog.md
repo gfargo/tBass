@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.2](https://github.com/gfargo/tBass/compare/v0.8.1...v0.8.2) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* word settings and flag errors the same way as the other apps ([b8826b6](https://github.com/gfargo/tBass/commit/b8826b635432d7f7d229b56462963b548e5f61f7))
+* word settings and flag errors the same way as the other apps ([07f78b4](https://github.com/gfargo/tBass/commit/07f78b4144fd479ae941e4cb8fb850f51bdb73e6))
+
 ## [0.8.1](https://github.com/gfargo/tBass/compare/v0.8.0...v0.8.1) (2026-12-17)
 
 
