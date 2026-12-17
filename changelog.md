@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.1](https://github.com/gfargo/tBass/compare/v0.8.0...v0.8.1) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** move to tSoundKit 0.18.1 so the countdown keeps its beat count ([56e8e6d](https://github.com/gfargo/tBass/commit/56e8e6d47dee1b8f2dde4744cddced80b169b27e))
+* **deps:** move to tSoundKit 0.18.1 so the countdown keeps its beat count ([110dd0d](https://github.com/gfargo/tBass/commit/110dd0de6acd2b2e201dd5dfe866b93ee821ccb4))
+
 ## [0.8.0](https://github.com/gfargo/tBass/compare/v0.7.0...v0.8.0) (2026-12-16)
 
 
