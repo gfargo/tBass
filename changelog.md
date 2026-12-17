@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.3](https://github.com/gfargo/tBass/compare/v0.8.2...v0.8.3) (2026-12-17)
+
+
+### 🐞 Bug Fixes
+
+* **deps:** move to tSoundKit 0.19.0 so settings errors say "must be" ([734233e](https://github.com/gfargo/tBass/commit/734233ef367d553eef765df41308c720711c9152))
+
 ## [0.8.2](https://github.com/gfargo/tBass/compare/v0.8.1...v0.8.2) (2026-12-17)
 
 
