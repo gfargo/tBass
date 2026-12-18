@@ -6,6 +6,7 @@ import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
+import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
@@ -465,7 +466,10 @@ const app = render(
   }
 )
 
-const shutDown = (): boolean => {
+// Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
+// unmounts the app, so Ink puts the terminal back, and the patterns are
+// saved before the process ends, with 128 plus the signal's number.
+await runUntilExit(app, () => {
   machine.dispose()
   output.close()
   fxSend?.close()
@@ -482,19 +486,4 @@ const shutDown = (): boolean => {
   }
 
   return false
-}
-
-// Closing the terminal window or a kill sends these. Ink restores the
-// terminal on its own; save the patterns before the process ends.
-for (const [signal, code] of [
-  ['SIGHUP', 129],
-  ['SIGTERM', 143],
-] as const) {
-  process.once(signal, () => {
-    app.unmount()
-    process.exit(shutDown() ? code : 1)
-  })
-}
-
-await app.waitUntilExit()
-process.exit(shutDown() ? 0 : 1)
+})
