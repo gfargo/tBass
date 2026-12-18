@@ -391,16 +391,23 @@ const machine = new BassMachine({
 latestBank = machine.bank
 
 output.onProblem = (message) => {
-  machine.say(message, 30)
+  machine.problem(message, 'sound')
 }
 
 output.onNotice = (message) => {
+  machine.resolve('sound')
   machine.changed()
-  machine.say(message, 6)
+  machine.say(message)
 }
 
 showSaveProblem = (message) => {
-  machine.say(message, 30)
+  machine.problem(message, 'save')
+}
+
+// What went wrong as tBass started, each on its own until Esc; the help
+// lists them all.
+for (const [index, problem] of notices.entries()) {
+  machine.problem(problem, `start ${index}`)
 }
 
 // Where the export key saves: the exportFolder setting, or the folder tBass
@@ -450,21 +457,14 @@ if (process.stdin.isTTY) {
   process.stdin.setRawMode(true)
 }
 
-const app = render(
-  <App
-    machine={machine}
-    notice={notices.length > 0 ? notices.join('\n') : undefined}
-    onExport={onExport}
-  />,
-  {
-    alternateScreen: true,
-    exitOnCtrlC: false,
-    kittyKeyboard: KITTY_KEYBOARD,
-    // Rewrite only the lines that changed: while playing, most of the
-    // screen stays as it was from one step to the next.
-    incrementalRendering: true,
-  }
-)
+const app = render(<App machine={machine} onExport={onExport} />, {
+  alternateScreen: true,
+  exitOnCtrlC: false,
+  kittyKeyboard: KITTY_KEYBOARD,
+  // Rewrite only the lines that changed: while playing, most of the
+  // screen stays as it was from one step to the next.
+  incrementalRendering: true,
+})
 
 // Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 // unmounts the app, so Ink puts the terminal back, and the patterns are

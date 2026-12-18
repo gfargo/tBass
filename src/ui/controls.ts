@@ -604,20 +604,21 @@ export class Controls {
     }
 
     if (this.exporting) {
-      machine.say('Still exporting…', 3)
+      machine.say('Still exporting…')
       return
     }
 
     this.exporting = true
-    machine.say('Exporting…', Infinity)
+    machine.say('Exporting…')
     Promise.resolve(onExport())
       .then((message) => {
-        machine.say(message, 8)
+        machine.resolve('export')
+        machine.say(message)
       })
       .catch((error: unknown) => {
-        machine.say(
+        machine.problem(
           `Export failed: ${error instanceof Error ? error.message : String(error)}`,
-          8
+          'export'
         )
       })
       .finally(() => {

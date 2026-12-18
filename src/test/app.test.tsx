@@ -79,11 +79,42 @@ test('Ctrl+Y typed brings back what Backspace took back', async (t) => {
   app.unmount()
 })
 
-test('a notice shows at start', (t) => {
+test('a problem stays through note keys until Esc, and the help keeps it', async (t) => {
   const { machine } = makeMachine(createBank())
-  const app = render(<App machine={machine} notice="Sound: no player" />)
-  t.regex(strip(app.lastFrame()), /Sound: no player/v)
+  machine.problem('Sound: no player', 'sound')
+  machine.problem('Settings: "undo" was skipped', 'start 0')
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  // One problem at a time, on one line, with "!" so it reads without
+  // colour: a second never pushes the screen down.
+  t.regex(strip(app.lastFrame()), /! Settings: "undo" was skipped/v)
+  t.notRegex(strip(app.lastFrame()), /Sound: no player/v)
+  app.stdin.write('z')
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /! Settings/v)
+  app.stdin.write('\u{1B}')
+  await delay(40)
+  t.notRegex(strip(app.lastFrame()), /Settings|no player/v)
+  app.stdin.write('?')
+  await delay(20)
+  // Both are on the help's last page.
+  for (let page = 0; page < 4; page++) {
+    app.stdin.write('\u{1B}[6~')
+  }
+
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /! Sound: no player/v)
   app.unmount()
+})
+
+test('a notice fades after a few seconds, and note keys leave it', (t) => {
+  let now = 0
+  const { machine } = makeMachine(createBank(), { messageClock: () => now })
+  machine.say('Swing 54%')
+  machine.noteDown(36, false)
+  t.is(machine.message, 'Swing 54%')
+  now = 4001
+  t.is(machine.message, undefined)
 })
 
 test('cells, rows and step text', (t) => {
@@ -364,7 +395,7 @@ test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
   resizeTo(app.stdout, 40, 12)
-  await delay(20)
+  await delay(60)
   let frame = strip(app.lastFrame())
   t.regex(frame, /tBass needs a bigger window/v)
   t.regex(frame, /It's 40×12; make it at least 46×20/v)
@@ -374,12 +405,12 @@ test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t
   app.stdin.write('=')
   app.stdin.write('.')
   app.stdin.write(' ')
-  await delay(20)
+  await delay(60)
   t.is(machine.bank.tempo, tempo)
   t.false(machine.playing)
   machine.play()
   resizeTo(app.stdout, 40, 13)
-  await delay(20)
+  await delay(60)
   frame = strip(app.lastFrame())
   t.regex(frame, /The line keeps playing\. Ctrl\+C quits\./v)
   machine.stop()

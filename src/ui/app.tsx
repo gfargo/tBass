@@ -10,9 +10,12 @@ import {
   helpFooterText,
   helpOwnsKey,
   helpPageStep,
+  MessageLine,
   Text,
   turnHelpPage,
+  useMessages,
 } from '@gfargo/tsoundkit/ink'
+import type { ShownMessage } from '@gfargo/tsoundkit/messages'
 import { barWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
@@ -40,19 +43,9 @@ export type AppProps = {
   once or when the files are written.
   */
   readonly onExport?: () => string | Promise<string>
-  readonly notice?: string
-  /**
-  How long the start-up notice stays, in seconds. Any key clears it sooner.
-  */
-  readonly noticeSeconds?: number
 }
 
-export default function App({
-  machine,
-  onExport,
-  notice,
-  noticeSeconds = 10,
-}: AppProps) {
+export default function App({ machine, onExport }: AppProps) {
   const state = useSyncExternalStore(machine.subscribe, machine.getState)
   const { exit, suspendTerminal } = useApp()
   const controls = useMemo(
@@ -90,21 +83,7 @@ export default function App({
     [controls]
   )
 
-  // The start-up notice is for the first moments only: it goes after a
-  // while or at the first key.
-  const [showNotice, setShowNotice] = useState(notice !== undefined)
-  useEffect(() => {
-    if (!showNotice) {
-      return
-    }
-
-    const timer = setTimeout(() => {
-      setShowNotice(false)
-    }, noticeSeconds * 1000)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [showNotice, noticeSeconds])
+  const message = useMessages(machine.messages)
 
   const width = columns > 0 ? columns : 80
   const height = rows > 0 ? rows : 24
@@ -115,6 +94,7 @@ export default function App({
     height: height - 3,
     mode: keyRelease,
     syncText: machine.syncText(inner),
+    problems: machine.messages.recall(),
   }
   const helpPages = helpLayout(help).pages.length
   // The help's page, turned here so no key behind the help acts.
@@ -122,7 +102,6 @@ export default function App({
   const [helpPage, setHelpPage] = useState(0)
 
   useInput((input, key) => {
-    setShowNotice(false)
     if (showHelp && helpOwnsKey(key, helpPages)) {
       setHelpPage((page) => turnHelpPage(page, helpPageStep(key), helpPages))
       return
@@ -157,7 +136,6 @@ export default function App({
     perRow,
     focus: playhead ?? state.cursor,
   })
-  const message = showNotice && notice !== undefined ? notice : state.message
   const cursorStep = pattern.steps[state.cursor]!
   const stepEntryOn = state.stepEntry && !state.playing
 
@@ -235,9 +213,10 @@ export default function App({
         </Box>
       )}
       <Box flexDirection="column" flexShrink={0}>
-        <MessageLine
+        <MessageOrSync
           message={message}
           sync={showHelp ? undefined : state.sync}
+          width={inner}
         />
         <Text dimColor wrap="truncate-end">
           {footer}
@@ -568,21 +547,19 @@ function SongStrip({
 }
 
 /**
-The latest message, or else how sync stands.
+The message showing, or else how sync stands.
 */
-function MessageLine({
+function MessageOrSync({
   message,
   sync = ' ',
+  width,
 }: {
-  readonly message: string | undefined
+  readonly message: ShownMessage | undefined
   readonly sync: string | undefined
+  readonly width: number
 }) {
   if (message !== undefined) {
-    return (
-      <Text wrap="truncate-end" color={COLORS.accent}>
-        {message}
-      </Text>
-    )
+    return <MessageLine message={message} width={width} />
   }
 
   return (

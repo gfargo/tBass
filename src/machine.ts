@@ -1,3 +1,4 @@
+import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { beatsUntil, type BarWait } from '@gfargo/tsoundkit/sync'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
@@ -176,6 +177,10 @@ export type MachineOptions = {
   unless given.
   */
   readonly sampleDirectory?: string
+  /**
+  The clock notices fade by, in ms. `Date.now` unless given.
+  */
+  readonly messageClock?: () => number
 }
 
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
@@ -223,8 +228,11 @@ export class BassMachine {
   song starts, after the pattern playing when song mode came on.
   */
   private songIndex = -1
-  private messageValue: string | undefined
-  private messageTimer: ReturnType<typeof setTimeout> | undefined
+  /**
+  What the message line says: notices that fade, and problems that stay
+  until Esc or until they clear.
+  */
+  readonly messages: MessageBoard
   private state: MachineState
   private readonly listeners = new Set<() => void>()
   private readonly history: UndoHistory<Recorded>
@@ -265,6 +273,10 @@ export class BassMachine {
     this.countInBars = clampCountIn(options.countIn ?? DEFAULT_COUNT_IN)
     this.now = options.now ?? (() => performance.now() / 1000)
     this.sampleDirectory = options.sampleDirectory
+    this.messages = new MessageBoard({ now: options.messageClock })
+    this.messages.subscribe(() => {
+      this.changed()
+    })
     this.engine.pattern = () => this.pattern
     this.engine.voice.sound = this.bankValue.sound
     this.engine.setTempo(this.bankValue.tempo)
@@ -478,9 +490,12 @@ export class BassMachine {
     }
   }
 
+  /**
+  Esc: stop every sound, and hide the messages showing.
+  */
   silence(): void {
     this.engine.silence()
-    this.say(undefined)
+    this.messages.dismiss()
   }
 
   // Tempo, swing, click
@@ -911,7 +926,7 @@ export class BassMachine {
   turnKnob(knob: Knob, by: number): void {
     const value = clampKnob(this.bankValue.sound[knob] + by)
     this.setSound({ ...this.bankValue.sound, [knob]: value })
-    this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`, 1.5)
+    this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`)
   }
 
   /**
@@ -1009,7 +1024,7 @@ export class BassMachine {
       source = this.loadSource(name, mode)
     } catch (error) {
       const reason = (error as Error).message
-      this.say(`Couldn't load the sample set "${name}": ${reason}`, 8)
+      this.say(`Couldn't load the sample set "${name}": ${reason}`)
       return reason
     }
 
@@ -1023,7 +1038,8 @@ export class BassMachine {
       source.problems.length > 0
         ? ` (${source.problems.length} slice${source.problems.length === 1 ? '' : 's'} couldn't be read)`
         : ''
-    this.say(`Sample set "${name}": ${sourceText(source)}${skipped}`, 6)
+    this.resolve('sample')
+    this.say(`Sample set "${name}": ${sourceText(source)}${skipped}`)
     return undefined
   }
 
@@ -1047,9 +1063,9 @@ export class BassMachine {
       }
 
       this.setSound({ ...sound, wave: 'saw' })
-      this.say(
+      this.problem(
         `Couldn't load the sample set "${sound.sample.set}" (${(error as Error).message}), so the bass plays saw. \` picks a set.`,
-        12
+        'sample'
       )
     }
   }
@@ -1142,33 +1158,35 @@ export class BassMachine {
   // Messages
 
   /**
-  Show a line for `seconds`, or until the next one.
+  Show a notice: it fades after a few seconds, and playing notes doesn't
+  wipe it. With nothing, take the notice showing down.
   */
-  say(message: string | undefined, seconds = 4): void {
-    this.messageValue = message
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
-      this.messageTimer = undefined
+  say(message: string | undefined, { short }: { short?: string } = {}): void {
+    if (message === undefined) {
+      this.messages.clearNotice()
+      return
     }
 
-    if (message !== undefined && Number.isFinite(seconds)) {
-      this.messageTimer = setTimeout(() => {
-        this.messageTimer = undefined
-        if (this.messageValue !== message) {
-          return
-        }
-
-        this.messageValue = undefined
-        this.changed()
-      }, seconds * 1000)
-      this.messageTimer.unref?.()
-    }
-
-    this.changed()
+    this.messages.notice(message, { short })
   }
 
+  /**
+  Show a problem: it stays until Esc, or until `resolve(id)` says it has
+  cleared, and the help lists it while it stands.
+  */
+  problem(text: string, id: string): void {
+    this.messages.problem(text, { id })
+  }
+
+  resolve(id: string): void {
+    this.messages.resolve(id)
+  }
+
+  /**
+  The line the message line shows now, a problem's or a notice's.
+  */
   get message(): string | undefined {
-    return this.messageValue
+    return this.messages.current()?.text
   }
 
   changed(): void {
@@ -1181,10 +1199,6 @@ export class BassMachine {
   dispose(): void {
     if (this.poll !== undefined) {
       clearInterval(this.poll)
-    }
-
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
     }
 
     if (this.warmTimer !== undefined) {
@@ -1386,7 +1400,7 @@ export class BassMachine {
       songMode: this.songModeValue,
       songPosition:
         this.songModeValue && this.songIndex >= 0 ? this.songIndex : undefined,
-      message: this.messageValue,
+      message: this.message,
       sound: this.output.noPlayer
         ? 'no player found (see --help)'
         : this.output.name,
