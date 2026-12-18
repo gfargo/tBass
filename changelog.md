@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/gfargo/tBass/compare/v0.10.0...v0.10.1) (2026-12-18)
+
+
+### 🐞 Bug Fixes
+
+* move to tSoundKit 0.23.1 ([#68](https://github.com/gfargo/tBass/issues/68)) ([eaaa980](https://github.com/gfargo/tBass/commit/eaaa9809222cd36b1dd93f86b8b67b97a3dc9609))
+
 ## [0.10.0](https://github.com/gfargo/tBass/compare/v0.9.1...v0.10.0) (2026-12-18)
 
 
