@@ -1,8 +1,9 @@
 import test from 'ava'
 import type { SyncGrid } from '@gfargo/tsoundkit/sync'
+import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
 import { createBank } from '../bank.js'
 import type { SyncPort } from '../sync.js'
-import { fitParts, headerParts } from '../ui/app.js'
+import { headerParts } from '../ui/app.js'
 import { makeMachine, RATE } from './helpers.js'
 
 const headerText = (parts: ReadonlyArray<{ text: string }>) =>
@@ -12,7 +13,7 @@ const headerText = (parts: ReadonlyArray<{ text: string }>) =>
 The header as text, every part kept, as a wide terminal shows it.
 */
 const headerAt = (state: Parameters<typeof headerParts>[0]) =>
-  headerText(headerParts(state, '', 200))
+  headerText(headerParts(state, undefined, 200))
 
 /**
 A machine linked to the other apps, on a grid whose next bar is 1.9 s
@@ -74,10 +75,10 @@ test('the countdown takes only the room the line has spare', (t) => {
   machine.togglePlay()
   const state = machine.getState()
   const playing = fitParts(
-    headerParts({ ...state, barWait: undefined }, '', 60),
+    headerParts({ ...state, barWait: undefined }, undefined, 60),
     60
   )
-  const waiting = fitParts(headerParts(state, '', 60), 60)
+  const waiting = fitParts(headerParts(state, undefined, 60), 60)
   // The same parts as while playing, the label swapped for the wait.
   t.deepEqual(
     waiting.map((part) => part.text).slice(2),
@@ -86,7 +87,7 @@ test('the countdown takes only the room the line has spare', (t) => {
   t.not(waiting[1]!.text, '▶ playing')
   t.true(headerText(waiting).length <= 60)
   // At its narrowest, the beats left, no wider than the label.
-  const narrow = fitParts(headerParts(state, '', 10), 10)
+  const narrow = fitParts(headerParts(state, undefined, 10), 10)
   t.regex(headerText(narrow), /^tBass {2}in 4 {2}120 BPM/v)
   machine.dispose()
 })
@@ -97,7 +98,7 @@ test('with a count-in, the countdown runs until the first click', (t) => {
   // Waiting for the bar, the count-in hasn't begun and REC is dim.
   t.is(machine.getState().countingIn, undefined)
   t.not(machine.getState().barWait, undefined)
-  const waiting = headerParts(machine.getState(), '', 200)
+  const waiting = headerParts(machine.getState(), undefined, 200)
   t.false(headerText(waiting).includes('count-in'))
   t.true(waiting.some((part) => part.text === '● REC' && part.dim === true))
   advance(2)

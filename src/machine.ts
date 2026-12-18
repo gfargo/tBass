@@ -1,3 +1,4 @@
+import type { SoundState } from '@gfargo/tsoundkit/header'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { beatsUntil, type BarWait } from '@gfargo/tsoundkit/sync'
@@ -104,10 +105,10 @@ export type MachineState = {
   readonly songPosition: number | undefined
   readonly message: string | undefined
   /**
-  Where the sound goes, for the header: the player, "off", or "no player
-  found (see --help)".
+  Where the sound goes, for the header: the player, or that the sound is
+  off or no player was found.
   */
-  readonly sound: string
+  readonly sound: SoundState
   /**
   The filter's cutoff as heard now, envelope included, 0 to 1 on the
   cutoff knob's scale.
@@ -1493,8 +1494,10 @@ export class BassMachine {
         this.songModeValue && this.songIndex >= 0 ? this.songIndex : undefined,
       message: this.message,
       sound: this.output.noPlayer
-        ? 'no player found (see --help)'
-        : this.output.name,
+        ? { noPlayer: true }
+        : this.output.name === 'off'
+          ? { off: true }
+          : { player: this.output.name },
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
       sample:

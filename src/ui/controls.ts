@@ -1,5 +1,6 @@
 import { ConfirmTwice } from '@gfargo/tsoundkit/confirm'
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
+import { KEY_RELEASE_TEXT } from '@gfargo/tsoundkit/ink'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
 import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
 import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
@@ -651,8 +652,16 @@ export class Controls {
   }
 
   private syncMode(): void {
-    if (this.tracker.mode !== this.state.keyRelease) {
-      this.set({ keyRelease: this.tracker.mode })
+    if (this.tracker.mode === this.state.keyRelease) {
+      return
+    }
+
+    this.set({ keyRelease: this.tracker.mode })
+    // Said once, as a notice, not kept in the header.
+    if (this.tracker.mode === 'estimated') {
+      this.options.machine.messages.notice(KEY_RELEASE_TEXT.estimated, {
+        once: 'releases',
+      })
     }
   }
 

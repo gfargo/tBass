@@ -291,13 +291,18 @@ test('in a narrow window the count-in shows without REC, so it fits', async (t) 
 
 test('the header says when no player was found', async (t) => {
   const { machine, output } = makeMachine(createBank())
-  t.is(machine.getState().sound, 'test')
+  t.deepEqual(machine.getState().sound, { player: 'test' })
+  let app = render(<App machine={machine} />)
+  await delay(20)
+  // A player that works says nothing.
+  t.notRegex(strip(app.lastFrame()), /sound:/v)
+  app.unmount()
   output.noPlayer = true
   machine.changed()
-  t.is(machine.getState().sound, 'no player found (see --help)')
-  const app = render(<App machine={machine} />)
+  t.deepEqual(machine.getState().sound, { noPlayer: true })
+  app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sound: no player found/v)
+  t.regex(strip(app.lastFrame()), /sound: no player/v)
   app.unmount()
 })
 

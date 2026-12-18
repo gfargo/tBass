@@ -9,12 +9,24 @@ import {
   Box,
   helpFooterText,
   helpOwnsKey,
+  HeaderLine,
   helpPageStep,
   MessageLine,
   Text,
   turnHelpPage,
+  useFxState,
   useMessages,
 } from '@gfargo/tsoundkit/ink'
+import {
+  fitHeader,
+  fxPart,
+  headerParts as sharedParts,
+  headerWidth,
+  type HeaderPart,
+  soundPart,
+  unlessDefault,
+} from '@gfargo/tsoundkit/header'
+import { cellWidth } from '@gfargo/tsoundkit/text'
 import type { ShownMessage } from '@gfargo/tsoundkit/messages'
 import { barWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
@@ -43,10 +55,16 @@ export type AppProps = {
   once or when the files are written.
   */
   readonly onExport?: () => string | Promise<string>
+  /**
+  The link to tFx, when tBass sends to it: the header shows "→ tFx" and the
+  look while they're linked.
+  */
+  readonly fxSend?: Parameters<typeof useFxState>[0]
 }
 
-export default function App({ machine, onExport }: AppProps) {
+export default function App({ machine, onExport, fxSend }: AppProps) {
   const state = useSyncExternalStore(machine.subscribe, machine.getState)
+  const fx = useFxState(fxSend)
   const { exit, suspendTerminal } = useApp()
   const controls = useMemo(
     () =>
@@ -148,7 +166,7 @@ export default function App({ machine, onExport }: AppProps) {
   return (
     <Box flexDirection="column" paddingX={1} height={height}>
       <Box flexShrink={0}>
-        <Header state={state} inner={inner} keyRelease={keyRelease} />
+        <HeaderLine parts={headerParts(state, fx, inner)} width={inner} />
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -227,120 +245,61 @@ export default function App({ machine, onExport }: AppProps) {
 }
 
 /**
-One part of the header: its text, how it's drawn, and how soon it goes
-when the window is too narrow for all of them (higher goes first; parts
-with no `drop` always stay).
-*/
-export type HeaderPart = {
-  readonly text: string
-  /**
-  Where the text starts with words drawn bold, such as the tempo's number.
-  */
-  readonly strong?: string
-  readonly drop?: number
-  readonly bold?: boolean
-  readonly dim?: boolean
-  readonly color?: string
-}
-
-/**
-The space between parts of the header.
-*/
-const PART_GAP = '  '
-
-/**
-Columns the parts take, with the gaps between them.
-*/
-const partsLength = (list: readonly HeaderPart[]): number =>
-  list.reduce((total, part) => total + [...part.text].length, 0) +
-  PART_GAP.length * Math.max(0, list.length - 1)
-
-/**
 The playing label, which the countdown takes the place of while play waits
 for the other apps' next bar.
 */
 const PLAYING: HeaderPart = {
   text: '▶ playing',
   bold: true,
-  color: COLORS.playhead,
+  color: 'playing',
 }
 
 /**
-The header's parts with `playing` for the playing label.
+What tFx says about tBass's strip while they're linked.
+*/
+type FxState = Parameters<typeof fxPart>[0]
+
+/**
+The header's parts with `playing` for the playing label. Only what is
+unusual shows: swing at 50% and a player that works say nothing, while a
+sound problem always shows.
 */
 const partsFor = (
   state: MachineState,
-  keyRelease: string,
+  fx: FxState,
   playing: HeaderPart
 ): HeaderPart[] => {
   const { bank } = state
   const swing = Math.round(bank.swing * 100)
-  const parts: Array<HeaderPart | false> = [
+  const tempo = `${Math.round(bank.tempo * 10) / 10}`
+  return sharedParts([
     { text: 'tBass', bold: true, color: COLORS.brand },
     state.playing
       ? playing
       : state.stepEntry
-        ? { text: '■ step entry', bold: true, color: COLORS.accent }
+        ? { text: '■ step entry', bold: true, color: 'accent' }
         : { text: '■ stopped' },
     state.songMode && { text: 'song', bold: true, color: COLORS.brand },
-    {
-      text: `${Math.round(bank.tempo * 10) / 10} BPM`,
-      strong: `${Math.round(bank.tempo * 10) / 10}`,
-    },
+    { text: `${tempo} BPM`, strong: tempo },
     // Counting in, REC is dim beside the beats left, and goes before the
     // count-in so its number always fits.
     state.recording &&
       (state.countingIn === undefined
         ? state.playing && state.barWait === undefined
-          ? { text: '● REC', bold: true, color: COLORS.record }
+          ? { text: '● REC', bold: true, color: 'record' }
           : { text: '● REC', dim: true }
         : { text: '● REC', dim: true, drop: 3.5 }),
     state.recording &&
       state.countingIn !== undefined && {
         text: `count-in ${state.countingIn}`,
         bold: true,
-        color: COLORS.accent,
+        color: 'accent',
       },
-    state.click && { text: 'click', color: COLORS.accent, drop: 2 },
-    swing === 50
-      ? { text: 'swing 50%', dim: true, drop: 4 }
-      : { text: `swing ${swing}%`, drop: 1 },
-    keyRelease === 'estimated' && {
-      text: 'releases estimated',
-      dim: true,
-      drop: 3,
-    },
-    { text: `sound: ${state.sound}`, dim: true, drop: 5 },
-  ]
-  return parts.filter((part) => part !== false)
-}
-
-/**
-The parts that fit in `width` columns: the ones that go first are left
-out, whole, until the rest fit. Exported for tests.
-*/
-export const fitParts = (
-  parts: readonly HeaderPart[],
-  width: number
-): HeaderPart[] => {
-  let shown = [...parts]
-  while (partsLength(shown) > width) {
-    // The part that goes first, the last one on a tie.
-    let worst: HeaderPart | undefined
-    for (const part of shown) {
-      if (part.drop !== undefined && part.drop >= (worst?.drop ?? 0)) {
-        worst = part
-      }
-    }
-
-    if (worst === undefined) {
-      break
-    }
-
-    shown = shown.filter((part) => part !== worst)
-  }
-
-  return shown
+    state.click && { text: 'click', color: 'accent', drop: 2 },
+    unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
+    soundPart(state.sound),
+    fxPart(fx),
+  ])
 }
 
 /**
@@ -351,56 +310,22 @@ space left at the end of the line give it, so no other part moves.
 */
 export const headerParts = (
   state: MachineState,
-  keyRelease: string,
+  fx?: FxState,
   width = Infinity
 ): HeaderPart[] => {
-  const parts = partsFor(state, keyRelease, PLAYING)
+  const parts = partsFor(state, fx, PLAYING)
   if (state.barWait === undefined) {
     return parts
   }
 
-  const spare = Math.max(0, width - partsLength(fitParts(parts, width)))
+  const spare = Math.max(0, width - headerWidth(fitHeader(parts, width)))
   const text = barWait({
     ...state.barWait,
-    room: [...PLAYING.text].length + spare,
+    room: cellWidth(PLAYING.text) + spare,
   })
   return text === undefined
     ? parts
-    : partsFor(state, keyRelease, {
-        text,
-        bold: true,
-        color: COLORS.accent,
-      })
-}
-
-/**
-The app's name, whether it plays, the tempo and what else is on, as much
-as fits on one line: the sound player goes first, then the swing while
-it's even, the key-release note, the click and the swing.
-*/
-function Header({
-  state,
-  inner,
-  keyRelease,
-}: {
-  readonly state: MachineState
-  readonly inner: number
-  readonly keyRelease: string
-}) {
-  const parts = fitParts(headerParts(state, keyRelease, inner), inner)
-  return (
-    <Text wrap="truncate-end">
-      {parts.map((part, index) => (
-        <Text key={part.text}>
-          {index === 0 ? '' : PART_GAP}
-          <Text bold={part.bold} dimColor={part.dim} color={part.color}>
-            {part.strong === undefined ? null : <Text bold>{part.strong}</Text>}
-            {part.text.slice(part.strong?.length ?? 0)}
-          </Text>
-        </Text>
-      ))}
-    </Text>
-  )
+    : partsFor(state, fx, { text, bold: true, color: 'accent' })
 }
 
 /**
