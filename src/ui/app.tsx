@@ -201,12 +201,7 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
           </Box>
           {layout.contour ? (
             <Box marginTop={1} flexShrink={0}>
-              <Contour
-                pattern={pattern}
-                playhead={playhead}
-                height={3}
-                wide={pattern.length <= perRow}
-              />
+              <Contour wide pattern={pattern} playhead={playhead} height={3} />
             </Box>
           ) : null}
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
@@ -585,7 +580,7 @@ export const stepText = (index: number, step: Step, plays = true): string => {
 
 /**
 What fits in `height` rows: blank lines between the parts, the line's
-contour, and which steps of the grid show. When not every row of steps
+contour (only when the steps fit on one row), and which steps of the grid show. When not every row of steps
 fits, as many rows as fit show around `focus` (the step playing, or else
 the cursor), and the grid says which steps are out of sight.
 Exported for tests.
@@ -613,7 +608,9 @@ export const screenLayout = ({
   const gaps = 3
   const contour = 4
   const all = { first: 0, count: length }
-  if (fixed + grid + gaps + contour <= height) {
+  // The contour lines up with the grid's cells only when the steps fit on
+  // one row; across rows it would line up with neither, so it stays out.
+  if (length <= perRow && fixed + grid + gaps + contour <= height) {
     return { gaps: true, contour: true, ...all }
   }
 

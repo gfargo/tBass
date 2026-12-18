@@ -135,6 +135,28 @@ test('the layout drops the contour, then gaps, then pages the steps', (t) => {
   t.deepEqual(paged, { gaps: false, contour: false, first: 0, count: 24 })
 })
 
+test('the contour stays out when the steps take more than one row (#15)', async (t) => {
+  // 32 steps wrap at 16 a row even in a tall window.
+  t.like(screenLayout({ length: 32, perRow: 16, focus: 0, height: 60 }), {
+    contour: false,
+    gaps: true,
+  })
+  t.like(screenLayout({ length: 16, perRow: 8, focus: 0, height: 60 }), {
+    contour: false,
+  })
+  const { machine } = makeMachine(createBank())
+  machine.changeLength(16)
+  const app = render(<App machine={machine} />)
+  Object.defineProperties(app.stdout, {
+    columns: { value: 80, configurable: true },
+    rows: { value: 50, configurable: true },
+  })
+  app.stdout.emit('resize')
+  await delay(40)
+  t.notRegex(strip(app.lastFrame()).split('Cutoff', 1)[0]!, /[▁▂▃▄▅▆▇█]/v)
+  app.unmount()
+})
+
 test('a small window fills the rows that fit around the step in focus', (t) => {
   const base = { length: 32, perRow: 8, height: 20 }
   // Three rows of eight fit: the last page is filled from the rows before.
