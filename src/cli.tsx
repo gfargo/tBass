@@ -15,6 +15,7 @@ import {
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
+import { cellWidth, shortPath } from '@gfargo/tsoundkit/text'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -459,7 +460,11 @@ const onExport = async (): Promise<string> => {
     loops: 1,
     song,
   })
-  const saved = `Saved ${base}.wav and .mid in ${exportFolder}`
+  // The folder, cut in the middle where it has to be, so the message line
+  // keeps both its start and its name.
+  const before = `Saved ${base}.wav and .mid in `
+  const room = (process.stdout.columns ?? 80) - 2 - cellWidth(before)
+  const saved = `${before}${shortPath(exportFolder, Math.max(12, room))}`
   return problem === undefined ? saved : `${saved}. ${problem}.`
 }
 
