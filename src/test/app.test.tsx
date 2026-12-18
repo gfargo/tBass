@@ -391,12 +391,32 @@ const resizeTo = (
   stdout.emit('resize')
 }
 
+/**
+Wait until the frame matches, for a slow machine.
+*/
+const frameMatching = async (
+  frame: () => string | undefined,
+  pattern: RegExp
+): Promise<string> => {
+  for (let tries = 0; tries < 50; tries++) {
+    const text = strip(frame())
+    if (pattern.test(text)) {
+      return text
+    }
+
+    // eslint-disable-next-line no-await-in-loop -- polling the frame
+    await delay(20)
+  }
+
+  return strip(frame())
+}
+
 test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t) => {
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
+  await delay(20)
   resizeTo(app.stdout, 40, 12)
-  await delay(60)
-  let frame = strip(app.lastFrame())
+  let frame = await frameMatching(app.lastFrame, /bigger window/v)
   t.regex(frame, /tBass needs a bigger window/v)
   t.regex(frame, /It's 40×12; make it at least 46×20/v)
   // Stopped, it doesn't say the line keeps playing.
@@ -409,9 +429,7 @@ test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t
   t.is(machine.bank.tempo, tempo)
   t.false(machine.playing)
   machine.play()
-  resizeTo(app.stdout, 40, 13)
-  await delay(60)
-  frame = strip(app.lastFrame())
+  frame = await frameMatching(app.lastFrame, /keeps playing/v)
   t.regex(frame, /The line keeps playing\. Ctrl\+C quits\./v)
   machine.stop()
   app.unmount()
