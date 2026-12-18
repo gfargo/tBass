@@ -55,3 +55,9 @@ test('a flag that cannot be used says what it must be', (t) => {
     '--tempo must be a number of beats per minute'
   )
 })
+
+test('--fx sends to tFx unless --no-fx is given', async (t) => {
+  const { FLAGS: flags } = await import('../flags.js')
+  t.is(flags.fx.type, 'boolean')
+  t.true(flags.fx.default)
+})
