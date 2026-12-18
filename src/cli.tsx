@@ -7,6 +7,11 @@ import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
+import {
+  detectTheme,
+  setTheme,
+  type ThemeSetting,
+} from '@gfargo/tsoundkit/theme'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
@@ -102,7 +107,9 @@ const cli = meow(
     Defaults for --output, --stream, --latency, --undo and --count-in
     can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key and tbass export (with no file named) save. Flags typed on the command line win.
+    where the export key and tbass export (with no file named) save.
+    "theme" is auto (read the terminal's background), dark or light.
+    Flags typed on the command line win.
 
   Playing together
     Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
@@ -316,6 +323,12 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
     return undefined
   }
 }
+
+// The colours: the theme setting, or else the terminal's background, asked
+// before Ink takes the terminal.
+setTheme(
+  await detectTheme({ setting: settings.theme as ThemeSetting | undefined })
+)
 
 if (cli.flags.calibrate) {
   const { calibrateLatency } = await import('./ui/calibrate.js')
