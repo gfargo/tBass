@@ -1,3 +1,4 @@
+import { cellWidth, truncateCells } from '@gfargo/tsoundkit/text'
 import React from 'react'
 import { Box, Text } from '@gfargo/tsoundkit/ink'
 import {
@@ -26,12 +27,10 @@ export const knobBar = (value: number, width: number): string => {
 }
 
 /**
-A set's name cut to `room` characters.
+A set's name cut to `room` cells, wide characters counted as two.
 */
 const sampleLabel = (name: string, room: number): string =>
-  name.length <= Math.max(4, room)
-    ? name
-    : `${name.slice(0, Math.max(4, room) - 1)}…`
+  truncateCells(name, Math.max(4, room))
 
 /**
 Where the filter stands now, as a column of the cutoff bar: the envelope
@@ -68,8 +67,8 @@ export default function Knobs({ sound, filter, width, sample }: KnobsProps) {
       : `sample "${sampleLabel(sample, width - 30)}"`
   // The starter sound, after the waves where there's room for it.
   const starter = `Shift+A ${starterFor(sound)?.name ?? 'your own'}`
-  const waves = 13 + 'saw / square / '.length + sampleText.length
-  const showStarter = waves + 3 + starter.length <= width
+  const waves = 13 + cellWidth('saw / square / ') + cellWidth(sampleText)
+  const showStarter = waves + 3 + cellWidth(starter) <= width
   return (
     <Box flexDirection="column">
       {KNOBS.map((knob) => (
