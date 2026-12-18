@@ -242,7 +242,7 @@ test('` lists the sample sets, and the wave row names the one in use', async (t)
   t.regex(list, /hum\s+instrument, 1 slice, at A2/v)
   t.regex(list, /chop\s+hits, 2 slices/v)
   t.regex(list, /pitched.+keys/v)
-  t.regex(list, /Enter play/v)
+  t.regex(list, /Enter load/v)
   app.stdin.write('\r')
   await delay(20)
   const frame = strip(app.lastFrame())
@@ -331,8 +331,12 @@ test('the header says when no player was found', async (t) => {
 test('the footer names the page keys only when the help has pages', (t) => {
   t.is(helpFooter(1, 98), '? or Esc closes help')
   t.is(helpFooter(3, 44), 'PgUp PgDn turn pages  ? or Esc closes help')
-  t.regex(helpFooter(undefined, 98), /Space play {2}Enter rec/v)
-  t.is(helpFooter(undefined, 40), 'Space play  Enter rec  ? help')
+  t.is(
+    helpFooter(undefined, 98),
+    'ZSXDC… notes  ←→↑↓ edit  . step  Space play  Enter rec  ? help'
+  )
+  t.is(helpFooter(undefined, 58), 'Space play  Enter rec  ←→↑↓ edit  ? help')
+  t.is(helpFooter(undefined, 38), 'Space play  Enter rec  ? help')
 })
 
 test('with the help open the footer says how to close it', async (t) => {

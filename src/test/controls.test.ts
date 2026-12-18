@@ -504,3 +504,21 @@ test('Space during the count-in stops it and says so', (t) => {
   t.false(machine.playing)
   t.is(machine.getState().message, 'Count-in called off')
 })
+
+test('note keys still play with the picker open, and write nothing', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  const { machine, engine, output, controls } = setup({
+    sampleDirectory: directory,
+  })
+  controls.handle(press("'"))
+  t.true(machine.stepEntry)
+  controls.handle(press('`'))
+  controls.handle(press('z'))
+  output.advance(0.05)
+  t.true(engine.voice.sounding)
+  t.false(machine.pattern.steps[0]!.on)
+  controls.handle(press('z', { type: 'release' }))
+  t.not(controls.getState().picker, undefined)
+  controls.dispose()
+})

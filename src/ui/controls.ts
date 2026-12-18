@@ -185,11 +185,12 @@ export class Controls {
 
     const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
     // A key's release always reaches the tracker, so a note held while the
-    // picker or the help opens still ends when the key is let go.
+    // help opens still ends when the key is let go. With the sample set
+    // picker open the notes still play, as tDrums's pads do, but write
+    // nothing.
     if (
       offset !== undefined &&
-      (press.type === 'release' ||
-        (!this.state.showHelp && this.state.picker === undefined))
+      (press.type === 'release' || !this.state.showHelp)
     ) {
       this.accents.set(press.char, press.shift)
       this.tracker.handle(press.char, press.type)
@@ -638,7 +639,12 @@ export class Controls {
     const { machine } = this.options
     const note = machine.keyNote(offset)
     this.held.set(char, note)
-    machine.noteDown(note, this.accents.get(char) ?? false)
+    const accent = this.accents.get(char) ?? false
+    if (this.state.picker === undefined) {
+      machine.noteDown(note, accent)
+    } else {
+      machine.hearNote(note, accent)
+    }
   }
 
   private noteUp(char: string): void {

@@ -336,9 +336,21 @@ export const helpFooter = (
     return helpFooterText(helpPages)
   }
 
-  const wide = 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help'
-  return wide.length <= inner ? wide : 'Space play  Enter rec  ? help'
+  return fitFirst(
+    [
+      'ZSXDC… notes  ←→↑↓ edit  . step  Space play  Enter rec  ? help',
+      'Space play  Enter rec  ←→↑↓ edit  ? help',
+      'Space play  Enter rec  ? help',
+    ],
+    inner
+  )
 }
+
+/**
+The first of `choices` that fits in `inner` cells, else the last.
+*/
+const fitFirst = (choices: readonly string[], inner: number): string =>
+  choices.find((choice) => cellWidth(choice) <= inner) ?? choices.at(-1)!
 
 function PatternLine({
   state,
@@ -506,10 +518,15 @@ const samplePlays = (state: MachineState, note: number): boolean => {
 The keys line while the sample set picker is open, shorter in a narrow
 window. Exported for tests.
 */
-export const pickerFooter = (inner: number): string => {
-  const wide = '↑↓ hear a set  Tab pitched/keys  Enter play  Esc close'
-  return wide.length <= inner ? wide : '↑↓ hear a set  Enter play  Esc close'
-}
+export const pickerFooter = (inner: number): string =>
+  fitFirst(
+    [
+      '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close  ZSXDC… play',
+      '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close',
+      '↑↓ hear  Enter load  Esc close',
+    ],
+    inner
+  )
 
 type View = 'main' | 'help' | 'picker' | 'step entry'
 
@@ -524,11 +541,14 @@ const viewFor = (help: boolean, picker: boolean, stepEntry: boolean): View =>
 The keys line in step entry, in as much room as there is. Exported for
 tests.
 */
-export const stepEntryFooter = (inner: number): string => {
-  const wide =
-    "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help"
-  return wide.length <= inner ? wide : "ZSXDC… write  ' done  ? help"
-}
+export const stepEntryFooter = (inner: number): string =>
+  fitFirst(
+    [
+      "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help",
+      "ZSXDC… write  ' done  ? help",
+    ],
+    inner
+  )
 
 /**
 The keys line for what's open: the help's, the picker's, step entry's or
@@ -545,19 +565,21 @@ const footerFor = (view: View, inner: number, helpPages: number): string => {
       : view === 'step entry'
         ? stepEntryFooter(inner)
         : helpFooter(undefined, inner)
-  return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
+  return fitFirst([`${keys}  Ctrl+C quit`, keys], inner)
 }
 
 /**
 What the grid says under an empty pattern, shorter in a narrow window.
 Exported for tests.
 */
-export const emptyText = (inner: number): string => {
-  const short = "Press ' and type notes, or Enter to record."
-  const long =
-    "Empty pattern: press ' and type notes with Z–M, or Enter to record."
-  return long.length <= inner ? long : short
-}
+export const emptyText = (inner: number): string =>
+  fitFirst(
+    [
+      "Empty pattern: press ' and type notes with Z–M, or Enter to record.",
+      "Press ' and type notes, or Enter to record.",
+    ],
+    inner
+  )
 
 /**
 What the step under the cursor holds, in words, and whether the sample

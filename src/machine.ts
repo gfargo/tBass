@@ -949,6 +949,14 @@ export class BassMachine {
     )
   }
 
+  /**
+  A note key went down where it only sounds and writes nothing, as with the
+  sample set picker open.
+  */
+  hearNote(note: number, accent: boolean): void {
+    this.engine.noteDown(note, accent, this.output.playFrame())
+  }
+
   noteUp(note: number): void {
     this.engine.noteUp(note, this.output.playFrame())
   }
