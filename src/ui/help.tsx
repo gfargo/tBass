@@ -41,7 +41,7 @@ export const HELP_SECTIONS: ReadonlyArray<
     'Pattern',
     [
       ['1–4', 'switch pattern'],
-      ['Shift+1–4', 'copy this pattern there'],
+      ['Shift+1–4', 'copy this pattern there (twice over notes)'],
       ['← →', 'move (Shift: a beat)'],
       ['↑ ↓', 'pitch (Shift: an octave)'],
       ['.', 'step on / off'],

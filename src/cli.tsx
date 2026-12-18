@@ -124,8 +124,10 @@ const cli = meow(
     are estimated.
 
   Colors
-    Set NO_COLOR to draw without colors. The playing step then shows
-    in reverse video and the cursor is underlined.
+    tBass reads the terminal's background and picks colours that read on
+    it; the "theme" setting (dark or light) chooses instead. Set NO_COLOR
+    to draw without colors. The playing step then shows in reverse video
+    and the cursor is underlined.
 ${HELP_SECTIONS.map(
   ([title, keys]) =>
     `\n  Keys: ${title.toLowerCase()}\n${keys

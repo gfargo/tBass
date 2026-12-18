@@ -29,11 +29,14 @@ map. What tBass does differently, on purpose:
   tBand, and Backspace takes a clear back too.
 - `/` opens the help as well as `?`, as in tPiano and tDrums. tBand keeps
   `/` for its scenes.
-- With the help open, only ? / Esc, Ctrl+Z, Ctrl+C and Page Up and Page
-  Down do anything, so a key can't change the pattern out of sight. tDrums
-  lets every key through.
+- With the help open, only ? / Esc, Ctrl+Z, Ctrl+C, ↑ ↓ and Page Up and
+  Page Down (its pages) do anything, so a key can't change the pattern out
+  of sight, as in every app now.
+- \, Shift+7 and Shift+1–4 ask to be pressed again, with tSoundKit's
+  ConfirmTwice: the question lapses after 3 s or on any other key.
 - Note keys only play while stopped, as in the other apps. `'` turns on
-  step entry, where they write at the cursor instead.
+  step entry, where they write at the cursor instead. With the sample set
+  picker open they still play, as tDrums's pads do, and write nothing.
 - ` opens the sample set picker, as in tPiano and tDrums. tBand keeps `
   for its piano roll.
 - Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide

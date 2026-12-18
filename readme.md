@@ -40,39 +40,41 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 ![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.svg)
 
-| Keys                          | What they do                                                |
-| ----------------------------- | ----------------------------------------------------------- |
-| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                               |
-| `[` `]`                       | Octave down / up                                            |
-| `Space`                       | Play or stop the pattern                                    |
-| `Enter`                       | Record what you play into the pattern                       |
-| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                              |
-| `F` / `5`                     | Swing / click                                               |
-| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there     |
-| `6` / `^` (`Shift+6`)         | Add this pattern to the song / take the last one off        |
-| `7` / `&` (`Shift+7`)         | Play the song or one pattern / clear the song (press twice) |
-| `←` `→` (`Shift`: a beat)     | Move the cursor                                             |
-| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                     |
-| `.` / `,` / `;`               | Step on or off / accent / slide                             |
-| `'`                           | Step entry on or off: notes write at the cursor             |
-| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                    |
-| `<` `>`                       | Turn the pattern a step earlier / later                     |
-| `{` `}`                       | Transpose the pattern a semitone                            |
-| `Backspace`                   | Take back the last change                                   |
-| `Ctrl+Y`                      | Bring back what `Backspace` took back                       |
-| `\`                           | Clear the pattern (press twice)                             |
-| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)     |
-| `A` / `Shift+A`               | Saw, square or sample wave / next starter sound             |
-| `` ` ``                       | Pick a sample set to play                                   |
-| `9`                           | Export the pattern (or the song) as WAV and MIDI            |
-| `?` (or `/`)                  | Show or hide the help (`Page Up` / `Page Down`: its pages)  |
-| `Esc`                         | Silence everything, or close the help                       |
-| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                  |
-| `Ctrl+C`                      | Quit (your patterns are saved)                              |
+| Keys                          | What they do                                                        |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                                       |
+| `[` `]`                       | Octave down / up                                                    |
+| `Space`                       | Play or stop the pattern                                            |
+| `Enter`                       | Record what you play into the pattern                               |
+| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                                      |
+| `F` / `5`                     | Swing / click                                                       |
+| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there             |
+| `6` / `^` (`Shift+6`)         | Add this pattern to the song / take the last one off                |
+| `7` / `&` (`Shift+7`)         | Play the song or one pattern / clear the song (press twice)         |
+| `←` `→` (`Shift`: a beat)     | Move the cursor                                                     |
+| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                             |
+| `.` / `,` / `;`               | Step on or off / accent / slide                                     |
+| `'`                           | Step entry on or off: notes write at the cursor                     |
+| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                            |
+| `<` `>`                       | Turn the pattern a step earlier / later                             |
+| `{` `}`                       | Transpose the pattern a semitone                                    |
+| `Backspace`                   | Take back the last change                                           |
+| `Ctrl+Y`                      | Bring back what `Backspace` took back                               |
+| `\`                           | Clear the pattern (press twice)                                     |
+| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)             |
+| `A` / `Shift+A`               | Saw, square or sample wave / next starter sound                     |
+| `` ` ``                       | Pick a sample set to play                                           |
+| `9`                           | Export the pattern (or the song) as WAV and MIDI                    |
+| `?` (or `/`)                  | Show or hide the help (`↑` `↓` or `Page Up` `Page Down`: its pages) |
+| `Esc`                         | Silence everything and hide the messages, or close the help         |
+| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                          |
+| `Ctrl+C`                      | Quit (your patterns are saved)                                      |
 
 The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `` ` `` opens the same sample set picker as in tPiano and tDrums; tBand keeps it for its piano roll. `5` (the click) and `9` (export) are too, with two exceptions: tDrums has its click on `B`, as its `5` picks a pattern, and tBand saves MIDI from its Song screen, as its `9` changes the scale. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
-`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, or `Shift+1`–`4` copies over one with notes in it, the message line asks you to press the key again.
+`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, `Shift+7` clears the song, or `Shift+1`–`4` copies over a pattern with notes in it, the message line asks you to press the key again. The question goes after three seconds or at any other key, and holding the key down never answers it. A clear can be taken back like any other change: `Backspace` brings back what `\` or `Shift+7` cleared, and `Ctrl+Y` clears it again. Taking back a change to a pattern you aren't looking at goes to that pattern while the line is stopped, and names it while the line plays.
+
+`Shift+1`–`4` copies the pattern you're on to another and stays where you are, so what's playing and song mode carry on.
 
 ### Writing a line
 
@@ -134,7 +136,7 @@ Once you turn a knob or change the wave, the sound is your own, and the next `Sh
 
 ### Sample sets
 
-The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `` ` `` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. This is the same picker as in tPiano and tDrums. `↑` `↓` pick one, `Tab` chooses how it plays (`Shift+Tab` back), `Enter` plays it, and `Esc` or `` ` `` closes the list:
+The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `` ` `` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. This is the same picker as in tPiano and tDrums. `↑` `↓` pick one, `Tab` chooses how it plays (`Shift+Tab` back), `Enter` loads it, and `Esc` or `` ` `` closes the list. The note keys still play while the list is open, with the sound you have now; they write nothing:
 
 - **Pitched** (the default) bends a slice up or down to every note. A set with slices at several notes uses the nearest one for each note, and a set with no notes plays its first slice as if it were C4. Notes more than three octaves from every slice stay silent.
 - **Keys** puts each slice on a note of its own, at its own pitch: the first on C2 (the `Z` key at the starting octave), the next on C♯2 and so on. Notes with no slice stay silent.
@@ -145,7 +147,11 @@ The set plays through the same filter, envelope, accent and drive as the oscilla
 
 `A` then goes saw, square, sample. The set's name is saved with the sound, and tBass loads it again when it starts; if it has gone, the bass plays saw and says so. WAV export plays the set too. Sets are read from tSoundKit's shared slices folder (`~/.config/tsoundkit/slices` on Linux), or from `TSOUNDKIT_SLICES_DIR` when that is set to an absolute path.
 
-Press `?` at any time for the full list of keys. In a small window the list goes on over more pages: `Page Up` and `Page Down` turn them. tBass needs at least 46×20; anything smaller shows a note asking for more room while the line keeps playing.
+Press `?` at any time for the full list of keys. In a small window the list goes on over more pages: `↑` `↓` or `Page Up` `Page Down` turn them, and no other key acts behind the help. The help's last page also lists any problem still standing, such as no sound player.
+
+The message line under the steps says what just happened, and fades after a few seconds; playing notes leaves it be. A problem (no sound, a save that failed, a sample set that won't load) is marked `!` and stays until you press `Esc` or it clears. The header shows only what is out of the ordinary: the swing when it isn't 50%, the click when it's on, `sound: off` or `sound: no player` when there's no sound, and `→ tFx` with its look while tFx plays tBass through its effects.
+
+tBass needs at least 46×20; anything smaller shows a note asking for more room, and only `Esc`, `Ctrl+Z` and `Ctrl+C` act until the window is big enough.
 
 ![The tBass help screen](media/tbass-help.svg)
 
@@ -178,7 +184,8 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 {
   "output": "sox",
   "latency": 0.062,
-  "exportFolder": "~/Music"
+  "exportFolder": "~/Music",
+  "theme": "light"
 }
 ```
 
@@ -190,6 +197,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                  |
 | `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                           |
 | `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there) |
+| `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                    |
 
 Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream` and `latency` keys from their own folders.
 
@@ -230,9 +238,9 @@ Nothing changes while tFx isn't running; tBass plays as it always did, and start
 
 ## Key releases and your terminal
 
-tBass uses the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) to learn when you let go of a note, so a held note sounds as long as you hold it. kitty, Ghostty, foot, Alacritty, WezTerm (with `enable_kitty_keyboard = true`), iTerm2 3.5 or newer, Windows Terminal 1.25 or newer and VS Code's terminal report releases. Everywhere else, every note still plays; tBass estimates the release from your keyboard's auto-repeat, and the header says "releases estimated".
+tBass uses the [kitty keyboard protocol](https://sw.kovidgoyal.net/kitty/keyboard-protocol/) to learn when you let go of a note, so a held note sounds as long as you hold it. kitty, Ghostty, foot, Alacritty, WezTerm (with `enable_kitty_keyboard = true`), iTerm2 3.5 or newer, Windows Terminal 1.25 or newer and VS Code's terminal report releases. Everywhere else, every note still plays; tBass estimates the release from your keyboard's auto-repeat, and says so once on the message line.
 
-Set `NO_COLOR` to draw without colors. The playing step then shows in reverse video and the cursor is underlined.
+tBass reads your terminal's background as it starts and picks colours that read on it: on a light background the notes are black, not white. Set `theme` in your [settings](#settings) to `dark` or `light` to choose. Set `NO_COLOR` to draw without colors. The playing step then shows in reverse video and the cursor is underlined.
 
 ## Sound
 
