@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/gfargo/tBass/compare/v0.9.0...v0.9.1) (2026-12-18)
+
+
+### 🐞 Bug Fixes
+
+* **export:** save tbass export with no file name in the exportFolder setting ([#64](https://github.com/gfargo/tBass/issues/64)) ([48209fe](https://github.com/gfargo/tBass/commit/48209feca271925ab3f74d076202dd39bb7f1d51))
+
 ## [0.9.0](https://github.com/gfargo/tBass/compare/v0.8.3...v0.9.0) (2026-12-18)
 
 
