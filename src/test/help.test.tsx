@@ -2,9 +2,10 @@ import type { EventEmitter } from 'node:events'
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
+import { HELP_FOOTER, wrapText } from '@gfargo/tsoundkit/ink'
 import { createBank } from '../bank.js'
 import App, { MIN_COLUMNS, MIN_ROWS } from '../ui/app.js'
-import Help, { HELP_PAGE_KEYS, HELP_SECTIONS } from '../ui/help.js'
+import Help, { HELP_NOTES, HELP_SECTIONS, helpLayout } from '../ui/help.js'
 import { makeMachine } from './helpers.js'
 
 const delay = async (ms: number) =>
@@ -15,6 +16,7 @@ const delay = async (ms: number) =>
 const pageDown = '\u{1B}[6~'
 const pageUp = '\u{1B}[5~'
 const arrowDown = '\u{1B}[B'
+const arrowUp = '\u{1B}[A'
 
 const resize = (stdout: EventEmitter, columns: number, rows: number) => {
   Object.defineProperties(stdout, {
@@ -25,7 +27,7 @@ const resize = (stdout: EventEmitter, columns: number, rows: number) => {
 }
 
 const pagesIn = (frame: string): number =>
-  Number(/page \d+ of (?<pages>\d+)/v.exec(frame)?.groups?.['pages'] ?? 1)
+  Number(/\b\d+\/(?<pages>\d+)\b/v.exec(frame)?.groups?.['pages'] ?? 1)
 
 test('the help names Ctrl+Y beside Backspace', (t) => {
   const keys = HELP_SECTIONS.flatMap(([, rows]) => rows.map(([key]) => key))
@@ -37,39 +39,54 @@ test('the help names Ctrl+Y beside Backspace', (t) => {
   help.unmount()
 })
 
-test('the page line names Page Up and Page Down', (t) => {
-  t.deepEqual(HELP_PAGE_KEYS, ['PgUp', 'PgDn'])
-  const help = render(<Help width={44} height={14} mode="estimated" />)
-  const frame = help.lastFrame() ?? ''
-  t.regex(frame, /PgDn more below \(page 1 of \d+\)/v)
-  // The page line names the keys, not arrows (the notes may show arrows).
-  const pageLine = frame.split('\n').find((row) => row.includes('PgDn'))!
-  t.notRegex(pageLine, /↓/v)
-  help.unmount()
+test('the help shows its page as "1/3", and the footer names the keys', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  resize(app.stdout, MIN_COLUMNS, MIN_ROWS)
+  await delay(20)
+  app.stdin.write('?')
+  await delay(20)
+  const frame = app.lastFrame() ?? ''
+  const pages = pagesIn(frame)
+  t.true(pages > 1)
+  t.regex(frame, new RegExp(String.raw`\b1/${pages}\b`, 'v'))
+  t.true(frame.includes(HELP_FOOTER))
+  app.unmount()
 })
 
-test('Page Down and Page Up turn the pages; the arrows do not', async (t) => {
-  const help = render(<Help width={44} height={14} mode="estimated" />)
+test('↑ ↓ and Page Up / Page Down turn the pages, and act on nothing behind the help', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  resize(app.stdout, MIN_COLUMNS, MIN_ROWS)
   await delay(20)
-  const pages = pagesIn(help.lastFrame() ?? '')
+  app.stdin.write('?')
+  await delay(20)
+  const pages = pagesIn(app.lastFrame() ?? '')
   t.true(pages > 2)
-  help.stdin.write(arrowDown)
+  const { cursor } = machine.getState()
+  const { note } = machine.pattern.steps[cursor]!
+  app.stdin.write(arrowDown)
   await delay(20)
-  t.regex(help.lastFrame() ?? '', /page 1 of/v)
-  help.stdin.write(pageDown)
+  t.true(app.lastFrame()?.includes(`2/${pages}`))
+  app.stdin.write(pageDown)
   await delay(20)
-  t.true(
-    help
-      .lastFrame()
-      ?.includes(`PgUp PgDn more above and below (page 2 of ${pages})`)
-  )
-  help.stdin.write(pageUp)
+  t.true(app.lastFrame()?.includes(`3/${pages}`))
+  app.stdin.write(arrowUp)
   await delay(20)
-  t.regex(help.lastFrame() ?? '', /page 1 of/v)
-  // Page Up on the first page stays there.
-  help.stdin.write(pageUp)
+  t.true(app.lastFrame()?.includes(`2/${pages}`))
+  app.stdin.write(pageUp)
+  app.stdin.write(pageUp)
   await delay(20)
-  t.regex(help.lastFrame() ?? '', /page 1 of/v)
+  t.true(app.lastFrame()?.includes(`1/${pages}`))
+  // The arrows never reached the pattern behind the help.
+  t.is(machine.pattern.steps[cursor]!.note, note)
+  t.is(machine.getState().cursor, cursor)
+  app.unmount()
+})
+
+test('the notes show on the last page only', (t) => {
+  const help = render(<Help width={44} height={14} mode="estimated" />)
+  t.false((help.lastFrame() ?? '').includes(HELP_NOTES[1]!.slice(0, 20)))
   help.unmount()
 })
 
@@ -96,20 +113,25 @@ for (const [columns, rows] of [
         break
       }
 
-      t.regex(frame, /PgDn more/v)
       app.stdin.write(pageDown)
       // eslint-disable-next-line no-await-in-loop -- one page at a time
       await delay(20)
       frame = app.lastFrame() ?? ''
-      t.true(frame.includes(`page ${page + 1} of ${pages}`))
+      t.true(frame.includes(`${page + 1}/${pages}`))
     }
 
-    // The last page says there's nothing below it.
-    t.false(frame.includes('more below'))
-    // Labels may wrap; every key shows whole on some page.
+    // Labels may wrap, and so may keys wider than their column (in
+    // tSoundKit's way); every key shows on some page.
+    const { keyWidth } = helpLayout({
+      width: columns - 2,
+      height: rows - 3,
+      mode: 'estimated',
+    })
     for (const [, keys] of HELP_SECTIONS) {
       for (const [key] of keys) {
-        t.true(text.includes(key), key)
+        for (const part of wrapText(key, keyWidth)) {
+          t.true(text.includes(part), key)
+        }
       }
     }
 

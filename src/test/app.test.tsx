@@ -56,7 +56,7 @@ test('keys typed reach the machine', async (t) => {
   t.is(machine.bank.tempo, 121)
   app.stdin.write('?')
   await delay(20)
-  t.regex(strip(app.lastFrame()), /take back the last change/v)
+  t.regex(strip(app.lastFrame()), /take back the last/v)
   app.unmount()
 })
 

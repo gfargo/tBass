@@ -5,7 +5,14 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { Box, Text } from '@gfargo/tsoundkit/ink'
+import {
+  Box,
+  helpFooterText,
+  helpOwnsKey,
+  helpPageStep,
+  Text,
+  turnHelpPage,
+} from '@gfargo/tsoundkit/ink'
 import { barWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import type { BassMachine, MachineState } from '../machine.js'
@@ -13,7 +20,7 @@ import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
 import { SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
-import Help, { helpLayout, type HelpProps } from './help.js'
+import Help, { helpLayout } from './help.js'
 import Knobs from './knobs.js'
 import Picker from './picker.js'
 import { COLORS } from './theme.js'
@@ -97,13 +104,34 @@ export default function App({
     }
   }, [showNotice, noticeSeconds])
 
+  const width = columns > 0 ? columns : 80
+  const height = rows > 0 ? rows : 24
+  const inner = width - 2
+  const help = {
+    width: inner,
+    height: height - 3,
+    mode: keyRelease,
+    syncText: machine.syncText(inner),
+  }
+  const helpPages = helpLayout(help).pages.length
+  // The help's page, turned here so no key behind the help acts.
+  // It opens on its first page.
+  const [helpPage, setHelpPage] = useState(0)
+
   useInput((input, key) => {
     setShowNotice(false)
+    if (showHelp && helpOwnsKey(key, helpPages)) {
+      setHelpPage((page) => turnHelpPage(page, helpPageStep(key), helpPages))
+      return
+    }
+
+    if (!showHelp) {
+      setHelpPage(0)
+    }
+
     controls.handleInput(input, key)
   })
 
-  const width = columns > 0 ? columns : 80
-  const height = rows > 0 ? rows : 24
   if (width < MIN_COLUMNS || height < MIN_ROWS) {
     return (
       <Box flexDirection="column">
@@ -116,7 +144,6 @@ export default function App({
     )
   }
 
-  const inner = width - 2
   const { bank } = state
   const pattern = bank.patterns[bank.current]!
   const perRow = rowWidth(16) <= inner ? 16 : 8
@@ -131,15 +158,10 @@ export default function App({
   const cursorStep = pattern.steps[state.cursor]!
   const stepEntryOn = state.stepEntry && !state.playing
 
-  const help = {
-    width: inner,
-    height: height - 3,
-    mode: keyRelease,
-    syncText: machine.syncText(inner),
-  }
   const footer = footerFor(
     viewFor(showHelp, picker !== undefined, stepEntryOn),
-    help
+    inner,
+    helpPages
   )
 
   return (
@@ -149,7 +171,7 @@ export default function App({
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
-          <Help {...help} />
+          <Help {...help} page={turnHelpPage(helpPage, 0, helpPages)} />
         </Box>
       ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -409,9 +431,7 @@ export const helpFooter = (
   inner: number
 ): string => {
   if (helpPages !== undefined) {
-    return helpPages > 1
-      ? 'PgUp PgDn turn pages  ? or Esc closes help'
-      : '? or Esc closes help'
+    return helpFooterText(helpPages)
   }
 
   const wide = 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help'
@@ -614,10 +634,9 @@ export const stepEntryFooter = (inner: number): string => {
 The keys line for what's open: the help's, the picker's, step entry's or
 the main keys, the last three with Ctrl+C where it fits.
 */
-const footerFor = (view: View, help: HelpProps): string => {
-  const inner = help.width
+const footerFor = (view: View, inner: number, helpPages: number): string => {
   if (view === 'help') {
-    return helpFooter(helpLayout(help).pages.length, inner)
+    return helpFooter(helpPages, inner)
   }
 
   const keys =

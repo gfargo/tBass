@@ -1,11 +1,8 @@
-import { useInput } from 'ink'
-import React, { useState } from 'react'
+import React from 'react'
 import type { InputMode } from '@gfargo/tsoundkit/key-tracker'
 import type { KeyMap } from '@gfargo/tsoundkit/keymap'
 import {
   HelpScreen,
-  helpPageStep,
-  type HelpPageKeys,
   KEY_RELEASE_TEXT,
   layoutHelp,
   type HelpLayout,
@@ -94,6 +91,11 @@ export type HelpProps = {
   How the link to the other apps stands, with `--sync`.
   */
   readonly syncText?: string
+  /**
+  The problems still standing, from the message board, so one that was
+  dismissed or scrolled by can be found again.
+  */
+  readonly problems?: readonly string[]
 }
 
 /**
@@ -105,10 +107,16 @@ export const HELP_NOTES = [
   'A slide glides into the next note and holds the note under it.',
 ]
 
-const helpNotes = (syncText: string | undefined): string[] =>
-  syncText === undefined
-    ? HELP_NOTES
-    : [...HELP_NOTES, `${syncText}; tempo changes reach every app`]
+const helpNotes = (
+  syncText: string | undefined,
+  problems: readonly string[] = []
+): string[] => [
+  ...HELP_NOTES,
+  ...(syncText === undefined
+    ? []
+    : [`${syncText}; tempo changes reach every app`]),
+  ...problems,
+]
 
 /**
 How the help is laid out in this much room: its columns and pages.
@@ -118,39 +126,21 @@ export const helpLayout = ({
   height,
   mode,
   syncText,
+  problems,
 }: HelpProps): HelpLayout =>
   layoutHelp(HELP_SECTIONS, {
     width,
     height,
-    notes: [...helpNotes(syncText), KEY_RELEASE_TEXT[mode]],
+    notes: [...helpNotes(syncText, problems), KEY_RELEASE_TEXT[mode]],
   })
 
 /**
-The keys that turn the help's pages, as its page line names them. The arrows
-stay out of it, as in tPiano, tDrums and tBand.
-*/
-export const HELP_PAGE_KEYS: HelpPageKeys = ['PgUp', 'PgDn']
-
-/**
 Every key, in as many columns as fit, on as many pages as the height needs.
-Page Up and Page Down turn the pages.
+The app turns the pages (↑ ↓ Page Up Page Down, see `helpOwnsKey`), so keys
+behind the help never act.
 */
-export default function Help(props: HelpProps) {
-  const { width, height, mode, syncText } = props
-  const pages = helpLayout(props).pages.length
-  const [page, setPage] = useState(0)
-  useInput(
-    (_input, key) => {
-      const step = key.pageUp || key.pageDown ? helpPageStep(key) : 0
-      if (step !== 0) {
-        setPage((previous) =>
-          Math.max(0, Math.min(pages - 1, Math.min(previous, pages - 1) + step))
-        )
-      }
-    },
-    { isActive: pages > 1 }
-  )
-
+export default function Help(props: HelpProps & { readonly page?: number }) {
+  const { width, height, mode, syncText, page = 0, problems } = props
   return (
     <HelpScreen
       sections={HELP_SECTIONS}
@@ -158,9 +148,9 @@ export default function Help(props: HelpProps) {
       height={height}
       keyColor={COLORS.brand}
       keyRelease={mode}
-      notes={helpNotes(syncText)}
+      notes={helpNotes(syncText, problems)}
       page={page}
-      pageKeys={HELP_PAGE_KEYS}
+      isActive={false}
     />
   )
 }
