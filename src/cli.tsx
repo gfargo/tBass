@@ -54,7 +54,9 @@ const cli = meow(
   `
   Usage
     $ tbass                    Play
-    $ tbass export [file]      Write the current pattern to a .wav or .mid file
+    $ tbass export [file]      Write the current pattern to a .wav or .mid file;
+                               with no file named, a .wav in your exportFolder
+                               setting
     $ tbass export [file] --song
                                Write the song (the chain of patterns) instead
 
@@ -99,7 +101,7 @@ const cli = meow(
     Defaults for --output, --stream, --latency, --undo and --count-in
     can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key saves. Flags typed on the command line win.
+    where the export key and tbass export (with no file named) save. Flags typed on the command line win.
 
   Playing together
     Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
@@ -250,10 +252,16 @@ if (cli.input[0] === 'export') {
     )
   }
 
-  const file = path.resolve(
-    cli.input[1] ??
-      `${song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`}-${timestamp()}.wav`
-  )
+  // With no file named, the export goes in the exportFolder setting, as the 9
+  // key does; a path typed here is taken from the folder you're in.
+  const named = cli.input[1]
+  const file =
+    named === undefined
+      ? path.resolve(
+          settings.exportFolder ?? process.cwd(),
+          `${song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`}-${timestamp()}.wav`
+        )
+      : path.resolve(named)
   if (exportFormat(file) === undefined) {
     fail(
       `Can't export to ${path.basename(file)}: tBass writes .wav or .mid files.`
@@ -265,6 +273,11 @@ if (cli.input[0] === 'export') {
   }
 
   try {
+    if (named === undefined) {
+      // The exportFolder setting may name a folder that isn't there yet.
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+    }
+
     const problem = writeExport(file, bank, { replace: cli.flags.force, song })
     if (problem !== undefined) {
       console.error(problem)

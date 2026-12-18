@@ -182,14 +182,14 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as      | Value                                                             |
-| -------------- | ------------ | ----------------------------------------------------------------- |
-| `output`       | `--output`   | A player name, or `none`                                          |
-| `stream`       | `--stream`   | A command that plays raw audio from stdin                         |
-| `latency`      | `--latency`  | Output latency in seconds (`--calibrate` measures and saves it)   |
-| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                      |
-| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2               |
-| `exportFolder` |              | Where the export key saves (the folder you started in unless set) |
+| Key            | Same as      | Value                                                                                                                         |
+| -------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `output`       | `--output`   | A player name, or `none`                                                                                                      |
+| `stream`       | `--stream`   | A command that plays raw audio from stdin                                                                                     |
+| `latency`      | `--latency`  | Output latency in seconds (`--calibrate` measures and saves it)                                                               |
+| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                  |
+| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                           |
+| `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there) |
 
 Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream` and `latency` keys from their own folders.
 
@@ -201,9 +201,10 @@ tbass export line.wav --loops 4   # play it four times
 tbass export line.mid             # a MIDI track for your DAW
 tbass export line.wav --pattern 2 # pattern 2 rather than the current one
 tbass export song.wav --song      # the song, once through
+tbass export                      # a new .wav in your exportFolder
 ```
 
-The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. `9` inside tBass writes both files next to where you started it, or in the `exportFolder` setting's folder, with a new name each time.
+The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tbass export` (or `tbass export --song`) writes a new `tbass-pattern-<n>-<time>.wav` (or `tbass-song-<time>.wav`) in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tBass writes both files to the same place, with a new name each time.
 
 ### Playing with tDrums, tPiano and tBand
 
