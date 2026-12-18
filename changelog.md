@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/gfargo/tBass/compare/v0.9.1...v0.10.0) (2026-12-18)
+
+
+### 🌟 New Features
+
+* review pass: tSoundKit 0.23 shared pieces, undoable song clear, light theme and theme setting, picker plays notes ([0cab63b](https://github.com/gfargo/tBass/commit/0cab63bf537013047d2e0a88b9bc310ec8244e2f))
+
+
+### 🐞 Bug Fixes
+
+* Shift+1–4 copy stays put; take back names the pattern; empty-pattern messages; Ctrl+Z in the set picker; contour only when it fits ([0cab63b](https://github.com/gfargo/tBass/commit/0cab63bf537013047d2e0a88b9bc310ec8244e2f))
+
 ## [0.9.1](https://github.com/gfargo/tBass/compare/v0.9.0...v0.9.1) (2026-12-18)
 
 
