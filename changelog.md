@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/gfargo/tBass/compare/v0.8.3...v0.9.0) (2026-12-18)
+
+
+### 🌟 New Features
+
+* send to tFx while it's running ([#62](https://github.com/gfargo/tBass/issues/62)) ([2cf334a](https://github.com/gfargo/tBass/commit/2cf334adda234673cd0cdcbb209e15a7a38ab239))
+
 ## [0.8.3](https://github.com/gfargo/tBass/compare/v0.8.2...v0.8.3) (2026-12-17)
 
 
