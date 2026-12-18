@@ -91,6 +91,11 @@ test('a problem stays through note keys until Esc, and the help keeps it', async
   t.notRegex(strip(app.lastFrame()), /Sound: no player/v)
   app.stdin.write('z')
   await delay(20)
+  // The once-only notice shows over the problem for its few seconds...
+  t.regex(strip(app.lastFrame()), /Key releases: estimated/v)
+  // ...and the problem comes back when it goes.
+  machine.say(undefined)
+  await delay(20)
   t.regex(strip(app.lastFrame()), /! Settings/v)
   app.stdin.write('\u{1B}')
   await delay(40)
@@ -330,7 +335,9 @@ test('the header says when no player was found', async (t) => {
 
 test('the footer names the page keys only when the help has pages', (t) => {
   t.is(helpFooter(1, 98), '? or Esc closes help')
-  t.is(helpFooter(3, 44), 'PgUp PgDn turn pages  ? or Esc closes help')
+  t.is(helpFooter(3, 45), '↑↓ PgUp PgDn turn pages  ? or Esc closes help')
+  // Below 45 cells the page keys are left out.
+  t.is(helpFooter(3, 44), '↑↓ turn pages  ? or Esc closes help')
   t.is(
     helpFooter(undefined, 98),
     'ZSXDC… notes  ←→↑↓ edit  . step  Space play  Enter rec  ? help'
@@ -461,7 +468,10 @@ test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t
   t.false(machine.playing)
   machine.play()
   frame = await frameMatching(app.lastFrame, /keeps playing/v)
-  t.regex(frame, /The line keeps playing\. Ctrl\+C quits\./v)
+  t.regex(
+    frame,
+    /The line keeps playing\. Esc silences,\s+Ctrl\+Z suspends, Ctrl\+C quits\./v
+  )
   machine.stop()
   app.unmount()
 })

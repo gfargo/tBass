@@ -2,7 +2,7 @@ import type { EventEmitter } from 'node:events'
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
-import { HELP_FOOTER, wrapText } from '@gfargo/tsoundkit/ink'
+import { helpFooterText, wrapText } from '@gfargo/tsoundkit/ink'
 import { createBank } from '../bank.js'
 import App, { MIN_COLUMNS, MIN_ROWS } from '../ui/app.js'
 import Help, { HELP_NOTES, HELP_SECTIONS, helpLayout } from '../ui/help.js'
@@ -50,7 +50,8 @@ test('the help shows its page as "1/3", and the footer names the keys', async (t
   const pages = pagesIn(frame)
   t.true(pages > 1)
   t.regex(frame, new RegExp(String.raw`\b1/${pages}\b`, 'v'))
-  t.true(frame.includes(HELP_FOOTER))
+  // The window is 46 wide, so 44 cells inside: the shorter footer.
+  t.true(frame.includes(helpFooterText(pages, MIN_COLUMNS - 2)))
   app.unmount()
 })
 
