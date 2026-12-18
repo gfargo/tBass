@@ -5,25 +5,34 @@ import {
   latencyReason,
   loadSettings,
   mergeOptions,
+  oneOfCheck,
   settingsPath,
   SHARED_SETTINGS,
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
+import { THEME_SETTINGS } from '@gfargo/tsoundkit/theme'
 import { DEFAULT_UNDO_STEPS, undoBudgetReason } from '@gfargo/tsoundkit/undo'
 import { DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
 import { outputNameReason } from './output.js'
 
 /**
 What `settings.json` can hold: the settings every app shares, how many
-notes Backspace can take back, the bars of count-in before recording, and
-where the export key saves.
+notes Backspace can take back, the bars of count-in before recording,
+where the export key saves, and the colours: `auto` (the default) reads the
+terminal's background, `dark` or `light` picks them.
 */
 export const SETTINGS = {
   ...SHARED_SETTINGS,
   undo: 'number',
   countIn: 'number',
   exportFolder: 'string',
+  theme: 'string',
 } as const
+
+/**
+Why a theme can't be used: it must be auto, dark or light.
+*/
+const themeCheck = oneOfCheck(THEME_SETTINGS)
 
 export const defaultSettingsPath = (): string => settingsPath('tbass')
 
@@ -90,6 +99,7 @@ const checks: {
   undo: (value) => (value === undefined ? undefined : undoBudgetReason(value)),
   countIn: countInReason,
   exportFolder: (value) => (value?.trim() === '' ? 'is empty' : undefined),
+  theme: (value) => (value === undefined ? undefined : themeCheck(value)),
 }
 
 /**

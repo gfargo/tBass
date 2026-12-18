@@ -109,3 +109,13 @@ test('the count-in is read, and one out of range is skipped', (t) => {
     )
   }
 })
+
+test('the theme is auto, dark or light', (t) => {
+  for (const theme of ['auto', 'dark', 'light']) {
+    t.is(readSettings(settingsFile({ theme })).values.theme, theme)
+  }
+
+  const { values, problems } = readSettings(settingsFile({ theme: 'pink' }))
+  t.is(values.theme, undefined)
+  t.regex(problems[0]!, /"theme" in .* must be one of: auto, dark, light/v)
+})

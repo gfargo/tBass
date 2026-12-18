@@ -1,6 +1,9 @@
+import { ConfirmTwice } from '@gfargo/tsoundkit/confirm'
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
+import { KEY_RELEASE_TEXT } from '@gfargo/tsoundkit/ink'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
 import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
+import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
 import { isEmpty } from '../pattern.js'
@@ -85,10 +88,11 @@ export class Controls {
   private exporting = false
   /**
   A change that waits for its key to be pressed again: \ to clear the
-  pattern, or Shift and a number to copy over a pattern with notes. `key`
-  names the press it waits for; `message` is the line asking for it.
+  pattern, Shift+7 the song, or Shift and a number to copy over a pattern
+  with notes. The question lapses after a few seconds or on any other key,
+  and a held key's auto-repeat never answers it.
   */
-  private ask: { key: string; message: string } | undefined
+  private readonly confirmer: ConfirmTwice
   /**
   The sample set picker: its sets, its keys and the previews it plays as
   it moves, levelled as each set plays once it's loaded and kept for when
@@ -98,6 +102,13 @@ export class Controls {
 
   constructor(private readonly options: ControlsOptions) {
     const { machine } = options
+    this.confirmer = new ConfirmTwice({
+      onCancel({ message }) {
+        if (machine.message === message) {
+          machine.say(undefined)
+        }
+      },
+    })
     this.picker = new SetPicker<SampleMode>({
       directory: machine.sampleFolder,
       sampleRate: machine.engine.sampleRate,
@@ -137,6 +148,7 @@ export class Controls {
   getState = (): ControlsState => this.state
 
   dispose(): void {
+    this.confirmer.dispose()
     this.picker.close()
     this.tracker.releaseAll()
     this.tracker.dispose()
@@ -147,8 +159,18 @@ export class Controls {
   Ink's `useInput` arguments. Keys that reached the app in one read, as a
   chord or while a frame was drawing, are taken one at a time.
   */
-  handleInput(input: string, key: Key): void {
+  handleInput(
+    input: string,
+    key: Key,
+    { tooSmall = false }: { tooSmall?: boolean } = {}
+  ): void {
     for (const [each, flags] of splitKeys(input, key)) {
+      // While the window is too small only Ctrl+C, Ctrl+Z, Esc and
+      // releases act: nothing changes out of sight.
+      if (tooSmall && !tooSmallAllows(each, flags)) {
+        continue
+      }
+
       this.handle(normalizeKey(each, flags))
     }
   }
@@ -158,22 +180,17 @@ export class Controls {
   */
   handle(press: KeyPress): void {
     const { machine } = this.options
-    if (
-      this.ask !== undefined &&
-      press.type !== 'release' &&
-      press.type !== 'repeat' &&
-      askKey(press) !== this.ask.key
-    ) {
-      this.cancelAsk()
-    }
+    // Every key first: any other key calls off a question waiting.
+    this.confirmer.key(askKey(press), press.type)
 
     const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
     // A key's release always reaches the tracker, so a note held while the
-    // picker or the help opens still ends when the key is let go.
+    // help opens still ends when the key is let go. With the sample set
+    // picker open the notes still play, as tDrums's pads do, but write
+    // nothing.
     if (
       offset !== undefined &&
-      (press.type === 'release' ||
-        (!this.state.showHelp && this.state.picker === undefined))
+      (press.type === 'release' || !this.state.showHelp)
     ) {
       this.accents.set(press.char, press.shift)
       this.tracker.handle(press.char, press.type)
@@ -252,7 +269,7 @@ export class Controls {
     if (/^[1-4]$/v.test(press.char)) {
       const slot = Number(press.char) - 1
       if (press.shift) {
-        this.copyTo(slot)
+        this.copyTo(slot, press)
       } else {
         machine.selectPattern(slot)
       }
@@ -328,7 +345,7 @@ export class Controls {
 
       case SONG_KEYS.play: {
         if (press.shift) {
-          this.clearSong()
+          this.clearSong(press)
         } else {
           machine.toggleSong()
         }
@@ -373,15 +390,15 @@ export class Controls {
 
   /**
   A key while the picker is open: tSoundKit's picker keys (↑ ↓ hear a set,
-  Tab pitched or keys, Enter plays it, Esc or ` closes), and Ctrl+C still
-  quits.
+  Tab pitched or keys, Enter plays it, Esc or ` closes), and Ctrl+C and
+  Ctrl+Z still quit and suspend.
   */
   private pickerKey(
     press: KeyPress,
     shared: ReturnType<typeof sharedAction>
   ): void {
-    if (shared === 'quit') {
-      this.options.onQuit?.()
+    if (shared === 'quit' || shared === 'suspend') {
+      this.shared(shared, press)
       return
     }
 
@@ -431,7 +448,7 @@ export class Controls {
       }
 
       case 'clear': {
-        this.clear()
+        this.clear(press)
         break
       }
 
@@ -500,11 +517,11 @@ export class Controls {
   /**
   \ clears the pattern on its second press, as in tPiano and tBand.
   */
-  private clear(): void {
+  private clear(press: KeyPress): void {
     const { machine } = this.options
     const slot = machine.bank.current + 1
     if (isEmpty(machine.pattern)) {
-      this.ask = undefined
+      this.confirmer.cancel()
       machine.say(`Pattern ${slot} is empty already`)
       return
     }
@@ -514,32 +531,38 @@ export class Controls {
       String.raw`Press \ again to clear pattern ${slot}`,
       () => {
         machine.clearPattern()
-      }
+      },
+      press
     )
   }
 
   /**
   Shift+7 clears the song on its second press, as \ does the pattern.
   */
-  private clearSong(): void {
+  private clearSong(press: KeyPress): void {
     const { machine } = this.options
     if (machine.bank.song.length === 0) {
-      this.ask = undefined
+      this.confirmer.cancel()
       machine.clearSong()
       return
     }
 
     const again = `Press Shift+${SONG_KEYS.play} again to clear the song`
-    this.confirm('clearSong', again, () => {
-      machine.clearSong()
-    })
+    this.confirm(
+      'clearSong',
+      again,
+      () => {
+        machine.clearSong()
+      },
+      press
+    )
   }
 
   /**
   Shift and a number copy this pattern there: at once over an empty
   pattern, on a second press over one with notes.
   */
-  private copyTo(slot: number): void {
+  private copyTo(slot: number, press: KeyPress): void {
     const { machine } = this.options
     const target = machine.bank.patterns[slot]
     if (
@@ -547,6 +570,7 @@ export class Controls {
       slot === machine.bank.current ||
       isEmpty(target)
     ) {
+      this.confirmer.cancel()
       machine.copyPatternTo(slot)
       return
     }
@@ -556,33 +580,24 @@ export class Controls {
       `Press Shift+${slot + 1} again to copy over pattern ${slot + 1}`,
       () => {
         machine.copyPatternTo(slot)
-      }
+      },
+      press
     )
   }
 
   /**
-  Do `change` if this is the second press of `key` while its question still
-  shows, else ask for it.
+  Ask `message` on the first press of `key`, and do `change` on the second
+  within a few seconds.
   */
-  private confirm(key: string, message: string, change: () => void): void {
-    const { machine } = this.options
-    if (this.ask?.key === key && machine.message === this.ask.message) {
-      this.ask = undefined
-      change()
-      return
+  private confirm(
+    key: string,
+    message: string,
+    change: () => void,
+    press: KeyPress
+  ): void {
+    if (this.confirmer.ask(key, message, change, press.type) === 'asked') {
+      this.options.machine.say(message)
     }
-
-    this.ask = { key, message }
-    machine.say(message)
-  }
-
-  private cancelAsk(): void {
-    const { machine } = this.options
-    if (machine.message === this.ask?.message) {
-      machine.say(undefined)
-    }
-
-    this.ask = undefined
   }
 
   private export(): void {
@@ -593,20 +608,21 @@ export class Controls {
     }
 
     if (this.exporting) {
-      machine.say('Still exporting…', 3)
+      machine.say('Still exporting…')
       return
     }
 
     this.exporting = true
-    machine.say('Exporting…', Infinity)
+    machine.say('Exporting…')
     Promise.resolve(onExport())
       .then((message) => {
-        machine.say(message, 8)
+        machine.resolve('export')
+        machine.say(message)
       })
       .catch((error: unknown) => {
-        machine.say(
+        machine.problem(
           `Export failed: ${error instanceof Error ? error.message : String(error)}`,
-          8
+          'export'
         )
       })
       .finally(() => {
@@ -623,7 +639,12 @@ export class Controls {
     const { machine } = this.options
     const note = machine.keyNote(offset)
     this.held.set(char, note)
-    machine.noteDown(note, this.accents.get(char) ?? false)
+    const accent = this.accents.get(char) ?? false
+    if (this.state.picker === undefined) {
+      machine.noteDown(note, accent)
+    } else {
+      machine.hearNote(note, accent)
+    }
   }
 
   private noteUp(char: string): void {
@@ -637,8 +658,17 @@ export class Controls {
   }
 
   private syncMode(): void {
-    if (this.tracker.mode !== this.state.keyRelease) {
-      this.set({ keyRelease: this.tracker.mode })
+    if (this.tracker.mode === this.state.keyRelease) {
+      return
+    }
+
+    this.set({ keyRelease: this.tracker.mode })
+    // Said once, as a notice, not kept in the header.
+    if (this.tracker.mode === 'estimated') {
+      this.options.machine.messages.notice(KEY_RELEASE_TEXT.estimated, {
+        once: 'releases',
+        short: 'Key releases estimated here (see ? help)',
+      })
     }
   }
 

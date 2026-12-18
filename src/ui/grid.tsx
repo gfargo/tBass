@@ -239,7 +239,7 @@ function Cell({
         bold={step.on || isPlaying}
         dimColor={!step.on && !isPlaying && !isCursor}
         color={color}
-        backgroundColor={isPlaying ? COLORS.playhead : undefined}
+        backgroundColor={isPlaying ? COLORS.playheadPaper : undefined}
       >
         {cellText(step)}
       </Text>

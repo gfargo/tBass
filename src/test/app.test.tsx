@@ -56,7 +56,7 @@ test('keys typed reach the machine', async (t) => {
   t.is(machine.bank.tempo, 121)
   app.stdin.write('?')
   await delay(20)
-  t.regex(strip(app.lastFrame()), /take back the last change/v)
+  t.regex(strip(app.lastFrame()), /take back the last/v)
   app.unmount()
 })
 
@@ -79,11 +79,42 @@ test('Ctrl+Y typed brings back what Backspace took back', async (t) => {
   app.unmount()
 })
 
-test('a notice shows at start', (t) => {
+test('a problem stays through note keys until Esc, and the help keeps it', async (t) => {
   const { machine } = makeMachine(createBank())
-  const app = render(<App machine={machine} notice="Sound: no player" />)
-  t.regex(strip(app.lastFrame()), /Sound: no player/v)
+  machine.problem('Sound: no player', 'sound')
+  machine.problem('Settings: "undo" was skipped', 'start 0')
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  // One problem at a time, on one line, with "!" so it reads without
+  // colour: a second never pushes the screen down.
+  t.regex(strip(app.lastFrame()), /! Settings: "undo" was skipped/v)
+  t.notRegex(strip(app.lastFrame()), /Sound: no player/v)
+  app.stdin.write('z')
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /! Settings/v)
+  app.stdin.write('\u{1B}')
+  await delay(40)
+  t.notRegex(strip(app.lastFrame()), /Settings|no player/v)
+  app.stdin.write('?')
+  await delay(20)
+  // Both are on the help's last page.
+  for (let page = 0; page < 4; page++) {
+    app.stdin.write('\u{1B}[6~')
+  }
+
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /! Sound: no player/v)
   app.unmount()
+})
+
+test('a notice fades after a few seconds, and note keys leave it', (t) => {
+  let now = 0
+  const { machine } = makeMachine(createBank(), { messageClock: () => now })
+  machine.say('Swing 54%')
+  machine.noteDown(36, false)
+  t.is(machine.message, 'Swing 54%')
+  now = 4001
+  t.is(machine.message, undefined)
 })
 
 test('cells, rows and step text', (t) => {
@@ -102,6 +133,28 @@ test('the layout drops the contour, then gaps, then pages the steps', (t) => {
   t.like(screenLayout({ ...base, height: 14 }), { contour: false, gaps: false })
   const paged = screenLayout({ length: 32, perRow: 8, focus: 20, height: 20 })
   t.deepEqual(paged, { gaps: false, contour: false, first: 0, count: 24 })
+})
+
+test('the contour stays out when the steps take more than one row (#15)', async (t) => {
+  // 32 steps wrap at 16 a row even in a tall window.
+  t.like(screenLayout({ length: 32, perRow: 16, focus: 0, height: 60 }), {
+    contour: false,
+    gaps: true,
+  })
+  t.like(screenLayout({ length: 16, perRow: 8, focus: 0, height: 60 }), {
+    contour: false,
+  })
+  const { machine } = makeMachine(createBank())
+  machine.changeLength(16)
+  const app = render(<App machine={machine} />)
+  Object.defineProperties(app.stdout, {
+    columns: { value: 80, configurable: true },
+    rows: { value: 50, configurable: true },
+  })
+  app.stdout.emit('resize')
+  await delay(40)
+  t.notRegex(strip(app.lastFrame()).split('Cutoff', 1)[0]!, /[▁▂▃▄▅▆▇█]/v)
+  app.unmount()
 })
 
 test('a small window fills the rows that fit around the step in focus', (t) => {
@@ -189,7 +242,7 @@ test('` lists the sample sets, and the wave row names the one in use', async (t)
   t.regex(list, /hum\s+instrument, 1 slice, at A2/v)
   t.regex(list, /chop\s+hits, 2 slices/v)
   t.regex(list, /pitched.+keys/v)
-  t.regex(list, /Enter play/v)
+  t.regex(list, /Enter load/v)
   app.stdin.write('\r')
   await delay(20)
   const frame = strip(app.lastFrame())
@@ -260,21 +313,30 @@ test('in a narrow window the count-in shows without REC, so it fits', async (t) 
 
 test('the header says when no player was found', async (t) => {
   const { machine, output } = makeMachine(createBank())
-  t.is(machine.getState().sound, 'test')
+  t.deepEqual(machine.getState().sound, { player: 'test' })
+  let app = render(<App machine={machine} />)
+  await delay(20)
+  // A player that works says nothing.
+  t.notRegex(strip(app.lastFrame()), /sound:/v)
+  app.unmount()
   output.noPlayer = true
   machine.changed()
-  t.is(machine.getState().sound, 'no player found (see --help)')
-  const app = render(<App machine={machine} />)
+  t.deepEqual(machine.getState().sound, { noPlayer: true })
+  app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sound: no player found/v)
+  t.regex(strip(app.lastFrame()), /sound: no player/v)
   app.unmount()
 })
 
 test('the footer names the page keys only when the help has pages', (t) => {
   t.is(helpFooter(1, 98), '? or Esc closes help')
   t.is(helpFooter(3, 44), 'PgUp PgDn turn pages  ? or Esc closes help')
-  t.regex(helpFooter(undefined, 98), /Space play {2}Enter rec/v)
-  t.is(helpFooter(undefined, 40), 'Space play  Enter rec  ? help')
+  t.is(
+    helpFooter(undefined, 98),
+    'ZSXDC… notes  ←→↑↓ edit  . step  Space play  Enter rec  ? help'
+  )
+  t.is(helpFooter(undefined, 58), 'Space play  Enter rec  ←→↑↓ edit  ? help')
+  t.is(helpFooter(undefined, 38), 'Space play  Enter rec  ? help')
 })
 
 test('with the help open the footer says how to close it', async (t) => {
@@ -346,4 +408,60 @@ test('step entry shows in the header, the step line and the footer', async (t) =
 test('the step entry footer fits narrow windows', (t) => {
   t.is(stepEntryFooter(40), "ZSXDC… write  ' done  ? help")
   t.true(stepEntryFooter(98).startsWith('ZSXDC… write a step'))
+})
+
+const resizeTo = (
+  stdout: NodeJS.EventEmitter,
+  columns: number,
+  rows: number
+) => {
+  Object.defineProperties(stdout, {
+    columns: { value: columns, configurable: true },
+    rows: { value: rows, configurable: true },
+  })
+  stdout.emit('resize')
+}
+
+/**
+Wait until the frame matches, for a slow machine.
+*/
+const frameMatching = async (
+  frame: () => string | undefined,
+  pattern: RegExp
+): Promise<string> => {
+  for (let tries = 0; tries < 50; tries++) {
+    const text = strip(frame())
+    if (pattern.test(text)) {
+      return text
+    }
+
+    // eslint-disable-next-line no-await-in-loop -- polling the frame
+    await delay(20)
+  }
+
+  return strip(frame())
+}
+
+test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  await delay(20)
+  resizeTo(app.stdout, 40, 12)
+  let frame = await frameMatching(app.lastFrame, /bigger window/v)
+  t.regex(frame, /tBass needs a bigger window/v)
+  t.regex(frame, /It's 40×12; make it at least 46×20/v)
+  // Stopped, it doesn't say the line keeps playing.
+  t.notRegex(frame, /keeps playing/v)
+  const { tempo } = machine.bank
+  app.stdin.write('=')
+  app.stdin.write('.')
+  app.stdin.write(' ')
+  await delay(60)
+  t.is(machine.bank.tempo, tempo)
+  t.false(machine.playing)
+  machine.play()
+  frame = await frameMatching(app.lastFrame, /keeps playing/v)
+  t.regex(frame, /The line keeps playing\. Ctrl\+C quits\./v)
+  machine.stop()
+  app.unmount()
 })

@@ -2,8 +2,10 @@ import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import { listSampleSets } from '@gfargo/tsoundkit/sample-sets'
+import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
 import { createBank } from '../bank.js'
-import { fitParts, headerParts, pickerFooter } from '../ui/app.js'
+import { headerParts, pickerFooter } from '../ui/app.js'
+import { Controls } from '../ui/controls.js'
 import Knobs from '../ui/knobs.js'
 import Picker from '../ui/picker.js'
 import { DEFAULT_SOUND } from '../sound.js'
@@ -24,45 +26,80 @@ test('the header leaves whole parts out to fit, never a word cut short', (t) => 
   const { machine } = makeMachine(createBank(), { countIn: 0 })
   machine.toggleClick()
   machine.toggleRecord()
-  const parts = headerParts(machine.getState(), 'estimated')
+  machine.cycleSwing()
+  const parts = headerParts(machine.getState())
+  const swing = `swing ${Math.round(machine.bank.swing * 100)}%`
   t.is(
     headerText(fitParts(parts, 200)),
-    `tBass  ▶ playing  120 BPM  ● REC  click  swing 50%  releases estimated  sound: ${machine.getState().sound}`
+    `tBass  ▶ playing  120 BPM  ● REC  click  ${swing}`
   )
-  // The sound player goes first, then even swing, then the release note.
-  t.is(
-    headerText(fitParts(parts, 72)),
-    'tBass  ▶ playing  120 BPM  ● REC  click  swing 50%  releases estimated'
-  )
-  t.is(
-    headerText(fitParts(parts, 60)),
-    'tBass  ▶ playing  120 BPM  ● REC  click  releases estimated'
-  )
+  // The click goes first, then the swing.
   t.is(
     headerText(fitParts(parts, 44)),
-    'tBass  ▶ playing  120 BPM  ● REC  click'
+    `tBass  ▶ playing  120 BPM  ● REC  ${swing}`
   )
   // The name, play state, tempo and REC always stay.
   t.is(headerText(fitParts(parts, 10)), 'tBass  ▶ playing  120 BPM  ● REC')
   machine.dispose()
 })
 
-test('counting in, REC goes before the beats left', (t) => {
-  const { machine } = makeMachine(createBank())
-  machine.toggleRecord()
-  const parts = headerParts(machine.getState(), 'estimated')
-  t.regex(headerText(fitParts(parts, 200)), /120 BPM {2}● REC {2}count-in 4/v)
-  t.is(headerText(fitParts(parts, 44)), 'tBass  ▶ playing  120 BPM  count-in 4')
+test('the header shows only what is unusual', (t) => {
+  const { machine, output } = makeMachine(createBank())
+  // Swing at 50%, the click off and a working player say nothing.
+  const parts = headerParts(machine.getState())
+  t.is(headerText(parts), 'tBass  ■ stopped  120 BPM')
+  // A sound problem always shows, even with no room for it.
+  output.noPlayer = true
+  machine.changed()
+  const problem = headerParts(machine.getState())
+  const fitted = headerText(fitParts(problem, 30))
+  t.regex(fitted, /no player/v)
   machine.dispose()
 })
 
-test('swing off its middle stays longer than the release note', (t) => {
+test('the header shows the link to tFx while there is one, and drops it first', (t) => {
   const { machine } = makeMachine(createBank())
   machine.cycleSwing()
-  const parts = headerParts(machine.getState(), 'estimated')
-  const fitted = headerText(fitParts(parts, 44))
-  t.regex(fitted, /swing \d+%$/v)
-  t.false(fitted.includes('releases'))
+  const fx = { type: 'state', strip: 'tbass', look: 'Dub', delay: 0 } as const
+  const parts = headerParts(machine.getState(), fx)
+  t.regex(headerText(fitParts(parts, 200)), /→ tFx Dub$/v)
+  t.false(headerText(fitParts(parts, 36)).includes('tFx'))
+  t.regex(headerText(fitParts(parts, 36)), /swing/v)
+  machine.dispose()
+})
+
+test('counting in, REC goes before the beats left', (t) => {
+  const { machine } = makeMachine(createBank())
+  machine.toggleRecord()
+  const parts = headerParts(machine.getState())
+  t.regex(headerText(fitParts(parts, 200)), /120 BPM {2}● REC {2}count-in 4/v)
+  t.is(headerText(fitParts(parts, 40)), 'tBass  ▶ playing  120 BPM  count-in 4')
+  machine.dispose()
+})
+
+test('a terminal without key releases says so once, as a notice', (t) => {
+  const { machine } = makeMachine(createBank())
+  const controls = new Controls({ machine })
+  controls.handle({
+    char: 'x',
+    name: undefined,
+    shift: false,
+    ctrl: false,
+    meta: false,
+    type: undefined,
+  })
+  t.regex(machine.message ?? '', /Key releases: estimated/v)
+  machine.say(undefined)
+  controls.handle({
+    char: 'x',
+    name: undefined,
+    shift: false,
+    ctrl: false,
+    meta: false,
+    type: undefined,
+  })
+  t.is(machine.message, undefined)
+  controls.dispose()
   machine.dispose()
 })
 
@@ -84,9 +121,13 @@ test('one step is a step, not steps', async (t) => {
 test('the picker keys line shortens in a narrow window', (t) => {
   t.is(
     pickerFooter(78),
-    '↑↓ hear a set  Tab pitched/keys  Enter play  Esc close'
+    '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close  ZSXDC… play'
   )
-  t.is(pickerFooter(44), '↑↓ hear a set  Enter play  Esc close')
+  t.is(
+    pickerFooter(58),
+    '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close'
+  )
+  t.is(pickerFooter(44), '↑↓ hear  Enter load  Esc close')
 })
 
 test('the wave row says where sets are, in a narrow window too', (t) => {

@@ -1,7 +1,13 @@
+import type { SoundState } from '@gfargo/tsoundkit/header'
+import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { beatsUntil, type BarWait } from '@gfargo/tsoundkit/sync'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
-import { UndoHistory } from '@gfargo/tsoundkit/undo'
+import {
+  clearedMessage,
+  unclearedMessage,
+  UndoHistory,
+} from '@gfargo/tsoundkit/undo'
 import { PATTERN_SLOTS, SONG_LENGTH, songText, type Bank } from './bank.js'
 import {
   type BassEngine,
@@ -16,6 +22,7 @@ import {
   clampNote,
   emptyPattern,
   HIGHEST_NOTE,
+  isEmpty,
   LOWEST_NOTE,
   MAX_STEPS,
   noteName,
@@ -98,10 +105,10 @@ export type MachineState = {
   readonly songPosition: number | undefined
   readonly message: string | undefined
   /**
-  Where the sound goes, for the header: the player, "off", or "no player
-  found (see --help)".
+  Where the sound goes, for the header: the player, or that the sound is
+  off or no player was found.
   */
-  readonly sound: string
+  readonly sound: SoundState
   /**
   The filter's cutoff as heard now, envelope included, 0 to 1 on the
   cutoff knob's scale.
@@ -149,6 +156,18 @@ type Recorded =
       What was done, to follow "Took back" and "Brought back".
       */
       readonly what: string
+      /**
+      What a clear emptied, such as "pattern 2", so taking it back says it
+      came back.
+      */
+      readonly cleared?: string
+    }
+  | {
+      /**
+      The song as it was before it was cleared.
+      */
+      song: readonly number[]
+      readonly cleared: string
     }
 
 export type MachineOptions = {
@@ -176,6 +195,10 @@ export type MachineOptions = {
   unless given.
   */
   readonly sampleDirectory?: string
+  /**
+  The clock notices fade by, in ms. `Date.now` unless given.
+  */
+  readonly messageClock?: () => number
 }
 
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
@@ -223,8 +246,11 @@ export class BassMachine {
   song starts, after the pattern playing when song mode came on.
   */
   private songIndex = -1
-  private messageValue: string | undefined
-  private messageTimer: ReturnType<typeof setTimeout> | undefined
+  /**
+  What the message line says: notices that fade, and problems that stay
+  until Esc or until they clear.
+  */
+  readonly messages: MessageBoard
   private state: MachineState
   private readonly listeners = new Set<() => void>()
   private readonly history: UndoHistory<Recorded>
@@ -265,6 +291,10 @@ export class BassMachine {
     this.countInBars = clampCountIn(options.countIn ?? DEFAULT_COUNT_IN)
     this.now = options.now ?? (() => performance.now() / 1000)
     this.sampleDirectory = options.sampleDirectory
+    this.messages = new MessageBoard({ now: options.messageClock })
+    this.messages.subscribe(() => {
+      this.changed()
+    })
     this.engine.pattern = () => this.pattern
     this.engine.voice.sound = this.bankValue.sound
     this.engine.setTempo(this.bankValue.tempo)
@@ -387,8 +417,13 @@ export class BassMachine {
   }
 
   stop(): void {
+    const countingIn = this.recordingValue && this.engine.downbeat !== undefined
     this.engine.stop()
     this.recordingValue = false
+    if (countingIn) {
+      this.say('Count-in called off')
+    }
+
     if (this.queuedValue !== undefined) {
       this.selectNow(this.queuedValue)
     }
@@ -405,7 +440,6 @@ export class BassMachine {
   toggleRecord(): void {
     if (this.recordingValue && this.engine.downbeat !== undefined) {
       this.stop()
-      this.say('Count-in called off')
       return
     }
 
@@ -478,9 +512,12 @@ export class BassMachine {
     }
   }
 
+  /**
+  Esc: stop every sound, and hide the messages showing.
+  */
   silence(): void {
     this.engine.silence()
-    this.say(undefined)
+    this.messages.dismiss()
   }
 
   // Tempo, swing, click
@@ -562,10 +599,18 @@ export class BassMachine {
   }
 
   /**
-  Copy the pattern here into slot `slot`, and go there.
+  Copy the pattern here into slot `slot`, staying on this one, as in tDrums:
+  what plays and song mode go on as they were.
   */
   copyPatternTo(slot: number): void {
-    if (slot < 0 || slot >= PATTERN_SLOTS || slot === this.bankValue.current) {
+    if (slot < 0 || slot >= PATTERN_SLOTS) {
+      return
+    }
+
+    if (slot === this.bankValue.current) {
+      this.say(
+        `This is pattern ${slot + 1}: Shift and another number copies it there`
+      )
       return
     }
 
@@ -576,7 +621,6 @@ export class BassMachine {
     this.say(
       `Copied pattern ${this.bankValue.current + 1} to ${slot + 1}${this.takeBackHint}`
     )
-    this.selectPattern(slot)
   }
 
   private selectNow(slot: number): void {
@@ -651,9 +695,10 @@ export class BassMachine {
       return
     }
 
+    this.history.add({ song: this.bankValue.song, cleared: 'the song' })
     this.update({ ...this.bankValue, song: [] })
     if (this.keepSongPlace()) {
-      this.say('Cleared the song')
+      this.say(this.clearedText('the song'))
     }
   }
 
@@ -773,6 +818,10 @@ export class BassMachine {
   }
 
   rotate(by: number): void {
+    if (this.sayIfEmpty()) {
+      return
+    }
+
     this.rememberPattern(this.bankValue.current, 'turning the pattern')
     this.replacePattern(rotate(this.pattern, by))
     this.cursorValue =
@@ -781,6 +830,10 @@ export class BassMachine {
   }
 
   transpose(semitones: number): void {
+    if (this.sayIfEmpty()) {
+      return
+    }
+
     const before = this.pattern
     const after = transpose(before, semitones)
     if (after === before) {
@@ -798,9 +851,31 @@ export class BassMachine {
 
   clearPattern(): void {
     const slot = this.bankValue.current
-    this.rememberPattern(slot, `clearing pattern ${slot + 1}`)
+    this.rememberPattern(slot, `clearing pattern ${slot + 1}`, {
+      cleared: `pattern ${slot + 1}`,
+    })
     this.replacePattern(emptyPattern(this.pattern.length))
-    this.say(`Cleared pattern ${slot + 1}${this.takeBackHint}`)
+    this.say(this.clearedText(`pattern ${slot + 1}`))
+  }
+
+  /**
+  What to say once `what` is cleared: how to take it back, when it can be.
+  */
+  private clearedText(what: string): string {
+    return this.history.budget > 0 ? clearedMessage(what) : `Cleared ${what}`
+  }
+
+  /**
+  Say so when the pattern here has no notes, for a change that has nothing
+  to move. Returns whether it was empty.
+  */
+  private sayIfEmpty(): boolean {
+    if (!isEmpty(this.pattern)) {
+      return false
+    }
+
+    this.say(`Pattern ${this.bankValue.current + 1} is empty`)
+    return true
   }
 
   /**
@@ -874,6 +949,14 @@ export class BassMachine {
     )
   }
 
+  /**
+  A note key went down where it only sounds and writes nothing, as with the
+  sample set picker open.
+  */
+  hearNote(note: number, accent: boolean): void {
+    this.engine.noteDown(note, accent, this.output.playFrame())
+  }
+
   noteUp(note: number): void {
     this.engine.noteUp(note, this.output.playFrame())
   }
@@ -889,7 +972,12 @@ export class BassMachine {
       return
     }
 
-    this.say(`Took back ${this.swap(last)}`)
+    const what = this.swap(last)
+    this.say(
+      'cleared' in last && last.cleared !== undefined
+        ? unclearedMessage(last.cleared)
+        : `Took back ${what}`
+    )
   }
 
   /**
@@ -903,7 +991,12 @@ export class BassMachine {
       return
     }
 
-    this.say(`Brought back ${this.swap(last)}`)
+    const what = this.swap(last)
+    this.say(
+      'cleared' in last && last.cleared !== undefined
+        ? this.clearedText(last.cleared)
+        : `Brought back ${what}`
+    )
   }
 
   // Sound
@@ -911,7 +1004,7 @@ export class BassMachine {
   turnKnob(knob: Knob, by: number): void {
     const value = clampKnob(this.bankValue.sound[knob] + by)
     this.setSound({ ...this.bankValue.sound, [knob]: value })
-    this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`, 1.5)
+    this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`)
   }
 
   /**
@@ -1009,7 +1102,7 @@ export class BassMachine {
       source = this.loadSource(name, mode)
     } catch (error) {
       const reason = (error as Error).message
-      this.say(`Couldn't load the sample set "${name}": ${reason}`, 8)
+      this.say(`Couldn't load the sample set "${name}": ${reason}`)
       return reason
     }
 
@@ -1023,7 +1116,8 @@ export class BassMachine {
       source.problems.length > 0
         ? ` (${source.problems.length} slice${source.problems.length === 1 ? '' : 's'} couldn't be read)`
         : ''
-    this.say(`Sample set "${name}": ${sourceText(source)}${skipped}`, 6)
+    this.resolve('sample')
+    this.say(`Sample set "${name}": ${sourceText(source)}${skipped}`)
     return undefined
   }
 
@@ -1047,9 +1141,9 @@ export class BassMachine {
       }
 
       this.setSound({ ...sound, wave: 'saw' })
-      this.say(
+      this.problem(
         `Couldn't load the sample set "${sound.sample.set}" (${(error as Error).message}), so the bass plays saw. \` picks a set.`,
-        12
+        'sample'
       )
     }
   }
@@ -1142,33 +1236,35 @@ export class BassMachine {
   // Messages
 
   /**
-  Show a line for `seconds`, or until the next one.
+  Show a notice: it fades after a few seconds, and playing notes doesn't
+  wipe it. With nothing, take the notice showing down.
   */
-  say(message: string | undefined, seconds = 4): void {
-    this.messageValue = message
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
-      this.messageTimer = undefined
+  say(message: string | undefined, { short }: { short?: string } = {}): void {
+    if (message === undefined) {
+      this.messages.clearNotice()
+      return
     }
 
-    if (message !== undefined && Number.isFinite(seconds)) {
-      this.messageTimer = setTimeout(() => {
-        this.messageTimer = undefined
-        if (this.messageValue !== message) {
-          return
-        }
-
-        this.messageValue = undefined
-        this.changed()
-      }, seconds * 1000)
-      this.messageTimer.unref?.()
-    }
-
-    this.changed()
+    this.messages.notice(message, { short })
   }
 
+  /**
+  Show a problem: it stays until Esc, or until `resolve(id)` says it has
+  cleared, and the help lists it while it stands.
+  */
+  problem(text: string, id: string): void {
+    this.messages.problem(text, { id })
+  }
+
+  resolve(id: string): void {
+    this.messages.resolve(id)
+  }
+
+  /**
+  The line the message line shows now, a problem's or a notice's.
+  */
   get message(): string | undefined {
-    return this.messageValue
+    return this.messages.current()?.text
   }
 
   changed(): void {
@@ -1181,10 +1277,6 @@ export class BassMachine {
   dispose(): void {
     if (this.poll !== undefined) {
       clearInterval(this.poll)
-    }
-
-    if (this.messageTimer !== undefined) {
-      clearTimeout(this.messageTimer)
     }
 
     if (this.warmTimer !== undefined) {
@@ -1318,21 +1410,35 @@ export class BassMachine {
   Keep pattern `slot` as it is now, for Backspace to put back after a
   change to all of it.
   */
-  private rememberPattern(slot: number, what: string): void {
+  private rememberPattern(
+    slot: number,
+    what: string,
+    { cleared }: { cleared?: string } = {}
+  ): void {
     this.history.add({
       pattern: slot,
       whole: this.bankValue.patterns[slot]!,
       cursor: this.cursorValue,
       what,
+      ...(cleared !== undefined && { cleared }),
     })
   }
 
   /**
   Put back what a change holds, keep what was there in its place for the
-  way back, and move the cursor to it. Returns what to say after "Took
-  back" or "Brought back".
+  way back, and move the cursor to it. A change to another pattern goes to
+  that pattern while the line is stopped, so the change can be seen, and
+  names it while it plays. Returns what to say after "Took back" or
+  "Brought back".
   */
   private swap(change: Recorded): string {
+    if ('song' in change) {
+      const now = this.bankValue.song
+      this.update({ ...this.bankValue, song: change.song })
+      change.song = now
+      return change.cleared
+    }
+
     const patterns = [...this.bankValue.patterns]
     const now = patterns[change.pattern]!
     let cursor: number
@@ -1351,11 +1457,19 @@ export class BassMachine {
     }
 
     this.update({ ...this.bankValue, patterns })
-    if (change.pattern === this.bankValue.current) {
-      this.cursorValue = Math.min(cursor, this.pattern.length - 1)
+    const elsewhere = change.pattern !== this.bankValue.current
+    if (elsewhere && !this.playing && !this.songModeValue) {
+      this.queuedValue = undefined
+      this.selectNow(change.pattern)
     }
 
-    return what
+    if (change.pattern === this.bankValue.current) {
+      this.cursorValue = Math.min(cursor, this.pattern.length - 1)
+      this.changed()
+    }
+
+    const named = `pattern ${change.pattern + 1}`
+    return elsewhere && !what.includes(named) ? `${what} in ${named}` : what
   }
 
   private replacePattern(pattern: Pattern): void {
@@ -1386,10 +1500,12 @@ export class BassMachine {
       songMode: this.songModeValue,
       songPosition:
         this.songModeValue && this.songIndex >= 0 ? this.songIndex : undefined,
-      message: this.messageValue,
+      message: this.message,
       sound: this.output.noPlayer
-        ? 'no player found (see --help)'
-        : this.output.name,
+        ? { noPlayer: true }
+        : this.output.name === 'off'
+          ? { off: true }
+          : { player: this.output.name },
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
       sample:

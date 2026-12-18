@@ -5,15 +5,38 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { Box, Text } from '@gfargo/tsoundkit/ink'
+import {
+  Box,
+  helpFooterText,
+  helpOwnsKey,
+  HeaderLine,
+  helpPageStep,
+  MessageLine,
+  Text,
+  turnHelpPage,
+  useFxState,
+  useMessages,
+} from '@gfargo/tsoundkit/ink'
+import {
+  fitHeader,
+  fxPart,
+  headerParts as sharedParts,
+  headerWidth,
+  type HeaderPart,
+  soundPart,
+  unlessDefault,
+} from '@gfargo/tsoundkit/header'
+import { cellWidth } from '@gfargo/tsoundkit/text'
+import type { ShownMessage } from '@gfargo/tsoundkit/messages'
 import { barWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
+import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
 import { SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
-import Help, { helpLayout, type HelpProps } from './help.js'
+import Help, { helpLayout } from './help.js'
 import Knobs from './knobs.js'
 import Picker from './picker.js'
 import { COLORS } from './theme.js'
@@ -23,6 +46,7 @@ The smallest window the layout fits in.
 */
 export const MIN_COLUMNS = 46
 export const MIN_ROWS = 20
+const MINIMUM = { columns: MIN_COLUMNS, rows: MIN_ROWS }
 
 export type AppProps = {
   readonly machine: BassMachine
@@ -31,20 +55,16 @@ export type AppProps = {
   once or when the files are written.
   */
   readonly onExport?: () => string | Promise<string>
-  readonly notice?: string
   /**
-  How long the start-up notice stays, in seconds. Any key clears it sooner.
+  The link to tFx, when tBass sends to it: the header shows "→ tFx" and the
+  look while they're linked.
   */
-  readonly noticeSeconds?: number
+  readonly fxSend?: Parameters<typeof useFxState>[0]
 }
 
-export default function App({
-  machine,
-  onExport,
-  notice,
-  noticeSeconds = 10,
-}: AppProps) {
+export default function App({ machine, onExport, fxSend }: AppProps) {
   const state = useSyncExternalStore(machine.subscribe, machine.getState)
+  const fx = useFxState(fxSend)
   const { exit, suspendTerminal } = useApp()
   const controls = useMemo(
     () =>
@@ -81,42 +101,49 @@ export default function App({
     [controls]
   )
 
-  // The start-up notice is for the first moments only: it goes after a
-  // while or at the first key.
-  const [showNotice, setShowNotice] = useState(notice !== undefined)
-  useEffect(() => {
-    if (!showNotice) {
-      return
-    }
-
-    const timer = setTimeout(() => {
-      setShowNotice(false)
-    }, noticeSeconds * 1000)
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [showNotice, noticeSeconds])
-
-  useInput((input, key) => {
-    setShowNotice(false)
-    controls.handleInput(input, key)
-  })
+  const message = useMessages(machine.messages)
 
   const width = columns > 0 ? columns : 80
   const height = rows > 0 ? rows : 24
-  if (width < MIN_COLUMNS || height < MIN_ROWS) {
+  const tooSmall = isTooSmall({ columns, rows }, MINIMUM)
+  const inner = width - 2
+  const help = {
+    width: inner,
+    height: height - 3,
+    mode: keyRelease,
+    syncText: machine.syncText(inner),
+    problems: machine.messages.recall(),
+  }
+  const helpPages = helpLayout(help).pages.length
+  // The help's page, turned here so no key behind the help acts.
+  // It opens on its first page.
+  const [helpPage, setHelpPage] = useState(0)
+
+  useInput((input, key) => {
+    if (showHelp && helpOwnsKey(key, helpPages)) {
+      setHelpPage((page) => turnHelpPage(page, helpPageStep(key), helpPages))
+      return
+    }
+
+    if (!showHelp) {
+      setHelpPage(0)
+    }
+
+    controls.handleInput(input, key, { tooSmall })
+  })
+
+  if (tooSmall) {
     return (
-      <Box flexDirection="column">
-        <Text bold>tBass needs a bigger window</Text>
-        <Text>
-          It's {width}×{height}; make it at least {MIN_COLUMNS}×{MIN_ROWS}.
-        </Text>
-        <Text dimColor>The line keeps playing. Ctrl+C quits.</Text>
-      </Box>
+      <TooSmallScreen
+        app="tBass"
+        columns={columns}
+        rows={rows}
+        minimum={MINIMUM}
+        keepsGoing={state.playing ? 'The line keeps playing.' : undefined}
+      />
     )
   }
 
-  const inner = width - 2
   const { bank } = state
   const pattern = bank.patterns[bank.current]!
   const perRow = rowWidth(16) <= inner ? 16 : 8
@@ -127,29 +154,23 @@ export default function App({
     perRow,
     focus: playhead ?? state.cursor,
   })
-  const message = showNotice && notice !== undefined ? notice : state.message
   const cursorStep = pattern.steps[state.cursor]!
   const stepEntryOn = state.stepEntry && !state.playing
 
-  const help = {
-    width: inner,
-    height: height - 3,
-    mode: keyRelease,
-    syncText: machine.syncText(inner),
-  }
   const footer = footerFor(
     viewFor(showHelp, picker !== undefined, stepEntryOn),
-    help
+    inner,
+    helpPages
   )
 
   return (
     <Box flexDirection="column" paddingX={1} height={height}>
       <Box flexShrink={0}>
-        <Header state={state} inner={inner} keyRelease={keyRelease} />
+        <HeaderLine parts={headerParts(state, fx, inner)} width={inner} />
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
-          <Help {...help} />
+          <Help {...help} page={turnHelpPage(helpPage, 0, helpPages)} />
         </Box>
       ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -180,12 +201,7 @@ export default function App({
           </Box>
           {layout.contour ? (
             <Box marginTop={1} flexShrink={0}>
-              <Contour
-                pattern={pattern}
-                playhead={playhead}
-                height={3}
-                wide={pattern.length <= perRow}
-              />
+              <Contour wide pattern={pattern} playhead={playhead} height={3} />
             </Box>
           ) : null}
           <Box marginTop={layout.gaps ? 1 : 0} flexShrink={0}>
@@ -210,9 +226,10 @@ export default function App({
         </Box>
       )}
       <Box flexDirection="column" flexShrink={0}>
-        <MessageLine
+        <MessageOrSync
           message={message}
           sync={showHelp ? undefined : state.sync}
+          width={inner}
         />
         <Text dimColor wrap="truncate-end">
           {footer}
@@ -223,120 +240,61 @@ export default function App({
 }
 
 /**
-One part of the header: its text, how it's drawn, and how soon it goes
-when the window is too narrow for all of them (higher goes first; parts
-with no `drop` always stay).
-*/
-export type HeaderPart = {
-  readonly text: string
-  /**
-  Where the text starts with words drawn bold, such as the tempo's number.
-  */
-  readonly strong?: string
-  readonly drop?: number
-  readonly bold?: boolean
-  readonly dim?: boolean
-  readonly color?: string
-}
-
-/**
-The space between parts of the header.
-*/
-const PART_GAP = '  '
-
-/**
-Columns the parts take, with the gaps between them.
-*/
-const partsLength = (list: readonly HeaderPart[]): number =>
-  list.reduce((total, part) => total + [...part.text].length, 0) +
-  PART_GAP.length * Math.max(0, list.length - 1)
-
-/**
 The playing label, which the countdown takes the place of while play waits
 for the other apps' next bar.
 */
 const PLAYING: HeaderPart = {
   text: '▶ playing',
   bold: true,
-  color: COLORS.playhead,
+  color: 'playing',
 }
 
 /**
-The header's parts with `playing` for the playing label.
+What tFx says about tBass's strip while they're linked.
+*/
+type FxState = Parameters<typeof fxPart>[0]
+
+/**
+The header's parts with `playing` for the playing label. Only what is
+unusual shows: swing at 50% and a player that works say nothing, while a
+sound problem always shows.
 */
 const partsFor = (
   state: MachineState,
-  keyRelease: string,
+  fx: FxState,
   playing: HeaderPart
 ): HeaderPart[] => {
   const { bank } = state
   const swing = Math.round(bank.swing * 100)
-  const parts: Array<HeaderPart | false> = [
+  const tempo = `${Math.round(bank.tempo * 10) / 10}`
+  return sharedParts([
     { text: 'tBass', bold: true, color: COLORS.brand },
     state.playing
       ? playing
       : state.stepEntry
-        ? { text: '■ step entry', bold: true, color: COLORS.accent }
+        ? { text: '■ step entry', bold: true, color: 'accent' }
         : { text: '■ stopped' },
     state.songMode && { text: 'song', bold: true, color: COLORS.brand },
-    {
-      text: `${Math.round(bank.tempo * 10) / 10} BPM`,
-      strong: `${Math.round(bank.tempo * 10) / 10}`,
-    },
+    { text: `${tempo} BPM`, strong: tempo },
     // Counting in, REC is dim beside the beats left, and goes before the
     // count-in so its number always fits.
     state.recording &&
       (state.countingIn === undefined
         ? state.playing && state.barWait === undefined
-          ? { text: '● REC', bold: true, color: COLORS.record }
+          ? { text: '● REC', bold: true, color: 'record' }
           : { text: '● REC', dim: true }
         : { text: '● REC', dim: true, drop: 3.5 }),
     state.recording &&
       state.countingIn !== undefined && {
         text: `count-in ${state.countingIn}`,
         bold: true,
-        color: COLORS.accent,
+        color: 'accent',
       },
-    state.click && { text: 'click', color: COLORS.accent, drop: 2 },
-    swing === 50
-      ? { text: 'swing 50%', dim: true, drop: 4 }
-      : { text: `swing ${swing}%`, drop: 1 },
-    keyRelease === 'estimated' && {
-      text: 'releases estimated',
-      dim: true,
-      drop: 3,
-    },
-    { text: `sound: ${state.sound}`, dim: true, drop: 5 },
-  ]
-  return parts.filter((part) => part !== false)
-}
-
-/**
-The parts that fit in `width` columns: the ones that go first are left
-out, whole, until the rest fit. Exported for tests.
-*/
-export const fitParts = (
-  parts: readonly HeaderPart[],
-  width: number
-): HeaderPart[] => {
-  let shown = [...parts]
-  while (partsLength(shown) > width) {
-    // The part that goes first, the last one on a tie.
-    let worst: HeaderPart | undefined
-    for (const part of shown) {
-      if (part.drop !== undefined && part.drop >= (worst?.drop ?? 0)) {
-        worst = part
-      }
-    }
-
-    if (worst === undefined) {
-      break
-    }
-
-    shown = shown.filter((part) => part !== worst)
-  }
-
-  return shown
+    state.click && { text: 'click', color: 'accent', drop: 2 },
+    unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
+    soundPart(state.sound),
+    fxPart(fx),
+  ])
 }
 
 /**
@@ -347,56 +305,22 @@ space left at the end of the line give it, so no other part moves.
 */
 export const headerParts = (
   state: MachineState,
-  keyRelease: string,
+  fx?: FxState,
   width = Infinity
 ): HeaderPart[] => {
-  const parts = partsFor(state, keyRelease, PLAYING)
+  const parts = partsFor(state, fx, PLAYING)
   if (state.barWait === undefined) {
     return parts
   }
 
-  const spare = Math.max(0, width - partsLength(fitParts(parts, width)))
+  const spare = Math.max(0, width - headerWidth(fitHeader(parts, width)))
   const text = barWait({
     ...state.barWait,
-    room: [...PLAYING.text].length + spare,
+    room: cellWidth(PLAYING.text) + spare,
   })
   return text === undefined
     ? parts
-    : partsFor(state, keyRelease, {
-        text,
-        bold: true,
-        color: COLORS.accent,
-      })
-}
-
-/**
-The app's name, whether it plays, the tempo and what else is on, as much
-as fits on one line: the sound player goes first, then the swing while
-it's even, the key-release note, the click and the swing.
-*/
-function Header({
-  state,
-  inner,
-  keyRelease,
-}: {
-  readonly state: MachineState
-  readonly inner: number
-  readonly keyRelease: string
-}) {
-  const parts = fitParts(headerParts(state, keyRelease, inner), inner)
-  return (
-    <Text wrap="truncate-end">
-      {parts.map((part, index) => (
-        <Text key={part.text}>
-          {index === 0 ? '' : PART_GAP}
-          <Text bold={part.bold} dimColor={part.dim} color={part.color}>
-            {part.strong === undefined ? null : <Text bold>{part.strong}</Text>}
-            {part.text.slice(part.strong?.length ?? 0)}
-          </Text>
-        </Text>
-      ))}
-    </Text>
-  )
+    : partsFor(state, fx, { text, bold: true, color: 'accent' })
 }
 
 /**
@@ -409,14 +333,24 @@ export const helpFooter = (
   inner: number
 ): string => {
   if (helpPages !== undefined) {
-    return helpPages > 1
-      ? 'PgUp PgDn turn pages  ? or Esc closes help'
-      : '? or Esc closes help'
+    return helpFooterText(helpPages)
   }
 
-  const wide = 'ZSXDC… notes  Space play  Enter rec  QW cutoff  ? help'
-  return wide.length <= inner ? wide : 'Space play  Enter rec  ? help'
+  return fitFirst(
+    [
+      'ZSXDC… notes  ←→↑↓ edit  . step  Space play  Enter rec  ? help',
+      'Space play  Enter rec  ←→↑↓ edit  ? help',
+      'Space play  Enter rec  ? help',
+    ],
+    inner
+  )
 }
+
+/**
+The first of `choices` that fits in `inner` cells, else the last.
+*/
+const fitFirst = (choices: readonly string[], inner: number): string =>
+  choices.find((choice) => cellWidth(choice) <= inner) ?? choices.at(-1)!
 
 function PatternLine({
   state,
@@ -545,21 +479,19 @@ function SongStrip({
 }
 
 /**
-The latest message, or else how sync stands.
+The message showing, or else how sync stands.
 */
-function MessageLine({
+function MessageOrSync({
   message,
   sync = ' ',
+  width,
 }: {
-  readonly message: string | undefined
+  readonly message: ShownMessage | undefined
   readonly sync: string | undefined
+  readonly width: number
 }) {
   if (message !== undefined) {
-    return (
-      <Text wrap="truncate-end" color={COLORS.accent}>
-        {message}
-      </Text>
-    )
+    return <MessageLine message={message} width={width} />
   }
 
   return (
@@ -586,10 +518,15 @@ const samplePlays = (state: MachineState, note: number): boolean => {
 The keys line while the sample set picker is open, shorter in a narrow
 window. Exported for tests.
 */
-export const pickerFooter = (inner: number): string => {
-  const wide = '↑↓ hear a set  Tab pitched/keys  Enter play  Esc close'
-  return wide.length <= inner ? wide : '↑↓ hear a set  Enter play  Esc close'
-}
+export const pickerFooter = (inner: number): string =>
+  fitFirst(
+    [
+      '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close  ZSXDC… play',
+      '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close',
+      '↑↓ hear  Enter load  Esc close',
+    ],
+    inner
+  )
 
 type View = 'main' | 'help' | 'picker' | 'step entry'
 
@@ -604,20 +541,22 @@ const viewFor = (help: boolean, picker: boolean, stepEntry: boolean): View =>
 The keys line in step entry, in as much room as there is. Exported for
 tests.
 */
-export const stepEntryFooter = (inner: number): string => {
-  const wide =
-    "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help"
-  return wide.length <= inner ? wide : "ZSXDC… write  ' done  ? help"
-}
+export const stepEntryFooter = (inner: number): string =>
+  fitFirst(
+    [
+      "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help",
+      "ZSXDC… write  ' done  ? help",
+    ],
+    inner
+  )
 
 /**
 The keys line for what's open: the help's, the picker's, step entry's or
 the main keys, the last three with Ctrl+C where it fits.
 */
-const footerFor = (view: View, help: HelpProps): string => {
-  const inner = help.width
+const footerFor = (view: View, inner: number, helpPages: number): string => {
   if (view === 'help') {
-    return helpFooter(helpLayout(help).pages.length, inner)
+    return helpFooter(helpPages, inner)
   }
 
   const keys =
@@ -626,19 +565,21 @@ const footerFor = (view: View, help: HelpProps): string => {
       : view === 'step entry'
         ? stepEntryFooter(inner)
         : helpFooter(undefined, inner)
-  return keys.length + 13 <= inner ? `${keys}  Ctrl+C quit` : keys
+  return fitFirst([`${keys}  Ctrl+C quit`, keys], inner)
 }
 
 /**
 What the grid says under an empty pattern, shorter in a narrow window.
 Exported for tests.
 */
-export const emptyText = (inner: number): string => {
-  const short = "Press ' and type notes, or Enter to record."
-  const long =
-    "Empty pattern: press ' and type notes with Z–M, or Enter to record."
-  return long.length <= inner ? long : short
-}
+export const emptyText = (inner: number): string =>
+  fitFirst(
+    [
+      "Empty pattern: press ' and type notes with Z–M, or Enter to record.",
+      "Press ' and type notes, or Enter to record.",
+    ],
+    inner
+  )
 
 /**
 What the step under the cursor holds, in words, and whether the sample
@@ -661,7 +602,7 @@ export const stepText = (index: number, step: Step, plays = true): string => {
 
 /**
 What fits in `height` rows: blank lines between the parts, the line's
-contour, and which steps of the grid show. When not every row of steps
+contour (only when the steps fit on one row), and which steps of the grid show. When not every row of steps
 fits, as many rows as fit show around `focus` (the step playing, or else
 the cursor), and the grid says which steps are out of sight.
 Exported for tests.
@@ -689,7 +630,9 @@ export const screenLayout = ({
   const gaps = 3
   const contour = 4
   const all = { first: 0, count: length }
-  if (fixed + grid + gaps + contour <= height) {
+  // The contour lines up with the grid's cells only when the steps fit on
+  // one row; across rows it would line up with neither, so it stays out.
+  if (length <= perRow && fixed + grid + gaps + contour <= height) {
     return { gaps: true, contour: true, ...all }
   }
 

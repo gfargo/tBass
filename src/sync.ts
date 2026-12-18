@@ -111,12 +111,12 @@ export class BassSync {
     const wasInTime = this.inTime
     this.inTime = Math.abs(this.machine.bank.tempo - tempo) < 0.01
     if (wasInTime && !this.inTime) {
-      this.machine.say(
+      this.machine.problem(
         `The others play at ${Math.round(tempo)} BPM; tBass goes from 40 to 240, so it can't keep in time`,
-        Infinity
+        'sync tempo'
       )
     } else if (!wasInTime && this.inTime) {
-      this.machine.say(undefined)
+      this.machine.resolve('sync tempo')
     }
   }
 

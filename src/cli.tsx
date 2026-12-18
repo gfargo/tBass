@@ -6,9 +6,16 @@ import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
+import { runUntilExit } from '@gfargo/tsoundkit/terminal'
+import {
+  detectTheme,
+  setTheme,
+  type ThemeSetting,
+} from '@gfargo/tsoundkit/theme'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
+import { cellWidth, shortPath } from '@gfargo/tsoundkit/text'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -101,7 +108,9 @@ const cli = meow(
     Defaults for --output, --stream, --latency, --undo and --count-in
     can be kept in ${defaultSettingsPath()}
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key and tbass export (with no file named) save. Flags typed on the command line win.
+    where the export key and tbass export (with no file named) save.
+    "theme" is auto (read the terminal's background), dark or light.
+    Flags typed on the command line win.
 
   Playing together
     Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
@@ -115,8 +124,10 @@ const cli = meow(
     are estimated.
 
   Colors
-    Set NO_COLOR to draw without colors. The playing step then shows
-    in reverse video and the cursor is underlined.
+    tBass reads the terminal's background and picks colours that read on
+    it; the "theme" setting (dark or light) chooses instead. Set NO_COLOR
+    to draw without colors. The playing step then shows in reverse video
+    and the cursor is underlined.
 ${HELP_SECTIONS.map(
   ([title, keys]) =>
     `\n  Keys: ${title.toLowerCase()}\n${keys
@@ -316,6 +327,12 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
   }
 }
 
+// The colours: the theme setting, or else the terminal's background, asked
+// before Ink takes the terminal.
+setTheme(
+  await detectTheme({ setting: settings.theme as ThemeSetting | undefined })
+)
+
 if (cli.flags.calibrate) {
   const { calibrateLatency } = await import('./ui/calibrate.js')
   const outcome = await calibrateLatency(defaultSettingsPath(), {
@@ -390,16 +407,23 @@ const machine = new BassMachine({
 latestBank = machine.bank
 
 output.onProblem = (message) => {
-  machine.say(message, 30)
+  machine.problem(message, 'sound')
 }
 
 output.onNotice = (message) => {
+  machine.resolve('sound')
   machine.changed()
-  machine.say(message, 6)
+  machine.say(message)
 }
 
 showSaveProblem = (message) => {
-  machine.say(message, 30)
+  machine.problem(message, 'save')
+}
+
+// What went wrong as tBass started, each on its own until Esc; the help
+// lists them all.
+for (const [index, problem] of notices.entries()) {
+  machine.problem(problem, `start ${index}`)
 }
 
 // Where the export key saves: the exportFolder setting, or the folder tBass
@@ -438,7 +462,11 @@ const onExport = async (): Promise<string> => {
     loops: 1,
     song,
   })
-  const saved = `Saved ${base}.wav and .mid in ${exportFolder}`
+  // The folder, cut in the middle where it has to be, so the message line
+  // keeps both its start and its name.
+  const before = `Saved ${base}.wav and .mid in `
+  const room = (process.stdout.columns ?? 80) - 2 - cellWidth(before)
+  const saved = `${before}${shortPath(exportFolder, Math.max(12, room))}`
   return problem === undefined ? saved : `${saved}. ${problem}.`
 }
 
@@ -449,23 +477,19 @@ if (process.stdin.isTTY) {
   process.stdin.setRawMode(true)
 }
 
-const app = render(
-  <App
-    machine={machine}
-    notice={notices.length > 0 ? notices.join('\n') : undefined}
-    onExport={onExport}
-  />,
-  {
-    alternateScreen: true,
-    exitOnCtrlC: false,
-    kittyKeyboard: KITTY_KEYBOARD,
-    // Rewrite only the lines that changed: while playing, most of the
-    // screen stays as it was from one step to the next.
-    incrementalRendering: true,
-  }
-)
+const app = render(<App machine={machine} onExport={onExport} />, {
+  alternateScreen: true,
+  exitOnCtrlC: false,
+  kittyKeyboard: KITTY_KEYBOARD,
+  // Rewrite only the lines that changed: while playing, most of the
+  // screen stays as it was from one step to the next.
+  incrementalRendering: true,
+})
 
-const shutDown = (): boolean => {
+// Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
+// unmounts the app, so Ink puts the terminal back, and the patterns are
+// saved before the process ends, with 128 plus the signal's number.
+await runUntilExit(app, () => {
   machine.dispose()
   output.close()
   fxSend?.close()
@@ -482,19 +506,4 @@ const shutDown = (): boolean => {
   }
 
   return false
-}
-
-// Closing the terminal window or a kill sends these. Ink restores the
-// terminal on its own; save the patterns before the process ends.
-for (const [signal, code] of [
-  ['SIGHUP', 129],
-  ['SIGTERM', 143],
-] as const) {
-  process.once(signal, () => {
-    app.unmount()
-    process.exit(shutDown() ? code : 1)
-  })
-}
-
-await app.waitUntilExit()
-process.exit(shutDown() ? 0 : 1)
+})
