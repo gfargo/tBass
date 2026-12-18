@@ -322,8 +322,38 @@ test('stopped, a pattern switch is at once; Shift copies', (t) => {
   t.is(machine.bank.current, 2)
   machine.selectPattern(0)
   machine.copyPatternTo(3)
-  t.is(machine.bank.current, 3)
+  // The copy stays on the pattern copied, as in tDrums.
+  t.is(machine.bank.current, 0)
   t.deepEqual(machine.bank.patterns[3], machine.bank.patterns[0])
+  machine.copyPatternTo(0)
+  t.is(
+    machine.getState().message,
+    'This is pattern 1: Shift and another number copies it there'
+  )
+})
+
+test('a copy keeps song mode and what plays', (t) => {
+  const { machine } = makeMachine({
+    ...bankWith('c2 d2', 'e2'),
+    song: [0, 1],
+  })
+  machine.toggleSong()
+  machine.play()
+  machine.copyPatternTo(2)
+  t.true(machine.songMode)
+  t.is(machine.bank.current, 0)
+  machine.stop()
+})
+
+test('an empty pattern says so instead of turning or transposing', (t) => {
+  const { machine } = makeMachine(bankWith())
+  machine.transpose(-1)
+  t.is(machine.getState().message, 'Pattern 1 is empty')
+  machine.rotate(1)
+  t.is(machine.getState().message, 'Pattern 1 is empty')
+  // Nothing went on the history.
+  machine.takeBack()
+  t.is(machine.getState().message, 'Nothing to take back')
 })
 
 test('length, transpose and turning the pattern', (t) => {
@@ -348,8 +378,15 @@ test('Backspace takes back whole-pattern changes in order', (t) => {
   machine.rotate(1)
   t.is(machine.getState().cursor, 4)
   machine.clearPattern()
+  t.is(
+    machine.getState().message,
+    'Cleared pattern 1 · Backspace brings it back'
+  )
   machine.takeBack()
-  t.is(machine.getState().message, 'Took back clearing pattern 1')
+  t.is(
+    machine.getState().message,
+    'Brought back pattern 1 · Ctrl+Y clears it again'
+  )
   machine.takeBack()
   t.is(machine.getState().message, 'Took back turning the pattern')
   t.is(machine.getState().cursor, 3)
@@ -388,7 +425,10 @@ test('Ctrl+Y brings back whole-pattern changes in order', (t) => {
   t.deepEqual(machine.pattern, turned)
   t.is(machine.getState().cursor, cursor)
   machine.bringBack()
-  t.is(machine.getState().message, 'Brought back clearing pattern 1')
+  t.is(
+    machine.getState().message,
+    'Cleared pattern 1 · Backspace brings it back'
+  )
   t.deepEqual(machine.pattern, cleared)
   machine.takeBack()
   t.deepEqual(machine.pattern, turned)
@@ -398,10 +438,29 @@ test('a copy over another pattern can be taken back', (t) => {
   const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
   const second = machine.bank.patterns[1]
   machine.copyPatternTo(1)
-  t.is(machine.bank.current, 1)
-  t.deepEqual(machine.pattern, machine.bank.patterns[0])
+  t.is(machine.bank.current, 0)
+  t.deepEqual(machine.bank.patterns[1], machine.pattern)
   machine.takeBack()
   t.is(machine.bank.patterns[1], second)
+  // Stopped, taking back goes to the pattern it changed, so it shows.
+  t.is(machine.bank.current, 1)
+  t.is(machine.getState().message, 'Took back the copy over pattern 2')
+})
+
+test('taking back a step on a pattern not shown names it, and goes there when stopped', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
+  machine.toggleStep()
+  machine.selectPattern(1)
+  machine.takeBack()
+  t.is(machine.bank.current, 0)
+  t.is(machine.getState().message, 'Took back step 1 in pattern 1')
+  machine.selectPattern(1)
+  machine.play()
+  machine.bringBack()
+  // Playing, it stays where it is and says where the change was.
+  t.is(machine.bank.current, 1)
+  t.is(machine.getState().message, 'Brought back step 1 in pattern 1')
+  machine.stop()
 })
 
 test('with --undo 0 nothing says Backspace takes back', (t) => {
@@ -497,9 +556,21 @@ test('6 adds the pattern being edited to the song; Shift+6 takes the last off', 
   t.deepEqual(machine.bank.song, [0, 0])
   machine.clearSong()
   t.deepEqual(machine.bank.song, [])
-  t.is(machine.getState().message, 'Cleared the song')
+  t.is(
+    machine.getState().message,
+    'Cleared the song · Backspace brings it back'
+  )
   machine.removeFromSong()
   t.regex(machine.getState().message!, /song is empty/v)
+  // A cleared song can be taken back, and cleared again with Ctrl+Y.
+  machine.takeBack()
+  t.deepEqual(machine.bank.song, [0, 0])
+  t.is(
+    machine.getState().message,
+    'Brought back the song · Ctrl+Y clears it again'
+  )
+  machine.bringBack()
+  t.deepEqual(machine.bank.song, [])
 })
 
 test('the song stops growing at 32 patterns', (t) => {

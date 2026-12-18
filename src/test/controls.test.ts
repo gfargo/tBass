@@ -115,6 +115,8 @@ test('number keys pick and copy patterns; brackets move the octave', (t) => {
   controls.handle(press('2'))
   t.is(machine.bank.current, 1)
   controls.handle(press('4', { shift: true }))
+  t.is(machine.bank.current, 1)
+  controls.handle(press('4'))
   t.is(machine.bank.current, 3)
   controls.handle(press(']'))
   t.is(machine.keyNote(0), 48)
@@ -311,10 +313,41 @@ test('\\ asks before it clears the pattern', (t) => {
   t.true(machine.pattern.steps[0]!.on)
   controls.handle(press('\\'))
   t.false(machine.pattern.steps[0]!.on)
-  t.is(machine.getState().message, 'Cleared pattern 1, Backspace takes back')
+  t.is(
+    machine.getState().message,
+    'Cleared pattern 1 · Backspace brings it back'
+  )
   controls.handle(press('', { name: 'backspace' }))
   t.true(machine.pattern.steps[0]!.on)
-  t.is(machine.getState().message, 'Took back clearing pattern 1')
+  t.is(
+    machine.getState().message,
+    'Brought back pattern 1 · Ctrl+Y clears it again'
+  )
+})
+
+test("a legacy terminal's auto-repeat on \\ never clears the pattern", async (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('.', { type: undefined }))
+  // Held down without the kitty protocol: the same key, again and again,
+  // with no release between.
+  controls.handle(press('\\', { type: undefined }))
+  controls.handle(press('\\', { type: undefined }))
+  controls.handle(press('\\', { type: undefined }))
+  await new Promise((resolve) => {
+    setTimeout(resolve, 300)
+  })
+  t.true(machine.pattern.steps[0]!.on)
+})
+
+test('another key takes the question to clear down', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('.'))
+  controls.handle(press('\\'))
+  t.is(machine.getState().message, 'Press \\ again to clear pattern 1')
+  // TSoundKit's ConfirmTwice tests cover the 3 s timer; here, another key
+  // calls the question off and takes it down.
+  controls.handle(press('', { name: 'right' }))
+  t.is(machine.getState().message, undefined)
 })
 
 test('Ctrl+Y brings back what Backspace took back, and turns no knob', (t) => {
@@ -338,8 +371,10 @@ test('Shift and a number ask before copying over a pattern with notes', (t) => {
   controls.handle(press('.'))
   // Pattern 2 is empty: the copy goes at once.
   controls.handle(press('2', { shift: true }))
-  t.is(machine.bank.current, 1)
-  t.true(machine.pattern.steps[0]!.on)
+  // The copy stays on pattern 1.
+  t.is(machine.bank.current, 0)
+  t.true(machine.bank.patterns[1]!.steps[0]!.on)
+  controls.handle(press('2'))
   controls.handle(press('', { name: 'right' }))
   controls.handle(press('.'))
   controls.handle(press('1', { shift: true }))
@@ -349,12 +384,11 @@ test('Shift and a number ask before copying over a pattern with notes', (t) => {
   // Another number, or a repeat, isn't the second press.
   controls.handle(press('1', { shift: true, type: 'repeat' }))
   controls.handle(press('3', { shift: true }))
-  t.is(machine.bank.current, 2)
+  t.is(machine.bank.current, 1)
   t.false(machine.bank.patterns[0]!.steps[1]!.on)
-  controls.handle(press('2'))
   controls.handle(press('1', { shift: true }))
   controls.handle(press('1', { shift: true }))
-  t.is(machine.bank.current, 0)
+  t.is(machine.bank.current, 1)
   t.true(machine.bank.patterns[0]!.steps[1]!.on)
   t.is(
     machine.getState().message,
@@ -421,7 +455,15 @@ test('Shift+7 asks before it clears the song', (t) => {
   t.deepEqual(machine.bank.song, [0])
   controls.handle(press('7', { shift: true }))
   t.deepEqual(machine.bank.song, [])
-  t.is(machine.getState().message, 'Cleared the song')
+  t.is(
+    machine.getState().message,
+    'Cleared the song · Backspace brings it back'
+  )
+  controls.handle(press('', { name: 'backspace' }))
+  t.deepEqual(machine.bank.song, [0])
+  controls.handle(press('7', { shift: true }))
+  controls.handle(press('7', { shift: true }))
+  t.deepEqual(machine.bank.song, [])
   // ~ cleared it before; it does nothing now.
   controls.handle(press('6'))
   controls.handle(press('`', { shift: true }))
@@ -441,4 +483,24 @@ test('A changes the wave and Shift+A the starter sound', (t) => {
   t.is(machine.getState().message, 'Sound: Sub')
   controls.handle(press('a', { shift: true, type: 'repeat' }))
   t.is(machine.getState().message, 'Sound: Sub')
+})
+
+test('Ctrl+Z suspends with the sample set picker open', (t) => {
+  const directory = sampleFolder()
+  saveToneSet(directory, 'hum', [45])
+  const { controls, suspends } = setup({ sampleDirectory: directory })
+  controls.handle(press('`'))
+  controls.handle(press('z', { ctrl: true }))
+  t.is(suspends(), 1)
+  t.not(controls.getState().picker, undefined)
+  controls.dispose()
+})
+
+test('Space during the count-in stops it and says so', (t) => {
+  const { machine, controls } = setup()
+  controls.handle(press('', { name: 'return' }))
+  t.regex(machine.getState().message ?? '', /^Recording after a bar/v)
+  controls.handle(press('', { name: 'space' }))
+  t.false(machine.playing)
+  t.is(machine.getState().message, 'Count-in called off')
 })
