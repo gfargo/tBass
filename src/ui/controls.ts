@@ -667,6 +667,7 @@ export class Controls {
     if (this.tracker.mode === 'estimated') {
       this.options.machine.messages.notice(KEY_RELEASE_TEXT.estimated, {
         once: 'releases',
+        short: 'Key releases estimated here (see ? help)',
       })
     }
   }
