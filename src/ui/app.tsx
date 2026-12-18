@@ -333,7 +333,7 @@ export const helpFooter = (
   inner: number
 ): string => {
   if (helpPages !== undefined) {
-    return helpFooterText(helpPages)
+    return helpFooterText(helpPages, inner)
   }
 
   return fitFirst(
