@@ -347,3 +347,41 @@ test('the step entry footer fits narrow windows', (t) => {
   t.is(stepEntryFooter(40), "ZSXDC… write  ' done  ? help")
   t.true(stepEntryFooter(98).startsWith('ZSXDC… write a step'))
 })
+
+const resizeTo = (
+  stdout: NodeJS.EventEmitter,
+  columns: number,
+  rows: number
+) => {
+  Object.defineProperties(stdout, {
+    columns: { value: columns, configurable: true },
+    rows: { value: rows, configurable: true },
+  })
+  stdout.emit('resize')
+}
+
+test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const app = render(<App machine={machine} />)
+  resizeTo(app.stdout, 40, 12)
+  await delay(20)
+  let frame = strip(app.lastFrame())
+  t.regex(frame, /tBass needs a bigger window/v)
+  t.regex(frame, /It's 40×12; make it at least 46×20/v)
+  // Stopped, it doesn't say the line keeps playing.
+  t.notRegex(frame, /keeps playing/v)
+  const { tempo } = machine.bank
+  app.stdin.write('=')
+  app.stdin.write('.')
+  app.stdin.write(' ')
+  await delay(20)
+  t.is(machine.bank.tempo, tempo)
+  t.false(machine.playing)
+  machine.play()
+  resizeTo(app.stdout, 40, 13)
+  await delay(20)
+  frame = strip(app.lastFrame())
+  t.regex(frame, /The line keeps playing\. Ctrl\+C quits\./v)
+  machine.stop()
+  app.unmount()
+})

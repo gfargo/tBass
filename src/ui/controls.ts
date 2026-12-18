@@ -1,6 +1,7 @@
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
 import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
+import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
 import { isEmpty } from '../pattern.js'
@@ -147,8 +148,18 @@ export class Controls {
   Ink's `useInput` arguments. Keys that reached the app in one read, as a
   chord or while a frame was drawing, are taken one at a time.
   */
-  handleInput(input: string, key: Key): void {
+  handleInput(
+    input: string,
+    key: Key,
+    { tooSmall = false }: { tooSmall?: boolean } = {}
+  ): void {
     for (const [each, flags] of splitKeys(input, key)) {
+      // While the window is too small only Ctrl+C, Ctrl+Z, Esc and
+      // releases act: nothing changes out of sight.
+      if (tooSmall && !tooSmallAllows(each, flags)) {
+        continue
+      }
+
       this.handle(normalizeKey(each, flags))
     }
   }

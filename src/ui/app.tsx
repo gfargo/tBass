@@ -15,6 +15,7 @@ import {
 } from '@gfargo/tsoundkit/ink'
 import { barWait } from '@gfargo/tsoundkit/sync'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
+import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
@@ -30,6 +31,7 @@ The smallest window the layout fits in.
 */
 export const MIN_COLUMNS = 46
 export const MIN_ROWS = 20
+const MINIMUM = { columns: MIN_COLUMNS, rows: MIN_ROWS }
 
 export type AppProps = {
   readonly machine: BassMachine
@@ -106,6 +108,7 @@ export default function App({
 
   const width = columns > 0 ? columns : 80
   const height = rows > 0 ? rows : 24
+  const tooSmall = isTooSmall({ columns, rows }, MINIMUM)
   const inner = width - 2
   const help = {
     width: inner,
@@ -129,18 +132,18 @@ export default function App({
       setHelpPage(0)
     }
 
-    controls.handleInput(input, key)
+    controls.handleInput(input, key, { tooSmall })
   })
 
-  if (width < MIN_COLUMNS || height < MIN_ROWS) {
+  if (tooSmall) {
     return (
-      <Box flexDirection="column">
-        <Text bold>tBass needs a bigger window</Text>
-        <Text>
-          It's {width}×{height}; make it at least {MIN_COLUMNS}×{MIN_ROWS}.
-        </Text>
-        <Text dimColor>The line keeps playing. Ctrl+C quits.</Text>
-      </Box>
+      <TooSmallScreen
+        app="tBass"
+        columns={columns}
+        rows={rows}
+        minimum={MINIMUM}
+        keepsGoing={state.playing ? 'The line keeps playing.' : undefined}
+      />
     )
   }
 
