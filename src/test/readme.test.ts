@@ -69,7 +69,8 @@ test('the readme lists every option as --help does', (t) => {
       .map((entry) =>
         /^--(?<flag>[\-a-z]+)/v
           .exec(entry)!
-          .groups!['flag']!.replaceAll(/-(?<letter>[a-z])/gv, (_, letter) =>
+          .groups!['flag']!.replace(/^no-/v, '')
+          .replaceAll(/-(?<letter>[a-z])/gv, (_, letter) =>
             (letter as string).toUpperCase()
           )
       )

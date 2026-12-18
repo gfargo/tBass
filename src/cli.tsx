@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver } from '@gfargo/tsoundkit/autosave'
+import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
@@ -23,7 +24,7 @@ import {
   songText,
   type Bank,
 } from './bank.js'
-import { BassEngine, clampTempo } from './engine/engine.js'
+import { BassEngine, CHANNELS, clampTempo } from './engine/engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
@@ -69,6 +70,7 @@ const cli = meow(
     --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums or tBand running with
                      --sync in another terminal
+    --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
                      Space along to four bars of clicks, and the result is
                      saved as your latency setting
@@ -319,14 +321,27 @@ const engine = new BassEngine(
   () => bank.patterns[bank.current]!,
   bank.sound
 )
+// While tFx is running it gets a copy of the sound to add its reverb and
+// echo to. Only the live output is sent: not calibration or export.
+const fxSend = cli.flags.fx
+  ? new FxSend(engine, {
+      app: 'tbass',
+      sampleRate: SAMPLE_RATE,
+      channels: CHANNELS,
+    })
+  : undefined
 const [{ output, problems }, link] = await Promise.all([
-  openOutput(engine, {
+  openOutput(fxSend ?? engine, {
     prefer: options.output,
     streamCommand: options.stream,
     latency: options.latency,
   }),
   joinSync(),
 ])
+if (fxSend) {
+  fxSend.heardFrame = () => output.heardFrame()
+}
+
 if (output.kind !== 'stream' && problems.length > 0) {
   notices.push(`Sound: ${problems.join('; ')}`)
 }
@@ -440,6 +455,7 @@ const app = render(
 const shutDown = (): boolean => {
   machine.dispose()
   output.close()
+  fxSend?.close()
   saver.close()
   const { problem } = saver
   if (problem === undefined) {

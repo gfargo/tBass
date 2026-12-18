@@ -161,6 +161,7 @@ Press `?` at any time for the full list of keys. In a small window the list goes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
+--no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and the result is saved as your latency setting
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)
 --song           With export: write the song instead of the pattern
@@ -214,6 +215,17 @@ tbass --sync    # in another
 ```
 
 The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `Sync: leading (tdrums)` or `Sync: following tdrums`. The apps link on the same computer, for the same user.
+
+### Playing through tFx
+
+Run [tFx](https://github.com/gfargo/tFx) in another terminal, and tBass's sound goes through its reverb and echo:
+
+```bash
+npx @gfargo/tfx   # in one terminal
+tbass             # in another
+```
+
+Nothing changes while tFx isn't running; tBass plays as it always did, and starts sending as soon as tFx is up. `--no-fx` turns sending off.
 
 ## Key releases and your terminal
 
