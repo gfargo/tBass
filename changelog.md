@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.0](https://github.com/gfargo/tBass/compare/v0.12.0...v0.13.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* move to tSoundKit 0.26 (one sound opening, fixes) ([#75](https://github.com/gfargo/tBass/issues/75)) ([9b696d6](https://github.com/gfargo/tBass/commit/9b696d6d976989d579d44b3fec397f37d65d41ae))
+
 ## [0.12.0](https://github.com/gfargo/tBass/compare/v0.11.0...v0.12.0) (2026-12-19)
 
 
