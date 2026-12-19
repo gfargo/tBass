@@ -4,7 +4,6 @@ import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
-import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import {
@@ -24,9 +23,10 @@ import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import {
   exportProgressText,
   exportWav,
+  nothingSavedText,
   wavLengthProblem,
 } from '@gfargo/tsoundkit/wav-export'
-import { syncMessages } from '@gfargo/tsoundkit/sync'
+import { syncMessages, type SyncPort } from '@gfargo/tsoundkit/sync'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
@@ -48,7 +48,7 @@ import {
   songText,
   type Bank,
 } from './bank.js'
-import { BassEngine, CHANNELS, clampTempo } from './engine/engine.js'
+import { BassEngine, clampTempo } from './engine/engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
@@ -68,7 +68,7 @@ import {
   readSettings,
   startOptions,
 } from './settings.js'
-import { joinOthers, type SyncPort } from './sync.js'
+import { joinOthers } from './sync.js'
 import App from './ui/app.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
@@ -213,16 +213,16 @@ if (cli.flags.pattern !== undefined) {
 
 // The keys setting moves the shared actions, so the footers, the help and
 // the key matching all follow it.
-const notices: string[] = [
+const notices: Array<{ text: string; short?: string }> = [
   ...settingsProblems,
   ...applyKeysSetting(KEYS, settings.keys, {
     own: APP_KEYS,
     app: 'tBass',
     source: defaultSettingsPath(),
   }),
-]
+].map((text) => ({ text }))
 if (loaded.problem !== undefined) {
-  notices.push(loaded.problem)
+  notices.push({ text: loaded.problem, short: loaded.short })
 }
 
 /**
@@ -352,7 +352,7 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
   try {
     return await joinOthers(bank.tempo)
   } catch {
-    notices.push(syncMessages.unreachable('tBass'))
+    notices.push({ text: syncMessages.unreachable('tBass') })
     return undefined
   }
 }
@@ -367,7 +367,7 @@ if (cli.flags.calibrate) {
   const { calibrateLatency } = await import('./ui/calibrate.js')
   const outcome = await calibrateLatency(defaultSettingsPath(), {
     prefer: options.output,
-    streamCommand: options.stream,
+    stream: options.stream,
     playerBuffer: options.playerBuffer,
   })
   if (outcome.quit) {
@@ -384,28 +384,18 @@ const engine = new BassEngine(
 )
 // While tFx is running it gets a copy of the sound to add its reverb and
 // echo to. Only the live output is sent: not calibration or export.
-const fxSend = cli.flags.fx
-  ? new FxSend(engine, {
-      app: 'tbass',
-      sampleRate: SAMPLE_RATE,
-      channels: CHANNELS,
-    })
-  : undefined
 const [{ output, problems }, link] = await Promise.all([
-  openOutput(fxSend ?? engine, {
+  openOutput(engine, {
+    fx: cli.flags.fx && { app: 'tbass' },
     prefer: options.output,
-    streamCommand: options.stream,
+    stream: options.stream,
     latency: options.latency,
     playerBuffer: options.playerBuffer,
   }),
   joinSync(),
 ])
-if (fxSend) {
-  fxSend.heardFrame = () => output.heardFrame()
-}
-
 if (output.kind !== 'stream' && problems.length > 0) {
-  notices.push(`Sound: ${problems.join('; ')}`)
+  notices.push({ text: `Sound: ${problems.join('; ')}` })
 }
 
 let latestBank = bank
@@ -419,6 +409,7 @@ const saver = new Autosaver({
   saved: loaded.isNew ? undefined : serializeBank(bank),
   ...saveProblems(() => machine.messages, {
     text: saveProblem,
+    short: "Couldn't save the patterns",
   }),
 })
 
@@ -448,8 +439,8 @@ output.onNotice = (message) => {
 
 // What went wrong as tBass started, each on its own until Esc; the help
 // lists them all.
-for (const [index, problem] of notices.entries()) {
-  machine.problem(problem, `start ${index}`)
+for (const [index, { text, short }] of notices.entries()) {
+  machine.problem(text, `start ${index}`, short)
 }
 
 /**
@@ -477,17 +468,25 @@ const onExport = async (): Promise<string> => {
 
   // Rendered and written a slice at a time, so the line keeps playing while
   // it exports.
-  const wavName = path.basename(target.file('.wav'))
-  await exportWav(
-    target.file('.wav'),
-    renderSlices(current, { loops: 1, chain, source: sampled.source }),
-    {
-      sampleRate: EXPORT_RATE,
-      onProgress(fraction) {
-        machine.say(exportProgressText(wavName, fraction))
-      },
-    }
-  )
+  const wavFile = target.file('.wav')
+  const wavName = path.basename(wavFile)
+  try {
+    await exportWav(
+      wavFile,
+      renderSlices(current, { loops: 1, chain, source: sampled.source }),
+      {
+        sampleRate: EXPORT_RATE,
+        // A file made since the name was picked is never written over.
+        replace: false,
+        onProgress(fraction) {
+          machine.say(exportProgressText(wavName, fraction))
+        },
+      }
+    )
+  } catch (error) {
+    return nothingSavedText(error, { file: wavFile })
+  }
+
   writeExport(target.file('.mid'), current, { loops: 1, song })
   const saved = savedText(target)
   return problem === undefined ? saved : `${saved}. ${problem}.`
@@ -500,14 +499,17 @@ if (process.stdin.isTTY) {
   process.stdin.setRawMode(true)
 }
 
-const app = render(<App machine={machine} onExport={onExport} />, {
-  alternateScreen: true,
-  exitOnCtrlC: false,
-  kittyKeyboard: KITTY_KEYBOARD,
-  // Rewrite only the lines that changed: while playing, most of the
-  // screen stays as it was from one step to the next.
-  incrementalRendering: true,
-})
+const app = render(
+  <App machine={machine} fxSend={output.fxSend} onExport={onExport} />,
+  {
+    alternateScreen: true,
+    exitOnCtrlC: false,
+    kittyKeyboard: KITTY_KEYBOARD,
+    // Rewrite only the lines that changed: while playing, most of the
+    // screen stays as it was from one step to the next.
+    incrementalRendering: true,
+  }
+)
 
 // Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 // unmounts the app, so Ink puts the terminal back, and the patterns are
@@ -515,7 +517,6 @@ const app = render(<App machine={machine} onExport={onExport} />, {
 await runUntilExit(app, () => {
   machine.dispose()
   output.close()
-  fxSend?.close()
   saver.close()
   const { problem } = saver
   if (problem === undefined) {

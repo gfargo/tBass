@@ -149,7 +149,7 @@ The set plays through the same filter, envelope, accent and drive as the oscilla
 
 Press `?` at any time for the full list of keys. In a small window the list goes on over more pages: `↑` `↓` or `Page Up` `Page Down` turn them, and no other key acts behind the help. The help's last page also lists any problem still standing, such as no sound player.
 
-The message line under the steps says what just happened, and fades after a few seconds; playing notes leaves it be. A problem (no sound, a save that failed, a sample set that won't load) is marked `!` and stays until you press `Esc` or it clears. The header shows only what is out of the ordinary: the swing when it isn't 50%, the click when it's on, `sound: off` or `sound: no player` when there's no sound, and `→ tFx` with its look while tFx plays tBass through its effects.
+The message line under the steps says what just happened, and fades after a few seconds; playing notes leaves it be. A problem (no sound, a save that failed, a sample set that won't load) is marked `!` and stays until you press `Esc` or it clears. The header shows only what is out of the ordinary: the swing when it isn't 50%, the click when it's on, `sound: off` when you chose `--output none`, `sound: no player` when no player is installed (the message line then says which to install for your system), `sound: failed` when the player stopped and none could take over, and `→ tFx` with its look while tFx plays tBass through its effects.
 
 tBass needs at least 46×20; anything smaller shows a note asking for more room, and only `Esc`, `Ctrl+Z` and `Ctrl+C` act until the window is big enough.
 
@@ -174,7 +174,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --force          With export: replace the file if it already exists
 ```
 
-Your four patterns, the song, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass copies it aside as `patterns.broken-<date>-<time>.json` (an earlier copy is never replaced), says so, and starts with the starter patterns. If the file is there but can't be read at all (no permission, a folder in its place) or can't be copied aside, tBass starts with the starter patterns and doesn't save over it. A save that fails shows its problem until a later save works.
+Your four patterns, the song, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass copies it aside as `patterns.broken-<date>-<time>.json` (an earlier copy is never replaced), says so, and starts with the starter patterns. If the file is there but can't be read at all (no permission, a folder in its place) or can't be copied aside, tBass starts with the starter patterns and doesn't save over it. A save that fails shows its problem until a later save works. Your `settings.json` is treated the same way when tBass or `--calibrate` writes to it: a file that can't be read is kept as `settings.broken-<date>-<time>.json` before the new one is written.
 
 ### Settings
 
@@ -235,7 +235,7 @@ tbass export song.wav --song      # the song, once through
 tbass export                      # a new .wav in your exportFolder
 ```
 
-The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tbass export` (or `tbass export --song`) writes a new `tbass-pattern-<n>-<time>.wav` (or `tbass-song-<time>.wav`) in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tBass writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the line keeps playing and the message line shows how far it has got (`Writing tbass-pattern-1-<time>.wav… 40%`), and the file only appears once it is whole. A WAV can be at most 20 minutes long: a longer export (a long song with many `--loops`) is refused up front with `Too long for a WAV file: 25 minutes, and the most is 20; nothing was saved`.
+The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. The `9` key never replaces a file either: if one has appeared under its new name in the moment since the name was picked, it says `<file> is there already; nothing was saved`. With no file name, `tbass export` (or `tbass export --song`) writes a new `tbass-pattern-<n>-<time>.wav` (or `tbass-song-<time>.wav`) in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tBass writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the line keeps playing and the message line shows how far it has got (`Writing tbass-pattern-1-<time>.wav… 40%`), and the file only appears once it is whole. A WAV can be at most 20 minutes long: a longer export (a long song with many `--loops`) is refused up front with `Too long for a WAV file: 25 minutes, and the most is 20; nothing was saved`.
 
 ### Playing with tDrums, tPiano and tBand
 
@@ -246,7 +246,7 @@ tdrums --sync   # in one terminal
 tbass --sync    # in another
 ```
 
-The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, then `sync: following`, then `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 
@@ -272,7 +272,7 @@ tBass mixes its own audio and streams it to one long-running player, so every st
 - `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
 - `play` from SoX, or `ffplay`, anywhere
 
-With none of them, tBass still runs and keeps time, says so when it starts, and the header says `sound: no player found`.
+With none of them, tBass still runs and keeps time, says so when it starts, and the header says `sound: no player`.
 
 To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
 

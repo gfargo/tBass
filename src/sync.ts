@@ -1,4 +1,4 @@
-import { joinSync, SyncFollower, type SyncLink } from '@gfargo/tsoundkit/sync'
+import { joinSync, SyncFollower, type SyncPort } from '@gfargo/tsoundkit/sync'
 import { MAX_TEMPO, MIN_TEMPO } from './engine/engine.js'
 import { BEATS_PER_BAR } from './pattern.js'
 import type { BassMachine } from './machine.js'
@@ -7,15 +7,6 @@ import type { BassMachine } from './machine.js'
 The name tBass goes by among the other apps.
 */
 export const SYNC_APP = 'tbass'
-
-/**
-What tBass uses of a link to the other apps: tSoundKit's `SyncLink`, or a
-stand-in in the tests.
-*/
-export type SyncPort = Pick<
-  SyncLink,
-  'grid' | 'role' | 'apps' | 'now' | 'setTempo' | 'onChange' | 'close'
->
 
 /**
 Join tPiano, tDrums or tBand (`--sync`). Rejects if it can't link.

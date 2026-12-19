@@ -1,7 +1,7 @@
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
-import { beatsUntil, type BarWait } from '@gfargo/tsoundkit/sync'
+import { beatsUntil, type BarWait, type SyncPort } from '@gfargo/tsoundkit/sync'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
 import {
   clearedMessage,
@@ -53,7 +53,7 @@ import {
   type Sound,
   type Wave,
 } from './sound.js'
-import { BassSync, type SyncPort } from './sync.js'
+import { BassSync } from './sync.js'
 
 /**
 The octaves the note keys can play in: the key Z is C of this octave.
@@ -1257,8 +1257,8 @@ export class BassMachine {
   Show a problem: it stays until Esc, or until `resolve(id)` says it has
   cleared, and the help lists it while it stands.
   */
-  problem(text: string, id: string): void {
-    this.messages.problem(text, { id })
+  problem(text: string, id: string, short?: string): void {
+    this.messages.problem(text, { id, short })
   }
 
   resolve(id: string): void {
@@ -1508,11 +1508,7 @@ export class BassMachine {
       songPosition:
         this.songModeValue && this.songIndex >= 0 ? this.songIndex : undefined,
       message: this.message,
-      sound: this.output.noPlayer
-        ? { noPlayer: true }
-        : this.output.name === 'off'
-          ? { off: true }
-          : { player: this.output.name },
+      sound: this.output.sound,
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
       sample:
