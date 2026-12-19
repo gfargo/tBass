@@ -16,7 +16,13 @@ import {
   SAMPLE_MODES,
   type SampleMode,
 } from '../sound.js'
-import { noteOffset, sharedAction, SONG_KEYS, STEP_ENTRY_KEY } from './keys.js'
+import {
+  KEYS,
+  noteOffset,
+  sharedAction,
+  SONG_KEYS,
+  STEP_ENTRY_KEY,
+} from './keys.js'
 
 /**
 The press a question waits for: \ for clearing the pattern, Shift+7 for
@@ -167,7 +173,7 @@ export class Controls {
     for (const [each, flags] of splitKeys(input, key)) {
       // While the window is too small only Ctrl+C, Ctrl+Z, Esc and
       // releases act: nothing changes out of sight.
-      if (tooSmall && !tooSmallAllows(each, flags)) {
+      if (tooSmall && !tooSmallAllows(each, flags, KEYS)) {
         continue
       }
 

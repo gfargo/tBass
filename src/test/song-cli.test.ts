@@ -1,10 +1,9 @@
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
+import { runCli } from '@gfargo/tsoundkit/testing'
 import { createBank, serializeBank } from '../bank.js'
 
 const bin = path.join(
@@ -13,12 +12,14 @@ const bin = path.join(
   'bin.js'
 )
 
-const run = (folder: string, ...words: string[]) =>
-  spawnSync(
-    process.execPath,
-    [bin, ...words, '--bank', path.join(folder, 'bank.json')],
-    { cwd: folder, encoding: 'utf8' }
+const run = (folder: string, ...words: string[]) => {
+  const { code, stdout, stderr } = runCli(
+    bin,
+    [...words, '--bank', path.join(folder, 'bank.json')],
+    { cwd: folder }
   )
+  return { status: code, stdout, stderr }
+}
 
 const folderWith = (song: number[]) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-song-'))
