@@ -307,7 +307,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/samples.ts` loads sample sets for the voice to play, and says how loud the picker plays them. The picker itself is tSoundKit's.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
 - Key press and release, the shared key map, settings, sync, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
-- `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one.
+- `scripts/scenes.mjs` lists the screenshots: `yarn screenshots` (tSoundKit's `tsoundkit-shots`) retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one, and `yarn screenshots --help` says how scenes are written.
 
 ## Releasing
 
