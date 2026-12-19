@@ -272,7 +272,7 @@ tBass mixes its own audio and streams it to one long-running player, so every st
 - `pacat` (PulseAudio and PipeWire) or `aplay` (ALSA) on Linux
 - `play` from SoX, or `ffplay`, anywhere
 
-With none of them, tBass still runs and keeps time, says so when it starts, and the header says `sound: no player found`.
+With none of them, tBass still runs and keeps time, says so when it starts, and the header says `sound: no player`.
 
 To use another player, pass a command that reads raw 16-bit little-endian audio from stdin:
 
