@@ -1,5 +1,5 @@
 import path from 'node:path'
-import fs from 'node:fs'
+import { loadSavedFile, type LoadedFile } from '@gfargo/tsoundkit/autosave'
 import { isSetName } from '@gfargo/tsoundkit/sample-sets'
 import { configDirectory } from '@gfargo/tsoundkit/settings'
 import { clampTempo, DEFAULT_TEMPO, SWINGS } from './engine/engine.js'
@@ -292,64 +292,19 @@ export const parseBank = (text: string): Bank => {
   }
 }
 
-export type LoadedBank = {
-  bank: Bank
-  /**
-  The file wasn't there: this is a new bank.
-  */
-  isNew: boolean
-  /**
-  Why the file couldn't be read, when it couldn't. The bank is then new,
-  and the file is left as it is until something changes.
-  */
-  problem?: string
-  /**
-  The file is there but couldn't be read or copied aside: don't write over
-  it.
-  */
-  keepFile?: boolean
-}
+export type LoadedBank = LoadedFile<Bank> & { bank: Bank }
 
 /**
-Read the bank at `file`, or start a new one.
+Read the bank at `file`, or start a new one. A file that can't be read is
+never saved over (`keep`); a broken one is copied aside first.
 */
 export const loadBank = (file: string): LoadedBank => {
-  let text: string
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { bank: createBank(), isNew: true }
-    }
-
-    return {
-      bank: createBank(),
-      isNew: true,
-      problem: `Couldn't read ${file}: ${(error as Error).message}`,
-    }
-  }
-
-  try {
-    return { bank: parseBank(text.replace(/^\u{FEFF}/v, '')), isNew: false }
-  } catch (error) {
-    const reason = (error as Error).message
-    // Keep what was there before anything is saved over it.
-    const backup = `${file}.bak`
-    try {
-      fs.copyFileSync(file, backup)
-    } catch (copyError) {
-      return {
-        bank: createBank(),
-        isNew: true,
-        keepFile: true,
-        problem: `Couldn't read the patterns in ${file} (${reason}) or copy it aside (${(copyError as Error).message}), so tBass started fresh and won't save over it.`,
-      }
-    }
-
-    return {
-      bank: createBank(),
-      isNew: true,
-      problem: `Couldn't read the patterns in ${file} (${reason}), so tBass started fresh. The old file is kept as ${path.basename(backup)}.`,
-    }
-  }
+  const loaded = loadSavedFile(file, {
+    parse: parseBank,
+    fresh: createBank,
+    serialize: serializeBank,
+    what: 'patterns',
+    app: 'tBass',
+  })
+  return { ...loaded, bank: loaded.value }
 }

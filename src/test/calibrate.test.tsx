@@ -1,10 +1,9 @@
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
+import { runCli } from '@gfargo/tsoundkit/testing'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import {
@@ -306,12 +305,12 @@ test('--calibrate is for playing, not for export', (t) => {
     'bin.js'
   )
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-calibrate-'))
-  const run = spawnSync(
-    process.execPath,
-    [bin, 'export', path.join(folder, 'line.wav'), '--calibrate'],
-    { encoding: 'utf8' }
-  )
-  t.is(run.status, 1)
+  const run = runCli(bin, [
+    'export',
+    path.join(folder, 'line.wav'),
+    '--calibrate',
+  ])
+  t.is(run.code, 1)
   t.regex(run.stderr, /--calibrate goes with playing: tbass --calibrate/v)
   t.false(fs.existsSync(path.join(folder, 'line.wav')))
 })

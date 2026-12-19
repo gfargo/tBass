@@ -1,11 +1,5 @@
-import {
-  barSeconds,
-  joinSync,
-  nextBarAt,
-  syncStatus,
-  type SyncChange,
-  type SyncLink,
-} from '@gfargo/tsoundkit/sync'
+import { joinSync, SyncFollower, type SyncLink } from '@gfargo/tsoundkit/sync'
+import { MAX_TEMPO, MIN_TEMPO } from './engine/engine.js'
 import { BEATS_PER_BAR } from './pattern.js'
 import type { BassMachine } from './machine.js'
 
@@ -38,26 +32,51 @@ const START_LEAD = 0.05
 /**
 Keeps the line in time with the other apps (`--sync`): play starts on the
 shared grid's next bar, the bars stay on the grid's bars, and a tempo change
-on either side reaches the other.
+on either side reaches the other. tSoundKit's `SyncFollower` follows the
+grid and words what happens; tBass places the bars.
 
 Grid times are seconds on the link's clock. The engine counts frames heard
 a little after they're rendered, so times go through the frame heard now:
 what you hear lines up, whatever each app's output latency.
 */
 export class BassSync {
-  inTime = true
-  private readonly stopListening: () => void
-  private apps: string[]
+  private readonly follower: SyncFollower
 
   constructor(
     private readonly machine: BassMachine,
     readonly link: SyncPort
   ) {
-    this.apps = [...link.apps]
-    this.follow(link.grid.tempo)
-    this.stopListening = link.onChange((change) => {
-      this.changed(change)
+    this.follower = new SyncFollower(link, {
+      self: SYNC_APP,
+      name: 'tBass',
+      appTempo: () => machine.bank.tempo,
+      setTempo(tempo) {
+        machine.setTempo(tempo, { remote: true })
+      },
+      range: { min: MIN_TEMPO, max: MAX_TEMPO },
+      realign: () => {
+        this.realign()
+      },
+      say(message) {
+        machine.say(message)
+      },
+      problem(message) {
+        machine.problem(message, 'sync tempo')
+      },
+      resolve() {
+        machine.resolve('sync tempo')
+      },
+      changed() {
+        machine.changed()
+      },
     })
+  }
+
+  /**
+  Whether tBass can play at the grid's tempo.
+  */
+  get inTime(): boolean {
+    return this.follower.inTime
   }
 
   /**
@@ -74,20 +93,19 @@ export class BassSync {
   */
   startFrame(): number {
     const lead = this.machine.output.latency + START_LEAD
-    return this.frameAt(nextBarAt(this.link.grid, this.link.now, lead))
+    return this.frameAt(this.follower.nextBar(lead))
   }
 
   tempoChanged(tempo: number): void {
-    this.link.setTempo(tempo)
+    this.follower.tempoChanged(tempo)
   }
 
   status(room: number): string {
-    return syncStatus(this.link, { inTime: this.inTime, room })
+    return this.follower.status(room)
   }
 
   close(): void {
-    this.stopListening()
-    this.link.close()
+    this.follower.close()
   }
 
   /**
@@ -98,73 +116,8 @@ export class BassSync {
       return
     }
 
-    const { grid } = this.link
-    const unit =
-      grid.beatsPerBar === BEATS_PER_BAR ? barSeconds(grid) : 60 / grid.tempo
-    const nowTime = this.link.now
-    const count = Math.round((nowTime - grid.anchor) / unit)
-    this.machine.engine.alignBar(this.frameAt(grid.anchor + count * unit))
+    this.machine.engine.alignBar(
+      this.frameAt(this.follower.nearestLine(this.link.now, BEATS_PER_BAR))
+    )
   }
-
-  private follow(tempo: number): void {
-    this.machine.setTempo(tempo, { remote: true })
-    const wasInTime = this.inTime
-    this.inTime = Math.abs(this.machine.bank.tempo - tempo) < 0.01
-    if (wasInTime && !this.inTime) {
-      this.machine.problem(
-        `The others play at ${Math.round(tempo)} BPM; tBass goes from 40 to 240, so it can't keep in time`,
-        'sync tempo'
-      )
-    } else if (!wasInTime && this.inTime) {
-      this.machine.resolve('sync tempo')
-    }
-  }
-
-  private changed({ grid, reason, app }: SyncChange): void {
-    const before = this.machine.bank.tempo
-    this.follow(grid.tempo)
-    this.realign()
-    if (reason === 'tempo' && app !== undefined && before !== grid.tempo) {
-      this.machine.say(`${app} set the tempo to ${Math.round(grid.tempo)}`)
-    } else if (reason === 'leader' && this.link.role === 'leader') {
-      this.machine.say('The leader quit, so tBass leads now')
-    } else if (reason === 'apps') {
-      const news = appsNews(this.apps, this.link.apps)
-      if (news !== undefined) {
-        this.machine.say(news)
-      }
-    }
-
-    this.apps = [...this.link.apps]
-    this.machine.changed()
-  }
-}
-
-/**
-Who joined or left, from the lists before and after.
-*/
-export const appsNews = (
-  before: readonly string[],
-  after: readonly string[]
-): string | undefined => {
-  const left = [...before]
-  const joined: string[] = []
-  for (const app of after) {
-    const index = left.indexOf(app)
-    if (index === -1) {
-      joined.push(app)
-    } else {
-      left.splice(index, 1)
-    }
-  }
-
-  if (joined.length > 0) {
-    return `${joined.join(', ')} joined in time`
-  }
-
-  if (left.length > 0) {
-    return `${left.join(', ')} left`
-  }
-
-  return undefined
 }

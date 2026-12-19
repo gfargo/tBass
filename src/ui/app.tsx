@@ -139,6 +139,7 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
         columns={columns}
         rows={rows}
         minimum={MINIMUM}
+        keys={KEYS}
         keepsGoing={state.playing ? 'The line keeps playing.' : undefined}
       />
     )

@@ -1,8 +1,7 @@
-import os from 'node:os'
-import path from 'node:path'
 import { splitCommand } from '@gfargo/tsoundkit/players'
 import { keysSettingReason } from '@gfargo/tsoundkit/keymap'
 import {
+  folderReason,
   latencyReason,
   loadSettings,
   mergeOptions,
@@ -27,11 +26,16 @@ and the keys for the shared actions. tBass never plays a file, so it has no
 `player`.
 */
 export const SETTINGS = {
-  ...sharedSettings(['output', 'stream', 'latency', 'playerBuffer', 'keys'])
-    .schema,
+  ...sharedSettings([
+    'output',
+    'stream',
+    'latency',
+    'playerBuffer',
+    'keys',
+    'exportFolder',
+  ]).schema,
   undo: 'number',
   countIn: 'number',
-  exportFolder: 'string',
   theme: 'string',
 } as const
 
@@ -105,21 +109,9 @@ const checks: {
   keys: (value) => (value === undefined ? undefined : keysSettingReason(value)),
   undo: (value) => (value === undefined ? undefined : undoBudgetReason(value)),
   countIn: countInReason,
-  exportFolder: (value) => (value?.trim() === '' ? 'is empty' : undefined),
+  exportFolder: (value) =>
+    value === undefined ? undefined : folderReason(value),
   theme: (value) => (value === undefined ? undefined : themeCheck(value)),
-}
-
-/**
-A folder named in the settings file, as a full path: `~` is the home
-folder, and a relative path starts from the settings file's own folder, so
-it means the same wherever tBass is started.
-*/
-const settingFolder = (value: string, file: string): string => {
-  const fromHome =
-    value === '~' || value.startsWith('~/') || value.startsWith('~\\')
-  return fromHome
-    ? path.join(os.homedir(), value.slice(1))
-    : path.resolve(path.dirname(file), value)
 }
 
 /**
@@ -139,8 +131,7 @@ export const readSettings = (
     ) => string | undefined
     const problem = check(value)
     if (problem === undefined) {
-      values[name] =
-        name === 'exportFolder' ? settingFolder(value as string, file) : value
+      values[name] = value
     } else {
       problems.push(`"${name}" in ${file} ${problem}, so it was skipped`)
     }

@@ -1,13 +1,14 @@
 import { decodeMidi } from '@gfargo/tsoundkit/midi'
 import { encodeWav } from '@gfargo/tsoundkit/wav'
+import { wavLengthProblem } from '@gfargo/tsoundkit/wav-export'
 import test from 'ava'
 import { createBank, line } from '../bank.js'
 import {
   chainNotes,
   EXPORT_RATE,
   exportOrder,
+  exportSeconds,
   exportFormat,
-  freeExportBase,
   midiNotes,
   patternToMidi,
   patternToWav,
@@ -36,10 +37,6 @@ test('export names: .wav and .mid only', (t) => {
   t.is(exportFormat('a.MID'), 'mid')
   t.is(exportFormat('a.midi'), 'mid')
   t.is(exportFormat('a.mp3'), undefined)
-  t.is(
-    freeExportBase('x', ['wav', 'mid'], (file) => file === 'x.mid'),
-    'x-2'
-  )
 })
 
 test('the MIDI holds each note, accents louder and slides overlapping', (t) => {
@@ -141,4 +138,21 @@ test('a song exports its patterns in order, then the loops', (t) => {
   const audio = renderPattern(bank, { chain: bank.song })
   const seconds = audio.length / 2 / EXPORT_RATE
   t.true(seconds > 2 && seconds < 3)
+})
+
+test('the length of the WAV is known before it is rendered', (t) => {
+  const bank = { ...bankWith('c2! d#2~ g2 . c3 . a#1 .'), tempo: 120 }
+  const seconds = exportSeconds(bank, { loops: 2 })
+  const rendered = renderPattern(bank, { loops: 2 }).length / 2 / EXPORT_RATE
+  t.true(Math.abs(seconds - rendered) < 0.01)
+})
+
+test('a long export says it is too long before any work is done', (t) => {
+  const bank = { ...bankWith('c2! d#2~ g2 . c3 . a#1 .'), tempo: 40 }
+  const chain = Array.from({ length: 32 }, () => 0)
+  t.regex(
+    wavLengthProblem(exportSeconds(bank, { loops: 64, chain })) ?? '',
+    /Too long for a WAV file/v
+  )
+  t.is(wavLengthProblem(exportSeconds(bank, { loops: 2 })), undefined)
 })

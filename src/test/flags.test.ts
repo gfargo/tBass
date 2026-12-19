@@ -1,11 +1,7 @@
-import { spawnSync } from 'node:child_process'
-import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
-import { CONFIG_DIR_VARIABLE } from '@gfargo/tsoundkit/settings'
+import { runCli } from '@gfargo/tsoundkit/testing'
 import { MAX_UNDO_STEPS } from '@gfargo/tsoundkit/undo'
 
 const bin = path.join(
@@ -18,19 +14,14 @@ const bin = path.join(
 Start tBass to export with `words`, in a folder of its own, and give back
 what it wrote to stderr.
 */
-const errorFor = (...words: string[]): string => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-flags-'))
-  const result = spawnSync(
-    process.execPath,
-    [bin, 'export', 'out.wav', ...words, '--bank', 'bank.json'],
-    {
-      cwd: folder,
-      encoding: 'utf8',
-      env: { ...process.env, [CONFIG_DIR_VARIABLE]: folder },
-    }
-  )
-  return result.stderr.trim()
-}
+const errorFor = (...words: string[]): string =>
+  runCli(bin, [
+    'export',
+    'out.wav',
+    ...words,
+    '--bank',
+    'bank.json',
+  ]).stderr.trim()
 
 test('a flag that cannot be used says what it must be', (t) => {
   t.is(
@@ -66,13 +57,8 @@ test('--fx sends to tFx unless --no-fx is given', async (t) => {
 Start tBass with `words` and no terminal, giving back how it ended.
 */
 const run = (...words: string[]) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-flags-'))
-  const result = spawnSync(process.execPath, [bin, ...words], {
-    cwd: folder,
-    encoding: 'utf8',
-    env: { ...process.env, [CONFIG_DIR_VARIABLE]: folder },
-  })
-  return { status: result.status, stderr: result.stderr.trim() }
+  const { code, stderr } = runCli(bin, words)
+  return { status: code, stderr: stderr.trim() }
 }
 
 test('a flag given twice exits 2 with one line', (t) => {

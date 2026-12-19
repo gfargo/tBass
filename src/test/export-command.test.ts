@@ -1,10 +1,10 @@
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
+import { CONFIG_DIR_VARIABLE } from '@gfargo/tsoundkit/settings'
+import { runCli } from '@gfargo/tsoundkit/testing'
 import { createBank, serializeBank } from '../bank.js'
 
 const BIN = fileURLToPath(new URL('../bin.js', import.meta.url))
@@ -28,16 +28,14 @@ const setup = (settings: Record<string, unknown> = {}) => {
     path.join(config, 'tbass', 'settings.json'),
     JSON.stringify(settings)
   )
-  const environment = Object.fromEntries([
-    ...Object.entries(process.env),
-    ['TSOUNDKIT_CONFIG_DIR', config],
-  ])
-  const run = (...words: string[]) =>
-    spawnSync(process.execPath, [BIN, 'export', ...words], {
+  const run = (...words: string[]) => {
+    const { code, stdout, stderr } = runCli(BIN, ['export', ...words], {
       cwd,
-      encoding: 'utf8',
-      env: environment,
+      env: { [CONFIG_DIR_VARIABLE]: config },
     })
+    return { status: code, stdout, stderr }
+  }
+
   return { root, cwd, run }
 }
 

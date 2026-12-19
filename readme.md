@@ -174,7 +174,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --force          With export: replace the file if it already exists
 ```
 
-Your four patterns, the song, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass keeps it as `patterns.json.bak`, says so, and starts with the starter patterns.
+Your four patterns, the song, the tempo, the swing and the sound, with the name of the sample set it plays, are saved to `patterns.json` in your config folder (`~/.config/tbass` on Linux, `~/Library/Application Support/tbass` on macOS, `%APPDATA%\tbass` on Windows) whenever you change them. If the file can't be read, tBass copies it aside as `patterns.broken-<date>-<time>.json` (an earlier copy is never replaced), says so, and starts with the starter patterns. If the file is there but can't be read at all (no permission, a folder in its place) or can't be copied aside, tBass starts with the starter patterns and doesn't save over it. A save that fails shows its problem until a later save works.
 
 ### Settings
 
@@ -191,17 +191,17 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 }
 ```
 
-| Key            | Same as      | Value                                                                                                                                                                                                         |
-| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `output`       | `--output`   | A player name, or `none`                                                                                                                                                                                      |
-| `stream`       | `--stream`   | A command that plays raw audio from stdin                                                                                                                                                                     |
-| `latency`      | `--latency`  | Output latency in seconds (`--calibrate` measures and saves it)                                                                                                                                               |
-| `playerBuffer` |              | Makes the sound player's buffer 1 to 4 times its own size (default 1): `2` doubles it, and the delay it adds, for fewer dropouts on a slow or busy machine. ffplay has no buffer to set, so it stays as it is |
-| `keys`         |              | Moves shared actions to other keys, see [Moving the keys](#moving-the-keys)                                                                                                                                   |
-| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                                                                                                  |
-| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                                                                                                           |
-| `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there)                                                                                 |
-| `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                                                                                                    |
+| Key            | Same as      | Value                                                                                                                                                                                                              |
+| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `output`       | `--output`   | A player name, or `none`                                                                                                                                                                                           |
+| `stream`       | `--stream`   | A command that plays raw audio from stdin                                                                                                                                                                          |
+| `latency`      | `--latency`  | Output latency in seconds (`--calibrate` measures and saves it)                                                                                                                                                    |
+| `playerBuffer` |              | Makes the sound player's buffer 1 to 4 times its own size (default 1): `2` doubles it, and the delay it adds, for fewer dropouts on a slow or busy machine. ffplay has no buffer to set, so it stays as it is      |
+| `keys`         |              | Moves shared actions to other keys, see [Moving the keys](#moving-the-keys)                                                                                                                                        |
+| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                                                                                                       |
+| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                                                                                                                |
+| `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there). `~` is your home folder, and a relative path starts from the settings file's folder |
+| `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                                                                                                         |
 
 Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream`, `latency`, `playerBuffer` and `keys` keys from their own folders. A mistake in the file is shown as a notice when tBass starts, and the setting keeps its default.
 
@@ -218,6 +218,7 @@ These actions can be moved: `record`, `playStop`, `takeBackNote` (`Backspace`), 
 - `quit` stays on `Ctrl+C` and `suspend` on `Ctrl+Z`, and no other action can take them.
 - tBass's own keys, the notes, knobs, pattern, song and step keys among them, stay where they are, and a shared action can't be moved onto one: `"record": "z"` is turned down because `z` plays a note, and `r` is a knob.
 - `F1` to `F12`, `Home`, `End` and `Insert` can't be told apart by the terminal library tBass reads keys through, and `PgUp` and `PgDn` turn the help's pages.
+- `tempoDown` and `tempoUp` can't be put on a key that needs `Shift` (such as `+` or `?`), because `Shift` with them changes the tempo by 5. Pick the key's unshifted form.
 - A key another action already has is turned down, unless you move that action too (two can swap).
 - tBass has no layers or grid, so `takeBackLayer`, `quantize` and `snapLoop` don't exist here.
 
@@ -234,7 +235,7 @@ tbass export song.wav --song      # the song, once through
 tbass export                      # a new .wav in your exportFolder
 ```
 
-The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tbass export` (or `tbass export --song`) writes a new `tbass-pattern-<n>-<time>.wav` (or `tbass-song-<time>.wav`) in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tBass writes both files to the same place, with a new name each time.
+The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. With no file name, `tbass export` (or `tbass export --song`) writes a new `tbass-pattern-<n>-<time>.wav` (or `tbass-song-<time>.wav`) in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tBass writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the line keeps playing and the message line shows how far it has got (`Writing tbass-pattern-1-<time>.wav… 40%`), and the file only appears once it is whole. A WAV can be at most 20 minutes long: a longer export (a long song with many `--loops`) is refused up front with `Too long for a WAV file: 25 minutes, and the most is 20; nothing was saved`.
 
 ### Playing with tDrums, tPiano and tBand
 
@@ -245,7 +246,7 @@ tdrums --sync   # in one terminal
 tbass --sync    # in another
 ```
 
-The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `Sync: leading (tdrums)` or `Sync: following tdrums`. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 
