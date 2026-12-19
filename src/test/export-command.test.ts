@@ -4,7 +4,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
 import { CONFIG_DIR_VARIABLE } from '@gfargo/tsoundkit/settings'
-import { runCli } from '@gfargo/tsoundkit/testing'
+import { runCli, temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { createBank, serializeBank } from '../bank.js'
 
 const BIN = fileURLToPath(new URL('../bin.js', import.meta.url))
@@ -14,7 +14,7 @@ A config folder with a bank, a song and, if given, an exportFolder setting,
 and an empty folder to run from.
 */
 const setup = (settings: Record<string, unknown> = {}) => {
-  const made = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-export-'))
+  const made = temporaryFolder('tbass-export-')
   const root = fs.realpathSync(made)
   const config = path.join(root, 'config')
   const cwd = path.join(root, 'cwd')

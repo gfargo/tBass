@@ -1,9 +1,8 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
-import { runCli } from '@gfargo/tsoundkit/testing'
+import { runCli, temporaryFolder } from '@gfargo/tsoundkit/testing'
 
 // The check itself, its screen and its keys are tSoundKit's
 // (`@gfargo/tsoundkit/calibrate`) and tested there.
@@ -14,7 +13,7 @@ test('--calibrate is for playing, not for export', (t) => {
     '..',
     'bin.js'
   )
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-calibrate-'))
+  const folder = temporaryFolder('tbass-calibrate-')
   const run = runCli(bin, [
     'export',
     path.join(folder, 'line.wav'),

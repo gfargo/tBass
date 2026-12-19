@@ -2,20 +2,19 @@ import fs from 'node:fs'
 import path from 'node:path'
 import test from 'ava'
 import type { KeyPress } from '@gfargo/tsoundkit/keys'
+import {
+  delay,
+  keyPress,
+  rms,
+  temporaryFolder,
+} from '@gfargo/tsoundkit/testing'
 import { createBank } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
 import { Controls } from '../ui/controls.js'
-import { makeMachine, rms, sampleFolder, saveToneSet } from './helpers.js'
+import { makeMachine, saveToneSet } from './helpers.js'
 
-const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
-  char,
-  name: undefined,
-  shift: false,
-  ctrl: false,
-  meta: false,
-  type: 'press',
-  ...change,
-})
+const press = (char: string, change: Partial<KeyPress> = {}) =>
+  keyPress(char, { type: 'press', ...change })
 
 const setup = ({
   sampleDirectory,
@@ -145,14 +144,12 @@ test('the shared keys: play, help and quit', (t) => {
 test('the export key reports what it saved', async (t) => {
   const { machine, controls } = setup()
   controls.handle(press('9'))
-  await new Promise((resolve) => {
-    setTimeout(resolve, 10)
-  })
+  await delay(10)
   t.is(machine.getState().message, 'exported')
 })
 
 test('` opens the sample set picker; Enter plays the set picked', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hits', [undefined], { kind: 'hits' })
   saveToneSet(directory, 'hum', [45])
   saveToneSet(directory, 'row', [36, 38])
@@ -219,7 +216,7 @@ test('` opens the sample set picker; Enter plays the set picked', (t) => {
 })
 
 test('a set that will not load is marked, and the picker stays open', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   saveToneSet(directory, 'broken', [40])
   const { machine, controls } = setup({ sampleDirectory: directory })
@@ -255,7 +252,7 @@ test('a set that will not load is marked, and the picker stays open', (t) => {
 })
 
 test('a note key let go with the picker or the help open ends its note', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   for (const open of [press('`'), press('/')]) {
     const { machine, engine, output, controls } = setup({
@@ -279,7 +276,7 @@ test('a note key let go with the picker or the help open ends its note', (t) => 
 })
 
 test('` with no sets saved shows where it looked', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   const { controls } = setup({ sampleDirectory: directory })
   controls.handle(press('`'))
   t.like(controls.getState().picker, { sets: [], directory })
@@ -333,9 +330,7 @@ test("a legacy terminal's auto-repeat on \\ never clears the pattern", async (t)
   controls.handle(press('\\', { type: undefined }))
   controls.handle(press('\\', { type: undefined }))
   controls.handle(press('\\', { type: undefined }))
-  await new Promise((resolve) => {
-    setTimeout(resolve, 300)
-  })
+  await delay(300)
   t.true(machine.pattern.steps[0]!.on)
 })
 
@@ -420,9 +415,7 @@ test('the export key says when it is still exporting', async (t) => {
   controls.handle(press('9'))
   t.is(machine.getState().message, 'Still exporting…')
   exported.resolve('done')
-  await new Promise((resolve) => {
-    setTimeout(resolve, 10)
-  })
+  await delay(10)
   t.is(machine.getState().message, 'done')
 })
 
@@ -486,7 +479,7 @@ test('A changes the wave and Shift+A the starter sound', (t) => {
 })
 
 test('Ctrl+Z suspends with the sample set picker open', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const { controls, suspends } = setup({ sampleDirectory: directory })
   controls.handle(press('`'))
@@ -506,7 +499,7 @@ test('Space during the count-in stops it and says so', (t) => {
 })
 
 test('note keys still play with the picker open, and write nothing', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const { machine, engine, output, controls } = setup({
     sampleDirectory: directory,

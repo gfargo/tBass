@@ -1,4 +1,5 @@
 import test from 'ava'
+import { keyPress, namedKey } from '@gfargo/tsoundkit/testing'
 import { knownKeyMap, unexpectedKeyDifferences } from '@gfargo/tsoundkit/keymap'
 import {
   APP_KEYS,
@@ -38,45 +39,21 @@ test('the note keys run a semitone apart from C', (t) => {
 })
 
 test('the shared keys do what they do in the other apps', (t) => {
-  const press = (char: string, name?: 'return' | 'space' | 'backspace') => ({
-    char,
-    name,
-    shift: false,
-    ctrl: false,
-    meta: false,
-    type: undefined,
-  })
-  t.is(sharedAction(press('', 'space')), 'playStop')
-  t.is(sharedAction(press('', 'return')), 'record')
-  t.is(sharedAction(press('', 'backspace')), 'takeBackNote')
-  t.is(sharedAction(press('9')), 'exportMidi')
-  t.is(sharedAction(press('z')), undefined)
+  t.is(sharedAction(namedKey('space')), 'playStop')
+  t.is(sharedAction(namedKey('return')), 'record')
+  t.is(sharedAction(namedKey('backspace')), 'takeBackNote')
+  t.is(sharedAction(keyPress('9')), 'exportMidi')
+  t.is(sharedAction(keyPress('z')), undefined)
 })
 
 test('Ctrl+Y brings back; Y alone is still a knob key', (t) => {
-  const press = (ctrl: boolean) => ({
-    char: 'y',
-    name: undefined,
-    shift: false,
-    ctrl,
-    meta: false,
-    type: undefined,
-  })
-  t.is(sharedAction(press(true)), 'bringBack')
-  t.is(sharedAction(press(false)), undefined)
+  t.is(sharedAction(keyPress('y', { ctrl: true })), 'bringBack')
+  t.is(sharedAction(keyPress('y')), undefined)
 })
 
 test('? and plain / open the help, as in tPiano and tDrums', (t) => {
-  const press = (shift: boolean) => ({
-    char: '/',
-    name: undefined,
-    shift,
-    ctrl: false,
-    meta: false,
-    type: undefined,
-  })
-  t.is(sharedAction(press(true)), 'help')
-  t.is(sharedAction(press(false)), 'help')
+  t.is(sharedAction(keyPress('/', { shift: true })), 'help')
+  t.is(sharedAction(keyPress('/')), 'help')
 })
 
 test('the shared keys are the ones tSoundKit expects of tBass', (t) => {
@@ -88,19 +65,11 @@ test('the shared keys are the ones tSoundKit expects of tBass', (t) => {
 })
 
 test('` opens the sample sets, and the song is on 6 and 7', (t) => {
-  const press = (char: string, shift = false) => ({
-    char,
-    name: undefined,
-    shift,
-    ctrl: false,
-    meta: false,
-    type: undefined,
-  })
-  t.is(sharedAction(press('`')), 'sampleSets')
-  t.is(sharedAction(press('`', true)), undefined)
-  t.is(sharedAction(press('k')), undefined)
+  t.is(sharedAction(keyPress('`')), 'sampleSets')
+  t.is(sharedAction(keyPress('`', { shift: true })), undefined)
+  t.is(sharedAction(keyPress('k')), undefined)
   t.deepEqual(SONG_KEYS, { add: '6', play: '7' })
-  t.is(sharedAction(press('7')), undefined)
-  t.is(sharedAction(press('7', true)), undefined)
+  t.is(sharedAction(keyPress('7')), undefined)
+  t.is(sharedAction(keyPress('7', { shift: true })), undefined)
   t.false('samples' in APP_KEYS)
 })

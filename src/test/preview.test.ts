@@ -8,23 +8,23 @@ import {
   previewClip,
 } from '@gfargo/tsoundkit/sample-sets'
 import { loadSliceSet } from '@gfargo/tsoundkit/slices'
+import {
+  delay,
+  eventually,
+  keyPress,
+  rms,
+  temporaryFolder,
+} from '@gfargo/tsoundkit/testing'
 import { createBank } from '../bank.js'
 import { BassVoice, PLAIN_NOTE_GAIN } from '../engine/voice.js'
 import { emptyPattern } from '../pattern.js'
 import { DEFAULT_SOUND } from '../sound.js'
 import { loadSampleSource, PREVIEW_LEVEL } from '../samples.js'
 import { Controls } from '../ui/controls.js'
-import { makeMachine, RATE, rms, sampleFolder, saveToneSet } from './helpers.js'
+import { makeMachine, RATE, saveToneSet } from './helpers.js'
 
-const press = (char: string, change: Partial<KeyPress> = {}): KeyPress => ({
-  char,
-  name: undefined,
-  shift: false,
-  ctrl: false,
-  meta: false,
-  type: 'press',
-  ...change,
-})
+const press = (char: string, change: Partial<KeyPress> = {}) =>
+  keyPress(char, { type: 'press', ...change })
 
 const down = press('', { name: 'down' })
 const up = press('', { name: 'up' })
@@ -49,31 +49,10 @@ const moveTo = (controls: Controls, name: string) => {
 }
 
 /**
-Wait until `done` holds, or a second has gone by.
-*/
-const until = async (done: () => boolean): Promise<void> => {
-  for (let tries = 0; tries < 200 && !done(); tries++) {
-    // eslint-disable-next-line no-await-in-loop
-    await new Promise((resolve) => {
-      setTimeout(resolve, 5)
-    })
-  }
-}
-
-/**
-Time for a preview being read to load, and be played if it is still
-wanted.
-*/
-const settle = async () =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 100)
-  })
-
-/**
 A machine and its keys on `directory`, or on a folder of three sets, each
 a tone at its own note.
 */
-const setup = (directory = sampleFolder()) => {
+const setup = (directory = temporaryFolder('tbass-sets-')) => {
   if (fs.readdirSync(directory).length === 0) {
     saveToneSet(directory, 'last', [40])
     saveToneSet(directory, 'high', [60])
@@ -97,7 +76,7 @@ const hear = async (
   { engine, output }: ReturnType<typeof setup>,
   seconds = 1
 ): Promise<number[]> => {
-  await until(() => engine.previewing)
+  await eventually(() => engine.previewing)
   const start = output.heard.length
   output.advance(seconds)
   return output.heard.slice(start)
@@ -114,7 +93,7 @@ test('the preview is levelled as the voice plays the loaded set', (t) => {
 })
 
 test('a preview plays as loud as a plain note of the loaded set (#50)', async (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   // The first slice is quieter than the second, which sets the level; a
   // very quiet set is turned up only so far.
   saveToneSet(directory, 'pair', [45, 57], { levels: [0.2, 1] })
@@ -154,7 +133,7 @@ test('a preview plays as loud as a plain note of the loaded set (#50)', async (t
 })
 
 test('with the filter open, a plain note sounds about as loud as its preview', async (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const source = loadSampleSource(
     { set: 'hum', mode: 'pitched' },
@@ -205,7 +184,11 @@ test('a set moved back to plays from the cache, not from disk (#50)', async (t) 
   // A set not heard yet is read from disk, so its broken slice shows.
   fs.writeFileSync(path.join(directory, third!, '01.wav'), 'not a wave')
   controls.handle(down)
-  await until(() => controls.getState().picker!.problems[third!] !== undefined)
+  t.true(
+    await eventually(
+      () => controls.getState().picker!.problems[third!] !== undefined
+    )
+  )
   t.truthy(controls.getState().picker!.problems[third!])
   t.is(controls.getState().picker!.problems[first!], undefined)
   controls.dispose()
@@ -216,7 +199,7 @@ test('opening the picker plays nothing; moving plays the set moved to', async (t
   const context = setup()
   const { machine, engine, output, controls } = context
   controls.handle(press('`'))
-  await settle()
+  await delay(100)
   output.advance(0.3)
   t.false(engine.previewing)
   t.true(rms(output.heard) < 1e-6)
@@ -243,7 +226,7 @@ test('the newest preview replaces the one sounding and any still loading', async
   const { directory, machine, engine, output, controls } = context
   controls.handle(press('`'))
   controls.handle(down)
-  await until(() => engine.previewing)
+  t.true(await eventually(() => engine.previewing))
   output.advance(0.1)
   t.true(rms(output.heard) > 0.01)
 
@@ -274,7 +257,7 @@ test('closing the picker stops the preview, sounding or loading', async (t) => {
     controls.handle(press('`'))
     controls.handle(down)
     // eslint-disable-next-line no-await-in-loop
-    await until(() => engine.previewing)
+    t.true(await eventually(() => engine.previewing))
     output.advance(0.1)
     controls.handle(close)
     t.is(controls.getState().picker, undefined)
@@ -287,7 +270,7 @@ test('closing the picker stops the preview, sounding or loading', async (t) => {
     controls.handle(down)
     controls.handle(close)
     // eslint-disable-next-line no-await-in-loop
-    await settle()
+    await delay(100)
     t.false(engine.previewing)
     controls.dispose()
     machine.dispose()
@@ -298,7 +281,7 @@ test('Enter still loads the set, after stopping its preview', async (t) => {
   const { machine, engine, controls } = setup()
   controls.handle(press('`'))
   controls.handle(down)
-  await until(() => engine.previewing)
+  t.true(await eventually(() => engine.previewing))
   const name = markedSet(controls)
   controls.handle(press('', { name: 'return' }))
   t.false(engine.previewing)
@@ -316,7 +299,11 @@ test('a set that cannot be heard stays silent and is marked with why', async (t)
   const { message } = machine.getState()
   controls.handle(down)
   t.is(markedSet(controls), broken)
-  await until(() => controls.getState().picker!.problems[broken] !== undefined)
+  t.true(
+    await eventually(
+      () => controls.getState().picker!.problems[broken] !== undefined
+    )
+  )
   output.advance(0.3)
   t.false(engine.previewing)
   t.true(rms(output.heard) < 1e-6)
@@ -324,7 +311,7 @@ test('a set that cannot be heard stays silent and is marked with why', async (t)
   t.is(machine.getState().message, message)
   // The next set still plays.
   controls.handle(down)
-  await until(() => engine.previewing)
+  t.true(await eventually(() => engine.previewing))
   t.true(engine.previewing)
   controls.dispose()
   machine.dispose()
