@@ -1,10 +1,10 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import { applyKeysSetting, helpRows } from '@gfargo/tsoundkit/keymap'
+import { delay, plain, temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { createBank } from '../bank.js'
 import { readSettings } from '../settings.js'
 import App, { emptyText, helpFooter, pickerFooter } from '../ui/app.js'
@@ -15,16 +15,8 @@ import { makeMachine } from './helpers.js'
 // Ava runs each test file in a process of its own, so moving keys here
 // leaves the other files with the defaults.
 
-const strip = (text = '') =>
-  text
-    .split(String.fromCodePoint(27))
-    .map((part, index) =>
-      index === 0 ? part : part.slice(part.indexOf('m') + 1)
-    )
-    .join('')
-
 const settingsFile = (values: Record<string, unknown>): string => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-keys-'))
+  const folder = temporaryFolder('tbass-keys-')
   const file = path.join(folder, 'settings.json')
   fs.writeFileSync(file, JSON.stringify(values))
   return file
@@ -109,16 +101,12 @@ test.serial(
     // The screen shows them too, and the machine's messages name the key.
     const { machine } = makeMachine(createBank())
     const app = render(<App machine={machine} />)
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20)
-    })
-    t.regex(strip(app.lastFrame()), /K play {2}Ctrl\+R rec/v)
+    await delay(20)
+    t.regex(plain(app.lastFrame()), /K play {2}Ctrl\+R rec/v)
     machine.play()
     machine.toggleStepEntry()
-    await new Promise((resolve) => {
-      setTimeout(resolve, 20)
-    })
-    t.regex(strip(app.lastFrame()), /K stops the line/v)
+    await delay(20)
+    t.regex(plain(app.lastFrame()), /K stops the line/v)
     app.unmount()
   }
 )

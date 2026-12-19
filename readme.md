@@ -168,7 +168,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
 --no-fx          Don't send to tFx (sends only while tFx is running)
---calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and the result is saved as your latency setting
+--calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and Enter saves the result as your latency setting, Esc skips
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)
 --song           With export: write the song instead of the pattern
 --force          With export: replace the file if it already exists
@@ -290,7 +290,7 @@ Every player takes a moment to play what it's sent, and tBass allows for that wh
 tbass --calibrate
 ```
 
-It plays four bars of clicks at 90 BPM, about ten seconds. Find the beat during the first bar, then tap `Space` on each click of the other three. tBass shows how late your sound plays, saves it as `latency` in your settings file (keeping everything else there as it was), and starts as usual when you press `Enter`. If fewer than eight taps land near a click, or they're too uneven to trust, it says so and saves nothing; press `R` to try again. `Esc` skips the check and `Ctrl+C` quits. On later starts, a `--latency` typed on the command line still wins over the saved value.
+It plays four bars of clicks at 90 BPM, about ten seconds. Find the beat during the first bar, then tap `Space` on each click of the other three. tBass shows how late your sound plays. Press `Enter` to save it as `latency` in your settings file (keeping everything else there as it was) and start as usual, `R` to measure again, or `Esc` to start without saving it. If fewer than eight taps land near a click, or they're too uneven to trust, it says so and saves nothing; press `R` to try again. `Ctrl+C` quits. On later starts, a `--latency` typed on the command line still wins over the saved value.
 
 ## Development
 

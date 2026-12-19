@@ -3,21 +3,14 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { listSampleSets } from '@gfargo/tsoundkit/sample-sets'
 import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
+import { plain, temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { createBank } from '../bank.js'
 import { headerParts, pickerFooter } from '../ui/app.js'
 import { Controls } from '../ui/controls.js'
 import Knobs from '../ui/knobs.js'
 import Picker from '../ui/picker.js'
 import { DEFAULT_SOUND } from '../sound.js'
-import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
-
-const strip = (text = '') =>
-  text
-    .split(String.fromCodePoint(27))
-    .map((part, index) =>
-      index === 0 ? part : part.slice(part.indexOf('m') + 1)
-    )
-    .join('')
+import { makeMachine, saveToneSet } from './helpers.js'
 
 const headerText = (parts: ReadonlyArray<{ text: string }>) =>
   parts.map((part) => part.text).join('  ')
@@ -113,7 +106,7 @@ test('one step is a step, not steps', async (t) => {
   t.is(machine.message, 'Pattern length 1 step')
   const { default: App } = await import('../ui/app.js')
   const app = render(<App machine={machine} />)
-  t.regex(strip(app.lastFrame()), /4 +1 step$/mv)
+  t.regex(plain(app.lastFrame()), /4 +1 step$/mv)
   app.unmount()
   machine.dispose()
 })
@@ -134,8 +127,8 @@ test('the wave row says where sets are, in a narrow window too', (t) => {
   const wide = render(
     <Knobs sound={DEFAULT_SOUND} filter={0.3} width={78} />
   ).lastFrame()
-  t.regex(strip(wide), /sample \(` picks a set\) {3}Shift\+A Default$/mv)
-  const narrow = strip(
+  t.regex(plain(wide), /sample \(` picks a set\) {3}Shift\+A Default$/mv)
+  const narrow = plain(
     render(<Knobs sound={DEFAULT_SOUND} filter={0.3} width={44} />).lastFrame()
   )
   t.regex(narrow, /sample \(`: sets\)$/mv)
@@ -143,14 +136,14 @@ test('the wave row says where sets are, in a narrow window too', (t) => {
 })
 
 test('the picker keeps its title and mode line, and counts a long list', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'a-rather-long-set-name', [45])
   for (const name of ['b1', 'b2', 'b3', 'b4', 'b5']) {
     saveToneSet(directory, name, [45])
   }
 
   const sets = listSampleSets(directory)
-  const frame = strip(
+  const frame = plain(
     render(
       <Picker
         picker={{
@@ -177,8 +170,8 @@ test('the picker keeps its title and mode line, and counts a long list', (t) => 
 })
 
 test('the picker says where it looked when there are no sets', (t) => {
-  const directory = sampleFolder()
-  const frame = strip(
+  const directory = temporaryFolder('tbass-sets-')
+  const frame = plain(
     render(
       <Picker
         picker={{

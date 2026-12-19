@@ -1,6 +1,3 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import { saveSliceSet } from '@gfargo/tsoundkit/slices'
 import { createBank, type Bank } from '../bank.js'
@@ -93,25 +90,6 @@ export const makeMachine = (
 
   return { machine, engine, output, changes, advance }
 }
-
-export const rms = (
-  samples: ArrayLike<number>,
-  from = 0,
-  to = samples.length
-) => {
-  let sum = 0
-  for (let index = from; index < to; index++) {
-    sum += samples[index]! ** 2
-  }
-
-  return Math.sqrt(sum / Math.max(1, to - from))
-}
-
-/**
-A new, empty folder for sample sets.
-*/
-export const sampleFolder = (): string =>
-  fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-sets-'))
 
 /**
 A tone at `note`, fading over `seconds`, as a sampler would record it.

@@ -1,9 +1,8 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'ava'
-import { runCli } from '@gfargo/tsoundkit/testing'
+import { runCli, temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { createBank, serializeBank } from '../bank.js'
 
 const bin = path.join(
@@ -22,7 +21,7 @@ const run = (folder: string, ...words: string[]) => {
 }
 
 const folderWith = (song: number[]) => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-song-'))
+  const folder = temporaryFolder('tbass-song-')
   fs.writeFileSync(
     path.join(folder, 'bank.json'),
     serializeBank({ ...createBank(), song })

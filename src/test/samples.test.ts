@@ -4,6 +4,7 @@ import test from 'ava'
 import { detectPitch } from '@gfargo/tsoundkit/instrument'
 import { isSetName } from '@gfargo/tsoundkit/sample-sets'
 import { saveSliceSet } from '@gfargo/tsoundkit/slices'
+import { rms, temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { createBank, line, parseBank, serializeBank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
@@ -16,14 +17,7 @@ import {
   sourceText,
 } from '../samples.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
-import {
-  makeMachine,
-  RATE,
-  rms,
-  sampleFolder,
-  saveToneSet,
-  tone,
-} from './helpers.js'
+import { makeMachine, RATE, saveToneSet, tone } from './helpers.js'
 
 /**
 A clean sound: the filter wide open with no ring, envelope or drive, so
@@ -104,7 +98,7 @@ test('an odd saved set is dropped, and the sample wave with no set is saw', (t) 
 })
 
 test('a loaded set knows its reach and is turned up to full level', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   saveToneSet(directory, 'row', [36, 40, 43])
   const hum = loadSampleSource(
@@ -145,7 +139,7 @@ test('a loaded set knows its reach and is turned up to full level', (t) => {
 })
 
 test('the sample wave plays the set at the pitch of each note', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const voice = voiceWith(directory, 'hum')
   voice.noteOn(57, false)
@@ -159,7 +153,7 @@ test('the sample wave plays the set at the pitch of each note', (t) => {
 })
 
 test('a slice with a loop keeps ringing while the note is held', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   // A short slice: 0.3 seconds, looped from 0.1 to 0.25.
   saveToneSet(directory, 'held', [45], {
     seconds: 0.3,
@@ -184,7 +178,7 @@ test('a slice with a loop keeps ringing while the note is held', (t) => {
 })
 
 test('a set with no notes is pitched from the note it sounds at', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   const data = tone(40, 1)
   saveSliceSet(
     'low',
@@ -205,7 +199,7 @@ test('a set with no notes is pitched from the note it sounds at', (t) => {
 })
 
 test('the sample goes through the filter like the oscillator', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [57])
   const loud = (cutoff: number) => {
     const voice = voiceWith(directory, 'hum')
@@ -219,7 +213,7 @@ test('the sample goes through the filter like the oscillator', (t) => {
 })
 
 test('a note the set does not reach is silent', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'high', [72])
   const voice = voiceWith(directory, 'high')
   voice.noteOn(30, false)
@@ -229,7 +223,7 @@ test('a note the set does not reach is silent', (t) => {
 })
 
 test('in keys mode each note plays its own slice, from C2', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'row', [57, 64])
   const voice = voiceWith(directory, 'row', 'keys')
   voice.noteOn(KEYS_FIRST_NOTE, false)
@@ -250,7 +244,7 @@ test('in keys mode each note plays its own slice, from C2', (t) => {
 })
 
 test('a slide bends the sample to the next note without starting it again', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45], { seconds: 1.5 })
   const voice = voiceWith(directory, 'hum')
   voice.noteOn(45, false)
@@ -280,7 +274,7 @@ test('with no set loaded the sample wave plays saw', (t) => {
 })
 
 test('picking a set plays it with the sample wave and saves it', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const { machine, engine, changes } = makeMachine(createBank(), {
     sampleDirectory: directory,
@@ -298,7 +292,7 @@ test('picking a set plays it with the sample wave and saves it', (t) => {
 })
 
 test('a note ringing as another set is picked keeps its level', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   // Two sets of one tone, one loud and one quiet, turned up by very
   // different gains.
   for (const [name, level] of [
@@ -337,7 +331,7 @@ test('a note ringing as another set is picked keeps its level', (t) => {
 
 test('a set that cannot be loaded changes nothing', (t) => {
   const { machine } = makeMachine(createBank(), {
-    sampleDirectory: sampleFolder(),
+    sampleDirectory: temporaryFolder('tbass-sets-'),
   })
   t.is(machine.pickSampleSet('gone'), 'not a slice set')
   t.is(machine.bank.sound.wave, 'saw')
@@ -350,7 +344,7 @@ test('a set that cannot be loaded changes nothing', (t) => {
 })
 
 test('A goes saw, square, sample once a set is loaded', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const { machine } = makeMachine(createBank(), { sampleDirectory: directory })
   machine.toggleWave()
@@ -370,7 +364,7 @@ test('A goes saw, square, sample once a set is loaded', (t) => {
 })
 
 test('a saved set comes back when tBass starts again', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'row', [45, 47])
   const bank = {
     ...createBank(),
@@ -400,7 +394,7 @@ test('a saved set that has gone falls back to saw and says so', (t) => {
     },
   }
   const { machine, engine } = makeMachine(bank, {
-    sampleDirectory: sampleFolder(),
+    sampleDirectory: temporaryFolder('tbass-sets-'),
   })
   t.is(machine.bank.sound.wave, 'saw')
   t.deepEqual(machine.bank.sound.sample, { set: 'gone', mode: 'pitched' })
@@ -425,7 +419,7 @@ test('a saved set that has gone while the wave is saw is kept quietly', (t) => {
     },
   }
   const { machine, changes } = makeMachine(bank, {
-    sampleDirectory: sampleFolder(),
+    sampleDirectory: temporaryFolder('tbass-sets-'),
   })
   t.is(machine.getState().message, undefined)
   t.is(changes.length, 0)
@@ -434,7 +428,7 @@ test('a saved set that has gone while the wave is saw is kept quietly', (t) => {
 })
 
 test('a pattern plays through the set, and the WAV export renders it', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const bank = {
     ...createBank(),
@@ -472,7 +466,7 @@ test('a pattern plays through the set, and the WAV export renders it', (t) => {
 })
 
 test('the export key renders the set playing, a slice at a time', async (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const base = createBank()
   const bank = {
@@ -517,7 +511,7 @@ test('the export key renders the set playing, a slice at a time', async (t) => {
 })
 
 test('an empty bank still plays when a set is picked', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   const base = createBank()
   const { machine, advance, output } = makeMachine(

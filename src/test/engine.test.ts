@@ -1,11 +1,12 @@
 import { clickSounds } from '@gfargo/tsoundkit/click'
 import test from 'ava'
+import { rms } from '@gfargo/tsoundkit/testing'
 import { line } from '../bank.js'
 import { BassEngine, CHANNELS, clampTempo } from '../engine/engine.js'
 import { BassVoice } from '../engine/voice.js'
 import { emptyPattern, noteFrequency, type Pattern } from '../pattern.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
-import { RATE, rms } from './helpers.js'
+import { RATE } from './helpers.js'
 
 const engineFor = (pattern: Pattern, tempo = 120) => {
   const engine = new BassEngine(RATE, () => pattern, DEFAULT_SOUND)

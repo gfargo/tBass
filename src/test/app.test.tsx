@@ -2,6 +2,13 @@ import test from 'ava'
 import type { HubState } from '@gfargo/tsoundkit/header'
 import { render } from 'ink-testing-library'
 import React from 'react'
+import {
+  delay,
+  plain,
+  resize,
+  shows,
+  temporaryFolder,
+} from '@gfargo/tsoundkit/testing'
 import { createBank, line } from '../bank.js'
 import { DEFAULT_SOUND } from '../sound.js'
 import App, {
@@ -18,28 +25,12 @@ import Grid, {
   rowWidth,
 } from '../ui/grid.js'
 import Knobs, { knobBar } from '../ui/knobs.js'
-import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
-
-/**
-The frame's text without its colours and styles.
-*/
-const strip = (text = '') =>
-  text
-    .split(String.fromCodePoint(27))
-    .map((part, index) =>
-      index === 0 ? part : part.slice(part.indexOf('m') + 1)
-    )
-    .join('')
-
-const delay = async (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
+import { makeMachine, saveToneSet } from './helpers.js'
 
 test('the screen shows the tempo, the pattern and the knobs', (t) => {
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
-  const frame = strip(app.lastFrame())
+  const frame = plain(app.lastFrame())
   t.regex(frame, /tBass/v)
   t.regex(frame, /120 BPM/v)
   t.regex(frame, /Cutoff/v)
@@ -57,7 +48,7 @@ test('keys typed reach the machine', async (t) => {
   t.is(machine.bank.tempo, 121)
   app.stdin.write('?')
   await delay(20)
-  t.regex(strip(app.lastFrame()), /take back the last/v)
+  t.regex(plain(app.lastFrame()), /take back the last/v)
   app.unmount()
 })
 
@@ -76,7 +67,7 @@ test('Ctrl+Y typed brings back what Backspace took back', async (t) => {
   await delay(20)
   t.is(machine.pattern.steps[0]!.on, !on)
   t.is(machine.bank.sound.envMod, knob)
-  t.regex(strip(app.lastFrame()), /Brought back step 1/v)
+  t.regex(plain(app.lastFrame()), /Brought back step 1/v)
   app.unmount()
 })
 
@@ -88,19 +79,19 @@ test('a problem stays through note keys until Esc, and the help keeps it', async
   await delay(20)
   // One problem at a time, on one line, with "!" so it reads without
   // colour: a second never pushes the screen down.
-  t.regex(strip(app.lastFrame()), /! Settings: "undo" was skipped/v)
-  t.notRegex(strip(app.lastFrame()), /Sound: no player/v)
+  t.regex(plain(app.lastFrame()), /! Settings: "undo" was skipped/v)
+  t.notRegex(plain(app.lastFrame()), /Sound: no player/v)
   app.stdin.write('z')
   await delay(20)
   // The once-only notice shows over the problem for its few seconds...
-  t.regex(strip(app.lastFrame()), /Key releases: estimated/v)
+  t.regex(plain(app.lastFrame()), /Key releases: estimated/v)
   // ...and the problem comes back when it goes.
   machine.say(undefined)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /! Settings/v)
+  t.regex(plain(app.lastFrame()), /! Settings/v)
   app.stdin.write('\u{1B}')
   await delay(40)
-  t.notRegex(strip(app.lastFrame()), /Settings|no player/v)
+  t.notRegex(plain(app.lastFrame()), /Settings|no player/v)
   app.stdin.write('?')
   await delay(20)
   // Both are on the help's last page.
@@ -109,7 +100,7 @@ test('a problem stays through note keys until Esc, and the help keeps it', async
   }
 
   await delay(20)
-  t.regex(strip(app.lastFrame()), /! Sound: no player/v)
+  t.regex(plain(app.lastFrame()), /! Sound: no player/v)
   app.unmount()
 })
 
@@ -153,13 +144,9 @@ test('the contour stays out when the steps take more than one row (#15)', async 
   const { machine } = makeMachine(createBank())
   machine.changeLength(16)
   const app = render(<App machine={machine} />)
-  Object.defineProperties(app.stdout, {
-    columns: { value: 80, configurable: true },
-    rows: { value: 50, configurable: true },
-  })
-  app.stdout.emit('resize')
+  resize(app.stdout, 80, 50)
   await delay(40)
-  t.notRegex(strip(app.lastFrame()).split('Cutoff', 1)[0]!, /[▁▂▃▄▅▆▇█]/v)
+  t.notRegex(plain(app.lastFrame()).split('Cutoff', 1)[0]!, /[▁▂▃▄▅▆▇█]/v)
   app.unmount()
 })
 
@@ -182,7 +169,7 @@ test('the grid says which steps are out of sight', (t) => {
   t.is(hiddenText(32, 32, '↓'), 'step 32 ↓')
   const pattern = { ...line('c2 d2 e2 f2'), length: 32 }
   const frame = (first: number) =>
-    strip(
+    plain(
       render(
         <Grid
           pattern={pattern}
@@ -202,7 +189,7 @@ test('the grid says which steps are out of sight', (t) => {
   t.regex(bottom.split('\n', 1)[0]!, /^9 .+steps 1–8 ↑$/v)
   t.false(bottom.includes('↓'))
   // Both markers start in the same column.
-  const middle = strip(
+  const middle = plain(
     render(
       <Grid
         pattern={pattern}
@@ -234,16 +221,16 @@ test('knob bars fill in eighths', (t) => {
 })
 
 test('` lists the sample sets, and the wave row names the one in use', async (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'hum', [45])
   saveToneSet(directory, 'chop', [undefined, undefined], { kind: 'hits' })
   const { machine } = makeMachine(createBank(), { sampleDirectory: directory })
   const app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sample \(` picks a set\)/v)
+  t.regex(plain(app.lastFrame()), /sample \(` picks a set\)/v)
   app.stdin.write('`')
   await delay(20)
-  const list = strip(app.lastFrame())
+  const list = plain(app.lastFrame())
   t.regex(list, /Sample sets/v)
   t.regex(list, /hum\s+instrument, 1 slice, at A2/v)
   t.regex(list, /chop\s+hits, 2 slices/v)
@@ -251,7 +238,7 @@ test('` lists the sample sets, and the wave row names the one in use', async (t)
   t.regex(list, /Enter load/v)
   app.stdin.write('\r')
   await delay(20)
-  const frame = strip(app.lastFrame())
+  const frame = plain(app.lastFrame())
   t.regex(frame, /sample "hum"/v)
   t.regex(frame, /Sample set "hum": pitched from A2/v)
   app.unmount()
@@ -259,7 +246,7 @@ test('` lists the sample sets, and the wave row names the one in use', async (t)
 })
 
 test('the step line says when the set does not reach a note', (t) => {
-  const directory = sampleFolder()
+  const directory = temporaryFolder('tbass-sets-')
   saveToneSet(directory, 'high', [72])
   const bank = {
     ...createBank(),
@@ -269,7 +256,7 @@ test('the step line says when the set does not reach a note', (t) => {
   machine.pickSampleSet('high')
   const app = render(<App machine={machine} />)
   t.regex(
-    strip(app.lastFrame()),
+    plain(app.lastFrame()),
     /step 1: C1 \(the sample set doesn't reach it\)/v
   )
   app.unmount()
@@ -279,10 +266,10 @@ test('the step line says when the set does not reach a note', (t) => {
 test('REC shows after the tempo, as in tDrums', async (t) => {
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
-  t.false(strip(app.lastFrame()).includes('REC'))
+  t.false(plain(app.lastFrame()).includes('REC'))
   machine.toggleRecord()
   await delay(20)
-  t.regex(strip(app.lastFrame()), /120 BPM {2}● REC/v)
+  t.regex(plain(app.lastFrame()), /120 BPM {2}● REC/v)
   app.unmount()
 })
 
@@ -291,14 +278,14 @@ test('the header counts the beats in before recording', async (t) => {
   const app = render(<App machine={machine} />)
   machine.toggleRecord()
   await delay(20)
-  t.regex(strip(app.lastFrame()), /120 BPM {2}● REC {2}count-in 4/v)
+  t.regex(plain(app.lastFrame()), /120 BPM {2}● REC {2}count-in 4/v)
   advance(1.6)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /count-in 1/v)
+  t.regex(plain(app.lastFrame()), /count-in 1/v)
   advance(0.5)
   await delay(20)
-  t.false(strip(app.lastFrame()).includes('count-in'))
-  t.regex(strip(app.lastFrame()), /● REC/v)
+  t.false(plain(app.lastFrame()).includes('count-in'))
+  t.regex(plain(app.lastFrame()), /● REC/v)
   app.unmount()
 })
 
@@ -311,7 +298,7 @@ test('in a narrow window the count-in shows without REC, so it fits', async (t) 
   stdout.emit('resize')
   machine.toggleRecord()
   await delay(20)
-  const header = strip(app.lastFrame()).split('\n', 1)[0]!
+  const header = plain(app.lastFrame()).split('\n', 1)[0]!
   t.regex(header, /120\.5 BPM {2}count-in 4/v)
   t.false(header.includes('REC'))
   app.unmount()
@@ -323,14 +310,14 @@ test('the header says when no player was found', async (t) => {
   let app = render(<App machine={machine} />)
   await delay(20)
   // A player that works says nothing.
-  t.notRegex(strip(app.lastFrame()), /sound:/v)
+  t.notRegex(plain(app.lastFrame()), /sound:/v)
   app.unmount()
   output.sound = { noPlayer: true }
   machine.changed()
   t.deepEqual(machine.getState().sound, { noPlayer: true })
   app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sound: no player/v)
+  t.regex(plain(app.lastFrame()), /sound: no player/v)
   app.unmount()
 })
 
@@ -340,13 +327,13 @@ test('the header says when the sound is off, or its player failed', async (t) =>
   machine.changed()
   let app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sound: off/v)
+  t.regex(plain(app.lastFrame()), /sound: off/v)
   app.unmount()
   output.sound = { failed: true, player: 'sox' }
   machine.changed()
   app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sound: sox failed/v)
+  t.regex(plain(app.lastFrame()), /sound: sox failed/v)
   app.unmount()
 })
 
@@ -364,21 +351,21 @@ test('the header shows the link to tFx while the app sends to it', async (t) => 
   }
   const app = render(<App machine={machine} fxSend={fxSend} />)
   await delay(20)
-  t.notRegex(strip(app.lastFrame()), /tFx/v)
+  t.notRegex(plain(app.lastFrame()), /tFx/v)
   fxSend.state = { type: 'state', strip: 'tbass', look: 'Dub', delay: 0 }
   for (const listener of listeners) {
     listener(fxSend.state)
   }
 
   await delay(20)
-  t.regex(strip(app.lastFrame()), /→ tFx Dub/v)
+  t.regex(plain(app.lastFrame()), /→ tFx Dub/v)
   fxSend.state = undefined
   for (const listener of listeners) {
     listener(undefined)
   }
 
   await delay(20)
-  t.notRegex(strip(app.lastFrame()), /tFx/v)
+  t.notRegex(plain(app.lastFrame()), /tFx/v)
   app.unmount()
 })
 
@@ -399,10 +386,10 @@ test('with the help open the footer says how to close it', async (t) => {
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /Ctrl\+C quit/v)
+  t.regex(plain(app.lastFrame()), /Ctrl\+C quit/v)
   app.stdin.write('?')
   await delay(20)
-  const frame = strip(app.lastFrame())
+  const frame = plain(app.lastFrame())
   t.regex(frame, /\? or Esc closes help/v)
   t.false(frame.includes('Ctrl+C quit'))
   app.unmount()
@@ -415,13 +402,13 @@ test('the song shows after the patterns, the one playing marked', async (t) => {
     song: [0, 0, 1, 2],
   })
   const app = render(<App machine={machine} />)
-  let frame = strip(app.lastFrame())
+  let frame = plain(app.lastFrame())
   t.regex(frame, /Song 1 1 2 3 {2}7 plays it/v)
   machine.toggleSong()
   machine.play()
   advance(0.01)
   await delay(20)
-  frame = strip(app.lastFrame())
+  frame = plain(app.lastFrame())
   t.regex(frame, /▶ playing {2}song/v)
   t.regex(frame, /Song 1 1 2 3$/mv)
   t.notRegex(frame, /plays it/v)
@@ -437,7 +424,7 @@ test('a long song shows the part around the one playing', (t) => {
 
 test('the starter sound shows beside the waves when there is room', (t) => {
   const knobs = (sound = DEFAULT_SOUND, width = 98) =>
-    strip(
+    plain(
       render(<Knobs sound={sound} filter={0} width={width} />).lastFrame()
     ).split('\n', 6)[5]!
   t.regex(knobs(), /sample \(` picks a set\) {3}Shift\+A Default$/v)
@@ -449,11 +436,11 @@ test('step entry shows in the header, the step line and the footer', async (t) =
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /■ stopped/v)
-  t.regex(strip(app.lastFrame()), /keys play C2–B2/v)
+  t.regex(plain(app.lastFrame()), /■ stopped/v)
+  t.regex(plain(app.lastFrame()), /keys play C2–B2/v)
   app.stdin.write("'")
   await delay(20)
-  const frame = strip(app.lastFrame())
+  const frame = plain(app.lastFrame())
   t.regex(frame, /■ step entry/v)
   t.regex(frame, /keys write C2–B2/v)
   t.regex(frame, /ZSXDC… write a step/v)
@@ -466,18 +453,6 @@ test('the step entry footer fits narrow windows', (t) => {
   t.true(stepEntryFooter(98).startsWith('ZSXDC… write a step'))
 })
 
-const resizeTo = (
-  stdout: NodeJS.EventEmitter,
-  columns: number,
-  rows: number
-) => {
-  Object.defineProperties(stdout, {
-    columns: { value: columns, configurable: true },
-    rows: { value: rows, configurable: true },
-  })
-  stdout.emit('resize')
-}
-
 /**
 Wait until the frame matches, for a slow machine.
 */
@@ -485,24 +460,15 @@ const frameMatching = async (
   frame: () => string | undefined,
   pattern: RegExp
 ): Promise<string> => {
-  for (let tries = 0; tries < 50; tries++) {
-    const text = strip(frame())
-    if (pattern.test(text)) {
-      return text
-    }
-
-    // eslint-disable-next-line no-await-in-loop -- polling the frame
-    await delay(20)
-  }
-
-  return strip(frame())
+  await shows(() => plain(frame()), pattern)
+  return plain(frame())
 }
 
 test('a window too small says so, and only Esc, Ctrl+Z and Ctrl+C act', async (t) => {
   const { machine } = makeMachine(createBank())
   const app = render(<App machine={machine} />)
   await delay(20)
-  resizeTo(app.stdout, 40, 12)
+  resize(app.stdout, 40, 12)
   let frame = await frameMatching(app.lastFrame, /bigger window/v)
   t.regex(frame, /tBass needs a bigger window/v)
   t.regex(frame, /It's 40×12; make it at least 46×20/v)

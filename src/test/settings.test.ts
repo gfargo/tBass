@@ -3,13 +3,14 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
 import { MAX_UNDO_STEPS } from '@gfargo/tsoundkit/undo'
+import { temporaryFolder } from '@gfargo/tsoundkit/testing'
 import { readSettings, startOptions } from '../settings.js'
 
 /**
 A settings file holding `values`, in a folder of its own.
 */
 const settingsFile = (values: Record<string, unknown>): string => {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-settings-'))
+  const folder = temporaryFolder('tbass-settings-')
   const file = path.join(folder, 'settings.json')
   fs.writeFileSync(file, JSON.stringify(values))
   return file

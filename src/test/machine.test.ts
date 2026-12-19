@@ -1,4 +1,5 @@
 import test from 'ava'
+import { rms } from '@gfargo/tsoundkit/testing'
 import { createBank, line } from '../bank.js'
 import { emptyPattern } from '../pattern.js'
 import {
@@ -8,7 +9,7 @@ import {
   STARTER_SOUNDS,
   starterFor,
 } from '../sound.js'
-import { makeMachine, rms } from './helpers.js'
+import { makeMachine } from './helpers.js'
 
 const bankWith = (...lines: string[]) => {
   const base = createBank()

@@ -1,26 +1,19 @@
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
+import { plain } from '@gfargo/tsoundkit/testing'
 import { line } from '../bank.js'
 import Grid, { Contour, contourLines, rowWidth } from '../ui/grid.js'
-
-const strip = (text = '') =>
-  text
-    .split(String.fromCodePoint(27))
-    .map((part, index) =>
-      index === 0 ? part : part.slice(part.indexOf('m') + 1)
-    )
-    .join('')
 
 const pattern = line('c2 . g2 c3 c2~ e2 . . a1! . . . c2 . . d2')
 
 test('the wide shape strip lines each step up with its cell in the grid', (t) => {
-  const grid = strip(
+  const grid = plain(
     render(
       <Grid pattern={pattern} cursor={-1} playhead={undefined} perRow={16} />
     ).lastFrame()
   ).split('\n')
-  const shape = strip(
+  const shape = plain(
     render(
       <Contour wide pattern={pattern} playhead={undefined} height={3} />
     ).lastFrame()

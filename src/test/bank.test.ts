@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import test from 'ava'
+import { temporaryFolder } from '@gfargo/tsoundkit/testing'
 import {
   createBank,
   line,
@@ -12,7 +12,7 @@ import {
   STARTER_PATTERNS,
 } from '../bank.js'
 
-const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-'))
+const folder = () => temporaryFolder('tbass-')
 
 test('a new bank starts with lines to play and an empty slot', (t) => {
   const bank = createBank()

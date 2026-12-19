@@ -1,31 +1,18 @@
-import type { EventEmitter } from 'node:events'
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import { appHelp } from '@gfargo/tsoundkit/app-help'
 import { HelpScreen, helpFooterText, wrapText } from '@gfargo/tsoundkit/ink'
+import { delay, resize } from '@gfargo/tsoundkit/testing'
 import { createBank } from '../bank.js'
 import App, { MIN_COLUMNS, MIN_ROWS } from '../ui/app.js'
 import { HELP, HELP_NOTES, helpSections } from '../ui/help.js'
 import { makeMachine } from './helpers.js'
 
-const delay = async (ms: number) =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms)
-  })
-
 const pageDown = '\u{1B}[6~'
 const pageUp = '\u{1B}[5~'
 const arrowDown = '\u{1B}[B'
 const arrowUp = '\u{1B}[A'
-
-const resize = (stdout: EventEmitter, columns: number, rows: number) => {
-  Object.defineProperties(stdout, {
-    columns: { value: columns, configurable: true },
-    rows: { value: rows, configurable: true },
-  })
-  stdout.emit('resize')
-}
 
 /**
 The help on its first page, as tBass shows it.
