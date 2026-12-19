@@ -2,7 +2,7 @@ import test from 'ava'
 import type { SyncGrid } from '@gfargo/tsoundkit/sync'
 import { fitHeader as fitParts } from '@gfargo/tsoundkit/header'
 import { createBank } from '../bank.js'
-import type { SyncPort } from '../sync.js'
+import type { SyncPort } from '@gfargo/tsoundkit/sync'
 import { headerParts } from '../ui/app.js'
 import { makeMachine, RATE } from './helpers.js'
 

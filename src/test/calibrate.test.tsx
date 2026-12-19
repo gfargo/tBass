@@ -294,7 +294,10 @@ test('saving the latency keeps the rest of the settings file', (t) => {
     latency: 0.062,
   })
   fs.writeFileSync(file, '{"output": ')
-  t.regex(saveLatency(file, 0.07)?.note ?? '', /old one is kept as .+\.bak/v)
+  t.regex(
+    saveLatency(file, 0.07)?.note ?? '',
+    /old one is kept as .+\.broken-.+\.json/v
+  )
   t.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { latency: 0.07 })
 })
 

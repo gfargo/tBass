@@ -24,9 +24,10 @@ import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import {
   exportProgressText,
   exportWav,
+  nothingSavedText,
   wavLengthProblem,
 } from '@gfargo/tsoundkit/wav-export'
-import { syncMessages } from '@gfargo/tsoundkit/sync'
+import { syncMessages, type SyncPort } from '@gfargo/tsoundkit/sync'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
@@ -68,7 +69,7 @@ import {
   readSettings,
   startOptions,
 } from './settings.js'
-import { joinOthers, type SyncPort } from './sync.js'
+import { joinOthers } from './sync.js'
 import App from './ui/app.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
@@ -213,16 +214,16 @@ if (cli.flags.pattern !== undefined) {
 
 // The keys setting moves the shared actions, so the footers, the help and
 // the key matching all follow it.
-const notices: string[] = [
+const notices: Array<{ text: string; short?: string }> = [
   ...settingsProblems,
   ...applyKeysSetting(KEYS, settings.keys, {
     own: APP_KEYS,
     app: 'tBass',
     source: defaultSettingsPath(),
   }),
-]
+].map((text) => ({ text }))
 if (loaded.problem !== undefined) {
-  notices.push(loaded.problem)
+  notices.push({ text: loaded.problem, short: loaded.short })
 }
 
 /**
@@ -352,7 +353,7 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
   try {
     return await joinOthers(bank.tempo)
   } catch {
-    notices.push(syncMessages.unreachable('tBass'))
+    notices.push({ text: syncMessages.unreachable('tBass') })
     return undefined
   }
 }
@@ -405,7 +406,7 @@ if (fxSend) {
 }
 
 if (output.kind !== 'stream' && problems.length > 0) {
-  notices.push(`Sound: ${problems.join('; ')}`)
+  notices.push({ text: `Sound: ${problems.join('; ')}` })
 }
 
 let latestBank = bank
@@ -419,6 +420,7 @@ const saver = new Autosaver({
   saved: loaded.isNew ? undefined : serializeBank(bank),
   ...saveProblems(() => machine.messages, {
     text: saveProblem,
+    short: "Couldn't save the patterns",
   }),
 })
 
@@ -448,8 +450,8 @@ output.onNotice = (message) => {
 
 // What went wrong as tBass started, each on its own until Esc; the help
 // lists them all.
-for (const [index, problem] of notices.entries()) {
-  machine.problem(problem, `start ${index}`)
+for (const [index, { text, short }] of notices.entries()) {
+  machine.problem(text, `start ${index}`, short)
 }
 
 /**
@@ -477,17 +479,25 @@ const onExport = async (): Promise<string> => {
 
   // Rendered and written a slice at a time, so the line keeps playing while
   // it exports.
-  const wavName = path.basename(target.file('.wav'))
-  await exportWav(
-    target.file('.wav'),
-    renderSlices(current, { loops: 1, chain, source: sampled.source }),
-    {
-      sampleRate: EXPORT_RATE,
-      onProgress(fraction) {
-        machine.say(exportProgressText(wavName, fraction))
-      },
-    }
-  )
+  const wavFile = target.file('.wav')
+  const wavName = path.basename(wavFile)
+  try {
+    await exportWav(
+      wavFile,
+      renderSlices(current, { loops: 1, chain, source: sampled.source }),
+      {
+        sampleRate: EXPORT_RATE,
+        // A file made since the name was picked is never written over.
+        replace: false,
+        onProgress(fraction) {
+          machine.say(exportProgressText(wavName, fraction))
+        },
+      }
+    )
+  } catch (error) {
+    return nothingSavedText(error, { file: wavFile })
+  }
+
   writeExport(target.file('.mid'), current, { loops: 1, song })
   const saved = savedText(target)
   return problem === undefined ? saved : `${saved}. ${problem}.`

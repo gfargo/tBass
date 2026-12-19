@@ -53,7 +53,8 @@ import {
   type Sound,
   type Wave,
 } from './sound.js'
-import { BassSync, type SyncPort } from './sync.js'
+import type { SyncPort } from '@gfargo/tsoundkit/sync'
+import { BassSync } from './sync.js'
 
 /**
 The octaves the note keys can play in: the key Z is C of this octave.
@@ -1257,8 +1258,8 @@ export class BassMachine {
   Show a problem: it stays until Esc, or until `resolve(id)` says it has
   cleared, and the help lists it while it stands.
   */
-  problem(text: string, id: string): void {
-    this.messages.problem(text, { id })
+  problem(text: string, id: string, short?: string): void {
+    this.messages.problem(text, { id, short })
   }
 
   resolve(id: string): void {

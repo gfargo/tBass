@@ -1,7 +1,8 @@
 import test from 'ava'
 import type { SyncChange } from '@gfargo/tsoundkit/sync'
 import { createBank } from '../bank.js'
-import { SYNC_APP, type SyncPort } from '../sync.js'
+import type { SyncPort } from '@gfargo/tsoundkit/sync'
+import { SYNC_APP } from '../sync.js'
 import { makeMachine } from './helpers.js'
 
 /**
