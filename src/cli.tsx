@@ -21,6 +21,11 @@ import {
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem } from '@gfargo/tsoundkit/settings'
 import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
+import {
+  exportProgressText,
+  exportWav,
+  wavLengthProblem,
+} from '@gfargo/tsoundkit/wav-export'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
@@ -48,8 +53,9 @@ import {
   exportFormat,
   MAX_LOOPS,
   patternToMidi,
+  exportSeconds,
   patternToWav,
-  patternToWavInSlices,
+  renderSlices,
 } from './export.js'
 import { FLAGS, LAUNCH } from './flags.js'
 import { BassMachine, DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
@@ -258,6 +264,11 @@ const writeExport = (
       current.sound.wave === 'sample'
         ? sourceForSound(current.sound, { sampleRate: EXPORT_RATE })
         : {}
+    const tooLong = wavLengthProblem(exportSeconds(current, { loops, chain }))
+    if (tooLong !== undefined) {
+      throw new Error(`${tooLong}; nothing was saved`)
+    }
+
     problem = wavProblem(sampled)
     data = patternToWav(current, { loops, chain, source: sampled.source })
   }
@@ -457,13 +468,25 @@ const onExport = async (): Promise<string> => {
   // notes made, so the line doesn't stall for it.
   const sampled = machine.exportSource(current.sound, EXPORT_RATE)
   const problem = wavProblem(sampled)
-  // Rendered a slice at a time, so the line keeps playing while it exports.
-  const wav = await patternToWavInSlices(current, {
-    loops: 1,
-    chain: song ? current.song : undefined,
-    source: sampled.source,
-  })
-  await fs.promises.writeFile(target.file('.wav'), wav, { flag: 'wx' })
+  const chain = song ? current.song : undefined
+  const tooLong = wavLengthProblem(exportSeconds(current, { loops: 1, chain }))
+  if (tooLong !== undefined) {
+    return `${tooLong}; nothing was saved`
+  }
+
+  // Rendered and written a slice at a time, so the line keeps playing while
+  // it exports.
+  const wavName = path.basename(target.file('.wav'))
+  await exportWav(
+    target.file('.wav'),
+    renderSlices(current, { loops: 1, chain, source: sampled.source }),
+    {
+      sampleRate: EXPORT_RATE,
+      onProgress(fraction) {
+        machine.say(exportProgressText(wavName, fraction))
+      },
+    }
+  )
   writeExport(target.file('.mid'), current, { loops: 1, song })
   const saved = savedText(target)
   return problem === undefined ? saved : `${saved}. ${problem}.`
