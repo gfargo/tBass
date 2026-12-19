@@ -1,12 +1,12 @@
-import process from 'node:process'
-import { render, useApp, useInput } from 'ink'
+import { useApp, useInput } from 'ink'
 import React, { useEffect, useReducer, useRef, useState } from 'react'
 import {
   LatencyCheck,
   type LatencyMeasurement,
 } from '@gfargo/tsoundkit/calibrate'
 import { Box, Text } from '@gfargo/tsoundkit/ink'
-import { KITTY_KEYBOARD, normalizeKey, splitKeys } from '@gfargo/tsoundkit/keys'
+import { normalizeKey, splitKeys } from '@gfargo/tsoundkit/keys'
+import { renderApp } from '@gfargo/tsoundkit/start'
 import { updateSettings } from '@gfargo/tsoundkit/settings'
 import {
   ClickTrack,
@@ -317,13 +317,7 @@ export const calibrateLatency = async (
   const clock =
     output.kind === 'stream' ? streamClock(output.stream, track) : undefined
   let outcome: CalibrationOutcome = { quit: false }
-  // Raw mode before Ink starts keeps the terminal's answer to its
-  // key-release question off the screen.
-  if (process.stdin.isTTY) {
-    process.stdin.setRawMode(true)
-  }
-
-  const app = render(
+  const app = renderApp(
     <Calibrate
       start={clock === undefined ? undefined : () => new LatencyCheck(clock)}
       unavailable={problems.length === 0 ? undefined : problems.join('; ')}
@@ -333,12 +327,9 @@ export const calibrateLatency = async (
         outcome = finished
       }}
     />,
-    {
-      alternateScreen: true,
-      // Ctrl+C quits tBass here, not just this screen.
-      exitOnCtrlC: false,
-      kittyKeyboard: KITTY_KEYBOARD,
-    }
+    // Ctrl+C quits tBass here, not just this screen (renderApp leaves it
+    // to the app); the check's few lines are drawn whole.
+    { incrementalRendering: false }
   )
   try {
     await app.waitUntilExit()

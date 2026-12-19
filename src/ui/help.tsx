@@ -1,12 +1,4 @@
-import React, { useMemo } from 'react'
-import type { InputMode } from '@gfargo/tsoundkit/key-tracker'
 import type { KeyMap } from '@gfargo/tsoundkit/keymap'
-import {
-  HelpScreen,
-  KEY_RELEASE_TEXT,
-  layoutHelp,
-  type HelpLayout,
-} from '@gfargo/tsoundkit/ink'
 import { keysFor, labelFor } from './keys.js'
 import { COLORS } from './theme.js'
 
@@ -81,24 +73,6 @@ export const helpSections = (): ReadonlyArray<
   ],
 ]
 
-export type HelpProps = {
-  readonly width: number
-  readonly height: number
-  /**
-  How key releases are being read.
-  */
-  readonly mode: InputMode
-  /**
-  How the link to the other apps stands, with `--sync`.
-  */
-  readonly syncText?: string
-  /**
-  The problems still standing, from the message board, so one that was
-  dismissed or scrolled by can be found again.
-  */
-  readonly problems?: readonly string[]
-}
-
 /**
 The notes under the keys. Exported for tests.
 */
@@ -108,51 +82,11 @@ export const HELP_NOTES = [
   'A slide glides into the next note and holds the note under it.',
 ]
 
-const helpNotes = (
-  syncText: string | undefined,
-  problems: readonly string[] = []
-): string[] => [
-  ...HELP_NOTES,
-  ...(syncText === undefined
-    ? []
-    : [`${syncText}; tempo changes reach every app`]),
-  ...problems,
-]
-
 /**
-How the help is laid out in this much room: its columns and pages.
+The help's own parts for tSoundKit's `useHelp` and `appHelp`: the keys,
+the notes and the key colour.
 */
-export const helpLayout = ({
-  width,
-  height,
-  mode,
-  syncText,
-  problems,
-}: HelpProps): HelpLayout =>
-  layoutHelp(helpSections(), {
-    width,
-    height,
-    notes: [...helpNotes(syncText, problems), KEY_RELEASE_TEXT[mode]],
-  })
-
-/**
-Every key, in as many columns as fit, on as many pages as the height needs.
-The app turns the pages (↑ ↓ Page Up Page Down, see `helpOwnsKey`), so keys
-behind the help never act.
-*/
-export default function Help(props: HelpProps & { readonly page?: number }) {
-  const { width, height, mode, syncText, page = 0, problems } = props
-  const sections = useMemo(() => helpSections(), [])
-  return (
-    <HelpScreen
-      sections={sections}
-      width={width}
-      height={height}
-      keyColor={COLORS.brand}
-      keyRelease={mode}
-      notes={helpNotes(syncText, problems)}
-      page={page}
-      isActive={false}
-    />
-  )
-}
+export const HELP = {
+  notes: HELP_NOTES,
+  keyColor: COLORS.brand,
+} as const

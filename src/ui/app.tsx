@@ -1,34 +1,29 @@
 import { useApp, useInput, useWindowSize } from 'ink'
-import React, {
-  useEffect,
-  useMemo,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import React, { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { syncNote, useHelp } from '@gfargo/tsoundkit/app-help'
 import {
   Box,
   helpFooterText,
-  helpOwnsKey,
   HeaderLine,
-  helpPageStep,
+  HelpScreen,
   MessageLine,
   Text,
-  turnHelpPage,
   useFxState,
   useMessages,
 } from '@gfargo/tsoundkit/ink'
 import {
-  fitHeader,
   fxPart,
   headerParts as sharedParts,
-  headerWidth,
   type HeaderPart,
+  playPart,
+  recordParts,
+  showWait,
   soundPart,
+  tempoPart,
   unlessDefault,
 } from '@gfargo/tsoundkit/header'
-import { cellWidth } from '@gfargo/tsoundkit/text'
 import type { ShownMessage } from '@gfargo/tsoundkit/messages'
-import { barWait } from '@gfargo/tsoundkit/sync'
+import { cellWidth } from '@gfargo/tsoundkit/text'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { BassMachine, MachineState } from '../machine.js'
@@ -36,7 +31,7 @@ import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
 import { KEYS, keyLabel, SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
-import Help, { helpLayout } from './help.js'
+import { HELP, helpSections } from './help.js'
 import Knobs from './knobs.js'
 import Picker from './picker.js'
 import { COLORS } from './theme.js'
@@ -107,26 +102,24 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
   const height = rows > 0 ? rows : 24
   const tooSmall = isTooSmall({ columns, rows }, MINIMUM)
   const inner = width - 2
-  const help = {
+  const sections = useMemo(() => helpSections(), [])
+  const syncText = machine.syncText(inner)
+  // The help's page is turned here, so no key behind the help acts.
+  const help = useHelp({
+    ...HELP,
+    open: showHelp,
+    sections,
     width: inner,
     height: height - 3,
-    mode: keyRelease,
-    syncText: machine.syncText(inner),
     problems: machine.messages.recall(),
-  }
-  const helpPages = helpLayout(help).pages.length
-  // The help's page, turned here so no key behind the help acts.
-  // It opens on its first page.
-  const [helpPage, setHelpPage] = useState(0)
+    sync: syncText === undefined ? undefined : syncNote(syncText),
+    keyRelease,
+    keys: KEYS,
+  })
 
   useInput((input, key) => {
-    if (showHelp && helpOwnsKey(key, helpPages)) {
-      setHelpPage((page) => turnHelpPage(page, helpPageStep(key), helpPages))
+    if (help.onKey(key)) {
       return
-    }
-
-    if (!showHelp) {
-      setHelpPage(0)
     }
 
     controls.handleInput(input, key, { tooSmall })
@@ -161,7 +154,7 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
   const footer = footerFor(
     viewFor(showHelp, picker !== undefined, stepEntryOn),
     inner,
-    helpPages
+    help.pages
   )
 
   return (
@@ -171,7 +164,7 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
-          <Help {...help} page={turnHelpPage(helpPage, 0, helpPages)} />
+          <HelpScreen {...help.props} />
         </Box>
       ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -241,87 +234,46 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
 }
 
 /**
-The playing label, which the countdown takes the place of while play waits
-for the other apps' next bar.
-*/
-const PLAYING: HeaderPart = {
-  text: '▶ playing',
-  bold: true,
-  color: 'playing',
-}
-
-/**
 What tFx says about tBass's strip while they're linked.
 */
 type FxState = Parameters<typeof fxPart>[0]
 
 /**
-The header's parts with `playing` for the playing label. Only what is
-unusual shows: swing at 50% and a player that works say nothing, while a
-sound problem always shows.
-*/
-const partsFor = (
-  state: MachineState,
-  fx: FxState,
-  playing: HeaderPart
-): HeaderPart[] => {
-  const { bank } = state
-  const swing = Math.round(bank.swing * 100)
-  const tempo = `${Math.round(bank.tempo * 10) / 10}`
-  return sharedParts([
-    { text: 'tBass', bold: true, color: COLORS.brand },
-    state.playing
-      ? playing
-      : state.stepEntry
-        ? { text: '■ step entry', bold: true, color: 'accent' }
-        : { text: '■ stopped' },
-    state.songMode && { text: 'song', bold: true, color: COLORS.brand },
-    { text: `${tempo} BPM`, strong: tempo },
-    // Counting in, REC is dim beside the beats left, and goes before the
-    // count-in so its number always fits.
-    state.recording &&
-      (state.countingIn === undefined
-        ? state.playing && state.barWait === undefined
-          ? { text: '● REC', bold: true, color: 'record' }
-          : { text: '● REC', dim: true }
-        : { text: '● REC', dim: true, drop: 3.5 }),
-    state.recording &&
-      state.countingIn !== undefined && {
-        text: `count-in ${state.countingIn}`,
-        bold: true,
-        color: 'accent',
-      },
-    state.click && { text: 'click', color: 'accent', drop: 2 },
-    unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
-    soundPart(state.sound),
-    fxPart(fx),
-  ])
-}
-
-/**
-The header's parts, in order, for this state, in `width` columns. While
-play waits for the other apps' next bar, the playing label counts down the
-beats, in tSoundKit's words, as long as fits in the room the label and the
-space left at the end of the line give it, so no other part moves.
+The header's parts, in order, for this state, in `width` columns. Only what
+is unusual shows: swing at 50% and a player that works say nothing, while a
+sound problem always shows. While play waits for the other apps' next bar,
+the playing label counts down the beats, in tSoundKit's words, as long as
+fits in the room the label and the space left at the end of the line give
+it, so no other part moves.
 */
 export const headerParts = (
   state: MachineState,
   fx?: FxState,
   width = Infinity
 ): HeaderPart[] => {
-  const parts = partsFor(state, fx, PLAYING)
-  if (state.barWait === undefined) {
-    return parts
-  }
-
-  const spare = Math.max(0, width - headerWidth(fitHeader(parts, width)))
-  const text = barWait({
-    ...state.barWait,
-    room: cellWidth(PLAYING.text) + spare,
-  })
-  return text === undefined
-    ? parts
-    : partsFor(state, fx, { text, bold: true, color: 'accent' })
+  const { bank } = state
+  const swing = Math.round(bank.swing * 100)
+  const parts = sharedParts([
+    { text: 'tBass', bold: true, color: COLORS.brand },
+    state.playing || !state.stepEntry
+      ? playPart({ playing: state.playing, wait: state.barWait })
+      : { text: '■ step entry', bold: true, color: 'accent' },
+    state.songMode && { text: 'song', bold: true, color: COLORS.brand },
+    tempoPart(bank.tempo),
+    // Counting in, REC is dim beside the beats left, and goes before the
+    // count-in so its number always fits.
+    ...recordParts({
+      armed: state.recording,
+      countingIn: state.countingIn,
+      rolling: state.playing && state.barWait === undefined,
+      countInDrop: 3.5,
+    }),
+    state.click && { text: 'click', color: 'accent', drop: 2 },
+    unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
+    soundPart(state.sound),
+    fxPart(fx),
+  ])
+  return showWait(parts, width)
 }
 
 /**

@@ -166,7 +166,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --latency        Output latency in seconds, to line up recorded notes
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
---sync           Play in time with tPiano, tDrums or tBand running with --sync in another terminal
+--sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and the result is saved as your latency setting
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)

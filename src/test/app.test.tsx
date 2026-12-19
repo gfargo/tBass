@@ -1,5 +1,5 @@
 import test from 'ava'
-import type { fxPart } from '@gfargo/tsoundkit/header'
+import type { HubState } from '@gfargo/tsoundkit/header'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank, line } from '../bank.js'
@@ -19,8 +19,6 @@ import Grid, {
 } from '../ui/grid.js'
 import Knobs, { knobBar } from '../ui/knobs.js'
 import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
-
-type HubState = NonNullable<Parameters<typeof fxPart>[0]>
 
 /**
 The frame's text without its colours and styles.
@@ -344,11 +342,11 @@ test('the header says when the sound is off, or its player failed', async (t) =>
   await delay(20)
   t.regex(strip(app.lastFrame()), /sound: off/v)
   app.unmount()
-  output.sound = { failed: true }
+  output.sound = { failed: true, player: 'sox' }
   machine.changed()
   app = render(<App machine={machine} />)
   await delay(20)
-  t.regex(strip(app.lastFrame()), /sound: failed/v)
+  t.regex(strip(app.lastFrame()), /sound: sox failed/v)
   app.unmount()
 })
 
