@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/gfargo/tBass/compare/v0.14.0...v0.15.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* move to tSoundKit 0.29 (shared calibration, test helpers) ([#79](https://github.com/gfargo/tBass/issues/79)) ([99d1ae5](https://github.com/gfargo/tBass/commit/99d1ae531c6956d903dd87cd64851b7f2f88cc40))
+
 ## [0.14.0](https://github.com/gfargo/tBass/compare/v0.13.0...v0.14.0) (2026-12-19)
 
 
