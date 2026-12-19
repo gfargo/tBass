@@ -1,3 +1,5 @@
+import { NOTE_NAMES } from '@gfargo/tsoundkit/instrument'
+
 /**
 One step of a bass line. A step that is off is a rest; its note is kept, so
 turning it back on brings the note back.
@@ -64,26 +66,11 @@ export const emptyPattern = (length = DEFAULT_LENGTH): Pattern => ({
   length: clampLength(length),
 })
 
-const NAMES = [
-  'C',
-  'C#',
-  'D',
-  'D#',
-  'E',
-  'F',
-  'F#',
-  'G',
-  'G#',
-  'A',
-  'A#',
-  'B',
-] as const
-
 /**
 A note's name with its octave, as C2 or F#1.
 */
 export const noteName = (note: number): string =>
-  `${NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`
+  `${NOTE_NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`
 
 /**
 A note's frequency in hertz.

@@ -1,3 +1,4 @@
+import { blep, fastTanh } from '@gfargo/tsoundkit/synth'
 import {
   cutoffHertz,
   decaySeconds,
@@ -41,42 +42,12 @@ this level, so a set sounds as loud there as it does once it's loaded.
 */
 export const PLAIN_NOTE_GAIN = NORMAL_LEVEL * OUTPUT_GAIN
 
-const fastTanh = (x: number): number => {
-  if (x > 3) {
-    return 1
-  }
-
-  if (x < -3) {
-    return -1
-  }
-
-  const square = x * x
-  return (x * (27 + square)) / (27 + 9 * square)
-}
-
 /**
 A smoothing step for one-pole filters: how much of the gap closes each
 sample for a time constant of `seconds`.
 */
 const coefficient = (seconds: number, sampleRate: number): number =>
   1 - Math.exp(-1 / Math.max(1, seconds * sampleRate))
-
-/**
-One correction for a jump in a wave that would otherwise alias (PolyBLEP).
-*/
-const blep = (phase: number, increment: number): number => {
-  if (phase < increment) {
-    const t = phase / increment
-    return t + t - t * t - 1
-  }
-
-  if (phase > 1 - increment) {
-    const t = (phase - 1) / increment
-    return t * t + t + t + 1
-  }
-
-  return 0
-}
 
 /**
 A monophonic bass voice: one oscillator (saw or square) into a four-pole

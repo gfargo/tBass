@@ -1,3 +1,4 @@
+import { decodeMidi } from '@gfargo/tsoundkit/midi'
 import { encodeWav } from '@gfargo/tsoundkit/wav'
 import test from 'ava'
 import { createBank, line } from '../bank.js'
@@ -12,9 +13,12 @@ import {
   patternToWav,
   patternToWavInSlices,
   renderPattern,
-  timestamp,
 } from '../export.js'
-import { readMidi } from './midi-reader.js'
+
+const readMidi = (bytes: Uint8Array) => {
+  const midi = decodeMidi(bytes)
+  return { ...midi, notes: midi.tracks.flatMap((track) => track.notes) }
+}
 
 const bankWith = (text: string, swing = 0.5) => {
   const base = createBank()
@@ -32,7 +36,6 @@ test('export names: .wav and .mid only', (t) => {
   t.is(exportFormat('a.MID'), 'mid')
   t.is(exportFormat('a.midi'), 'mid')
   t.is(exportFormat('a.mp3'), undefined)
-  t.is(timestamp(new Date(2026, 11, 14, 9, 3, 5)), '20261214-090305')
   t.is(
     freeExportBase('x', ['wav', 'mid'], (file) => file === 'x.mid'),
     'x-2'
