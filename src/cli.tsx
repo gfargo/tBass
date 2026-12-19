@@ -4,7 +4,6 @@ import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
-import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import {
@@ -49,7 +48,7 @@ import {
   songText,
   type Bank,
 } from './bank.js'
-import { BassEngine, CHANNELS, clampTempo } from './engine/engine.js'
+import { BassEngine, clampTempo } from './engine/engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
@@ -368,7 +367,7 @@ if (cli.flags.calibrate) {
   const { calibrateLatency } = await import('./ui/calibrate.js')
   const outcome = await calibrateLatency(defaultSettingsPath(), {
     prefer: options.output,
-    streamCommand: options.stream,
+    stream: options.stream,
     playerBuffer: options.playerBuffer,
   })
   if (outcome.quit) {
@@ -385,26 +384,16 @@ const engine = new BassEngine(
 )
 // While tFx is running it gets a copy of the sound to add its reverb and
 // echo to. Only the live output is sent: not calibration or export.
-const fxSend = cli.flags.fx
-  ? new FxSend(engine, {
-      app: 'tbass',
-      sampleRate: SAMPLE_RATE,
-      channels: CHANNELS,
-    })
-  : undefined
 const [{ output, problems }, link] = await Promise.all([
-  openOutput(fxSend ?? engine, {
+  openOutput(engine, {
+    fx: cli.flags.fx && { app: 'tbass' },
     prefer: options.output,
-    streamCommand: options.stream,
+    stream: options.stream,
     latency: options.latency,
     playerBuffer: options.playerBuffer,
   }),
   joinSync(),
 ])
-if (fxSend) {
-  fxSend.heardFrame = () => output.heardFrame()
-}
-
 if (output.kind !== 'stream' && problems.length > 0) {
   notices.push({ text: `Sound: ${problems.join('; ')}` })
 }
@@ -525,7 +514,6 @@ const app = render(<App machine={machine} onExport={onExport} />, {
 await runUntilExit(app, () => {
   machine.dispose()
   output.close()
-  fxSend?.close()
   saver.close()
   const { problem } = saver
   if (problem === undefined) {

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { SoundState } from '@gfargo/tsoundkit/header'
 import { saveSliceSet } from '@gfargo/tsoundkit/slices'
 import { createBank, type Bank } from '../bank.js'
 import { BassEngine, CHANNELS } from '../engine/engine.js'
@@ -17,7 +18,7 @@ frame heard is the frame rendered last, with no latency.
 export class FakeOutput implements AudioOutput {
   readonly kind = 'silent'
   readonly name = 'test'
-  noPlayer = false
+  sound: SoundState = { player: 'test' }
   latency = 0
   onProblem?: (message: string) => void
   onNotice?: (message: string) => void

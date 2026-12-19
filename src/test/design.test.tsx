@@ -49,7 +49,7 @@ test('the header shows only what is unusual', (t) => {
   const parts = headerParts(machine.getState())
   t.is(headerText(parts), 'tBass  ■ stopped  120 BPM')
   // A sound problem always shows, even with no room for it.
-  output.noPlayer = true
+  output.sound = { noPlayer: true }
   machine.changed()
   const problem = headerParts(machine.getState())
   const fitted = headerText(fitParts(problem, 30))

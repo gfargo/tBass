@@ -1509,11 +1509,7 @@ export class BassMachine {
       songPosition:
         this.songModeValue && this.songIndex >= 0 ? this.songIndex : undefined,
       message: this.message,
-      sound: this.output.noPlayer
-        ? { noPlayer: true }
-        : this.output.name === 'off'
-          ? { off: true }
-          : { player: this.output.name },
+      sound: this.output.sound,
       filter: this.filterPosition(),
       sync: this.sync?.status(40),
       sample:

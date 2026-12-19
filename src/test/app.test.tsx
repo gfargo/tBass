@@ -324,7 +324,7 @@ test('the header says when no player was found', async (t) => {
   // A player that works says nothing.
   t.notRegex(strip(app.lastFrame()), /sound:/v)
   app.unmount()
-  output.noPlayer = true
+  output.sound = { noPlayer: true }
   machine.changed()
   t.deepEqual(machine.getState().sound, { noPlayer: true })
   app = render(<App machine={machine} />)
