@@ -1,13 +1,15 @@
 import os from 'node:os'
 import path from 'node:path'
 import { splitCommand } from '@gfargo/tsoundkit/players'
+import { keysSettingReason } from '@gfargo/tsoundkit/keymap'
 import {
   latencyReason,
   loadSettings,
   mergeOptions,
   oneOfCheck,
+  playerBufferReason,
   settingsPath,
-  SHARED_SETTINGS,
+  sharedSettings,
   type SettingValues,
 } from '@gfargo/tsoundkit/settings'
 import { THEME_SETTINGS } from '@gfargo/tsoundkit/theme'
@@ -19,10 +21,14 @@ import { outputNameReason } from './output.js'
 What `settings.json` can hold: the settings every app shares, how many
 notes Backspace can take back, the bars of count-in before recording,
 where the export key saves, and the colours: `auto` (the default) reads the
-terminal's background, `dark` or `light` picks them.
+terminal's background, `dark` or `light` picks them. The shared settings are
+the output, the stream command, the latency, how much the player buffers
+and the keys for the shared actions. tBass never plays a file, so it has no
+`player`.
 */
 export const SETTINGS = {
-  ...SHARED_SETTINGS,
+  ...sharedSettings(['output', 'stream', 'latency', 'playerBuffer', 'keys'])
+    .schema,
   undo: 'number',
   countIn: 'number',
   exportFolder: 'string',
@@ -40,6 +46,7 @@ export type StartOptions = {
   output: string | undefined
   stream: string | undefined
   latency: number | undefined
+  playerBuffer: number | undefined
   undo: number
   countIn: number
 }
@@ -93,9 +100,9 @@ const checks: {
 } = {
   output: (value) => outputNameReason(value),
   stream: commandReason,
-  // The command for playing a file, which tBass never does.
-  player: () => undefined,
   latency: latencyReason,
+  playerBuffer: playerBufferReason,
+  keys: (value) => (value === undefined ? undefined : keysSettingReason(value)),
   undo: (value) => (value === undefined ? undefined : undoBudgetReason(value)),
   countIn: countInReason,
   exportFolder: (value) => (value?.trim() === '' ? 'is empty' : undefined),
@@ -122,7 +129,9 @@ isn't right is named in `problems` and left out, so its default is used.
 export const readSettings = (
   file: string = defaultSettingsPath()
 ): { values: Settings; problems: string[] } => {
-  const { values: read, problems } = loadSettings(file, SETTINGS)
+  const { values: read, problems } = loadSettings(file, SETTINGS, {
+    app: 'tBass',
+  })
   const values: Record<string, unknown> = {}
   for (const [name, value] of Object.entries(read)) {
     const check = checks[name as keyof Settings] as (
@@ -156,6 +165,7 @@ export const startOptions = (
       output: undefined,
       stream: undefined,
       latency: undefined,
+      playerBuffer: undefined,
       undo: DEFAULT_UNDO_STEPS,
       countIn: DEFAULT_COUNT_IN,
     },
@@ -163,6 +173,7 @@ export const startOptions = (
       output: settings.output,
       stream: settings.stream,
       latency: settings.latency,
+      playerBuffer: settings.playerBuffer,
       undo: settings.undo,
       countIn: settings.countIn,
     }),

@@ -1,4 +1,5 @@
 import {
+  actionKeyLabel,
   formatBinding,
   keyMap,
   matchesBinding,
@@ -165,3 +166,10 @@ export const keysFor = (action: keyof KeyMap): string =>
 
 export const labelFor = (action: keyof KeyMap): string =>
   KEYS[action]?.label ?? ''
+
+/**
+The key an action is on now, for a footer or a message: the first of its
+keys, as the keys setting has put them.
+*/
+export const keyLabel = (action: SharedAction): string =>
+  actionKeyLabel(KEYS, action, { first: true })

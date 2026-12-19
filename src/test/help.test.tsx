@@ -5,7 +5,7 @@ import React from 'react'
 import { helpFooterText, wrapText } from '@gfargo/tsoundkit/ink'
 import { createBank } from '../bank.js'
 import App, { MIN_COLUMNS, MIN_ROWS } from '../ui/app.js'
-import Help, { HELP_NOTES, HELP_SECTIONS, helpLayout } from '../ui/help.js'
+import Help, { HELP_NOTES, helpSections, helpLayout } from '../ui/help.js'
 import { makeMachine } from './helpers.js'
 
 const delay = async (ms: number) =>
@@ -30,7 +30,7 @@ const pagesIn = (frame: string): number =>
   Number(/\b\d+\/(?<pages>\d+)\b/v.exec(frame)?.groups?.['pages'] ?? 1)
 
 test('the help names Ctrl+Y beside Backspace', (t) => {
-  const keys = HELP_SECTIONS.flatMap(([, rows]) => rows.map(([key]) => key))
+  const keys = helpSections().flatMap(([, rows]) => rows.map(([key]) => key))
   const backspace = keys.indexOf('Backspace')
   t.not(backspace, -1)
   t.is(keys[backspace + 1], 'Ctrl+Y')
@@ -128,7 +128,7 @@ for (const [columns, rows] of [
       height: rows - 3,
       mode: 'estimated',
     })
-    for (const [, keys] of HELP_SECTIONS) {
+    for (const [, keys] of helpSections()) {
       for (const [key] of keys) {
         for (const part of wrapText(key, keyWidth)) {
           t.true(text.includes(part), key)
