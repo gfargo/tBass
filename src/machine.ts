@@ -1,7 +1,7 @@
 import type { SoundState } from '@gfargo/tsoundkit/header'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
-import { beatsUntil, type BarWait } from '@gfargo/tsoundkit/sync'
+import { beatsUntil, type BarWait, type SyncPort } from '@gfargo/tsoundkit/sync'
 import { TapTempo } from '@gfargo/tsoundkit/tempo'
 import {
   clearedMessage,
@@ -53,7 +53,6 @@ import {
   type Sound,
   type Wave,
 } from './sound.js'
-import type { SyncPort } from '@gfargo/tsoundkit/sync'
 import { BassSync } from './sync.js'
 
 /**

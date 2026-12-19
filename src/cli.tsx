@@ -500,7 +500,7 @@ if (process.stdin.isTTY) {
 }
 
 const app = render(
-  <App machine={machine} onExport={onExport} fxSend={output.fxSend} />,
+  <App machine={machine} fxSend={output.fxSend} onExport={onExport} />,
   {
     alternateScreen: true,
     exitOnCtrlC: false,
