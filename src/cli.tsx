@@ -14,7 +14,7 @@ import {
 } from '@gfargo/tsoundkit/theme'
 import { fileStamp } from '@gfargo/tsoundkit/midi'
 import { commandProblem } from '@gfargo/tsoundkit/players'
-import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
+import { latencyProblem } from '@gfargo/tsoundkit/settings'
 import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { cellWidth, shortPath } from '@gfargo/tsoundkit/text'
@@ -23,6 +23,11 @@ import {
   MAX_UNDO_STEPS,
   undoBudgetProblem,
 } from '@gfargo/tsoundkit/undo'
+import {
+  checkTerminal,
+  readFlags,
+  wholeNumberProblem,
+} from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
 import {
@@ -43,7 +48,7 @@ import {
   patternToWav,
   patternToWavInSlices,
 } from './export.js'
-import { FLAGS } from './flags.js'
+import { FLAGS, LAUNCH } from './flags.js'
 import { BassMachine, DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import { sourceForSound, type SampleSource } from './samples.js'
@@ -59,8 +64,10 @@ import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
-const cli = meow(
-  `
+const cli = readFlags(
+  () =>
+    meow(
+      `
   Usage
     $ tbass                    Play
     $ tbass export [file]      Write the current pattern to a .wav or .mid file;
@@ -142,29 +149,18 @@ ${helpSections()
   )
   .join('\n')}
 `,
-  {
-    importMeta: import.meta,
-    flags: FLAGS,
-  }
+      {
+        importMeta: import.meta,
+        flags: FLAGS,
+      }
+    ),
+  LAUNCH
 )
 /* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
 
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)
-}
-
-const wholeNumberProblem = (
-  name: string,
-  value: number | undefined,
-  low: number,
-  high: number
-): string | undefined => {
-  const reason =
-    value === undefined
-      ? undefined
-      : rangeCheck(low, high, { wholeNumber: true })(value)
-  return reason === undefined ? undefined : `--${name} ${reason}`
 }
 
 const flagProblem =
@@ -326,6 +322,10 @@ if (cli.input[0] === 'export') {
     '--song goes with export: tbass export [file] --song. In tBass, 7 plays the song.'
   )
 }
+
+// Checked after the flags, so a mistyped flag in a script is named as such
+// rather than as a missing terminal.
+checkTerminal(LAUNCH)
 
 /**
 Join tPiano, tDrums and tBand (`--sync`). Without them, play on its own.

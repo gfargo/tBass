@@ -61,3 +61,36 @@ test('--fx sends to tFx unless --no-fx is given', async (t) => {
   t.is(flags.fx.type, 'boolean')
   t.true(flags.fx.default)
 })
+
+/**
+Start tBass with `words` and no terminal, giving back how it ended.
+*/
+const run = (...words: string[]) => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'tbass-flags-'))
+  const result = spawnSync(process.execPath, [bin, ...words], {
+    cwd: folder,
+    encoding: 'utf8',
+    env: { ...process.env, [CONFIG_DIR_VARIABLE]: folder },
+  })
+  return { status: result.status, stderr: result.stderr.trim() }
+}
+
+test('a flag given twice exits 2 with one line', (t) => {
+  const { status, stderr } = run('-t', '1', '-t', '2')
+  t.is(status, 2)
+  t.is(stderr.split('\n').length, 1)
+  t.regex(stderr, /tempo/v)
+})
+
+test('an unknown flag exits 2 with one line', (t) => {
+  const { status, stderr } = run('--bogus')
+  t.is(status, 2)
+  t.is(stderr.split('\n').length, 1)
+  t.regex(stderr, /--bogus/v)
+})
+
+test('with the flags fine but no terminal, it says so and exits 1', (t) => {
+  const { status, stderr } = run('--tempo', '100')
+  t.is(status, 1)
+  t.regex(stderr, /needs an interactive terminal/v)
+})
