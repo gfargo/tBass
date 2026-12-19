@@ -97,8 +97,8 @@ const cli = readFlags(
     --latency        Output latency in seconds, to line up recorded notes
     --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
-    --sync           Play in time with tPiano, tDrums or tBand running with
-                     --sync in another terminal
+    --sync           Play in time with tPiano, tDrums, tBand or tSynth running
+                     with --sync in another terminal
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
                      Space along to four bars of clicks, and the result is

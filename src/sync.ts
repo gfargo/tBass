@@ -9,7 +9,7 @@ The name tBass goes by among the other apps.
 export const SYNC_APP = 'tbass'
 
 /**
-Join tPiano, tDrums or tBand (`--sync`). Rejects if it can't link.
+Join tPiano, tDrums, tBand or tSynth (`--sync`). Rejects if it can't link.
 */
 export const joinOthers = async (tempo: number): Promise<SyncPort> =>
   joinSync({ app: SYNC_APP, tempo, beatsPerBar: BEATS_PER_BAR })
