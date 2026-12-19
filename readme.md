@@ -246,7 +246,7 @@ tdrums --sync   # in one terminal
 tbass --sync    # in another
 ```
 
-The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `Sync: leading (tdrums)` or `Sync: following tdrums`. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 

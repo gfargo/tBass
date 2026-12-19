@@ -26,6 +26,7 @@ import {
   exportWav,
   wavLengthProblem,
 } from '@gfargo/tsoundkit/wav-export'
+import { syncMessages } from '@gfargo/tsoundkit/sync'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import {
   DEFAULT_UNDO_STEPS,
@@ -351,7 +352,7 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
   try {
     return await joinOthers(bank.tempo)
   } catch {
-    notices.push("Sync: couldn't reach the other apps; playing on its own")
+    notices.push(syncMessages.unreachable('tBass'))
     return undefined
   }
 }
