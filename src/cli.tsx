@@ -10,6 +10,12 @@ import {
   soundHelpText,
   syncHelpText,
 } from '@gfargo/tsoundkit/help-text'
+import {
+  calibrateLatency,
+  calibrationNotes,
+  ClickTrack,
+  clickTrackClock,
+} from '@gfargo/tsoundkit/calibrate'
 import { startApp } from '@gfargo/tsoundkit/start'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
 import {
@@ -49,7 +55,7 @@ import {
   songText,
   type Bank,
 } from './bank.js'
-import { BassEngine, clampTempo } from './engine/engine.js'
+import { BassEngine, CHANNELS, clampTempo } from './engine/engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
@@ -71,6 +77,7 @@ import {
 } from './settings.js'
 import { joinOthers } from './sync.js'
 import App from './ui/app.js'
+import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
 
@@ -101,8 +108,8 @@ const cli = readFlags(
                      with --sync in another terminal
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
-                     Space along to four bars of clicks, and the result is
-                     saved as your latency setting
+                     Space along to four bars of clicks, and Enter saves the
+                     result as your latency setting, Esc skips
     --loops          With export: how many times to play the pattern or
                      song, 1-${MAX_LOOPS} (default 1)
     --song           With export: write the song instead of the pattern
@@ -340,17 +347,37 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
 await applyTheme(settings.theme)
 
 if (cli.flags.calibrate) {
-  const { calibrateLatency } = await import('./ui/calibrate.js')
-  const outcome = await calibrateLatency(defaultSettingsPath(), {
-    prefer: options.output,
-    stream: options.stream,
-    playerBuffer: options.playerBuffer,
+  // The check plays on an output of its own, with only the clicks and no
+  // send to tFx.
+  const track = new ClickTrack(SAMPLE_RATE, { channels: CHANNELS })
+  const outcome = await calibrateLatency({
+    app: 'tBass',
+    goOn: 'plays',
+    color: COLORS.brand,
+    warning: COLORS.accent,
+    file: defaultSettingsPath(),
+    async open() {
+      const { output, problems } = await openOutput(track, {
+        prefer: options.output,
+        stream: options.stream,
+        playerBuffer: options.playerBuffer,
+      })
+      return {
+        clock:
+          output.kind === 'stream' ? clickTrackClock(output, track) : undefined,
+        problems,
+        close() {
+          output.close()
+        },
+      }
+    },
   })
   if (outcome.quit) {
     process.exit(0)
   }
 
   options.latency = outcome.latency ?? options.latency
+  notices.push(...calibrationNotes(outcome, 'tBass').map((text) => ({ text })))
 }
 
 const engine = new BassEngine(
