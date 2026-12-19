@@ -1,4 +1,5 @@
 import test from 'ava'
+import type { fxPart } from '@gfargo/tsoundkit/header'
 import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank, line } from '../bank.js'
@@ -18,6 +19,8 @@ import Grid, {
 } from '../ui/grid.js'
 import Knobs, { knobBar } from '../ui/knobs.js'
 import { makeMachine, sampleFolder, saveToneSet } from './helpers.js'
+
+type HubState = NonNullable<Parameters<typeof fxPart>[0]>
 
 /**
 The frame's text without its colours and styles.
@@ -330,6 +333,54 @@ test('the header says when no player was found', async (t) => {
   app = render(<App machine={machine} />)
   await delay(20)
   t.regex(strip(app.lastFrame()), /sound: no player/v)
+  app.unmount()
+})
+
+test('the header says when the sound is off, or its player failed', async (t) => {
+  const { machine, output } = makeMachine(createBank())
+  output.sound = { off: true }
+  machine.changed()
+  let app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /sound: off/v)
+  app.unmount()
+  output.sound = { failed: true }
+  machine.changed()
+  app = render(<App machine={machine} />)
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /sound: failed/v)
+  app.unmount()
+})
+
+test('the header shows the link to tFx while the app sends to it', async (t) => {
+  const { machine } = makeMachine(createBank())
+  const listeners = new Set<(state: HubState | undefined) => void>()
+  const fxSend = {
+    state: undefined as HubState | undefined,
+    onStateChange(listener: (state: HubState | undefined) => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+  const app = render(<App machine={machine} fxSend={fxSend} />)
+  await delay(20)
+  t.notRegex(strip(app.lastFrame()), /tFx/v)
+  fxSend.state = { type: 'state', strip: 'tbass', look: 'Dub', delay: 0 }
+  for (const listener of listeners) {
+    listener(fxSend.state)
+  }
+
+  await delay(20)
+  t.regex(strip(app.lastFrame()), /→ tFx Dub/v)
+  fxSend.state = undefined
+  for (const listener of listeners) {
+    listener(undefined)
+  }
+
+  await delay(20)
+  t.notRegex(strip(app.lastFrame()), /tFx/v)
   app.unmount()
 })
 

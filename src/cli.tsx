@@ -499,14 +499,17 @@ if (process.stdin.isTTY) {
   process.stdin.setRawMode(true)
 }
 
-const app = render(<App machine={machine} onExport={onExport} />, {
-  alternateScreen: true,
-  exitOnCtrlC: false,
-  kittyKeyboard: KITTY_KEYBOARD,
-  // Rewrite only the lines that changed: while playing, most of the
-  // screen stays as it was from one step to the next.
-  incrementalRendering: true,
-})
+const app = render(
+  <App machine={machine} onExport={onExport} fxSend={output.fxSend} />,
+  {
+    alternateScreen: true,
+    exitOnCtrlC: false,
+    kittyKeyboard: KITTY_KEYBOARD,
+    // Rewrite only the lines that changed: while playing, most of the
+    // screen stays as it was from one step to the next.
+    incrementalRendering: true,
+  }
+)
 
 // Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 // unmounts the app, so Ink puts the terminal back, and the patterns are
