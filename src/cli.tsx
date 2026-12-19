@@ -12,6 +12,7 @@ import {
   setTheme,
   type ThemeSetting,
 } from '@gfargo/tsoundkit/theme'
+import { fileStamp } from '@gfargo/tsoundkit/midi'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
@@ -40,7 +41,6 @@ import {
   patternToMidi,
   patternToWav,
   patternToWavInSlices,
-  timestamp,
 } from './export.js'
 import { FLAGS } from './flags.js'
 import { BassMachine, DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
@@ -270,7 +270,7 @@ if (cli.input[0] === 'export') {
     named === undefined
       ? path.resolve(
           settings.exportFolder ?? process.cwd(),
-          `${song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`}-${timestamp()}.wav`
+          `${song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`}-${fileStamp()}.wav`
         )
       : path.resolve(named)
   if (exportFormat(file) === undefined) {
@@ -439,7 +439,7 @@ const onExport = async (): Promise<string> => {
   const song = machine.songMode
   // Two presses in the same second get their own files.
   const base = freeExportBase(
-    `${song ? 'tbass-song' : `tbass-pattern-${current.current + 1}`}-${timestamp()}`,
+    `${song ? 'tbass-song' : `tbass-pattern-${current.current + 1}`}-${fileStamp()}`,
     ['wav', 'mid'],
     (file) => fs.existsSync(path.resolve(exportFolder, file))
   )

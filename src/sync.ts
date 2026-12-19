@@ -2,6 +2,7 @@ import {
   barSeconds,
   joinSync,
   nextBarAt,
+  syncStatus,
   type SyncChange,
   type SyncLink,
 } from '@gfargo/tsoundkit/sync'
@@ -81,8 +82,7 @@ export class BassSync {
   }
 
   status(room: number): string {
-    const choices = syncStatus(this.link, this.inTime)
-    return choices.find((text) => text.length <= room) ?? choices.at(-1)!
+    return syncStatus(this.link, { inTime: this.inTime, room })
   }
 
   close(): void {
@@ -138,46 +138,6 @@ export class BassSync {
     this.apps = [...this.link.apps]
     this.machine.changed()
   }
-}
-
-/**
-The other apps: every one linked but this one.
-*/
-const others = (apps: readonly string[]): string[] => {
-  const rest = [...apps]
-  const self = rest.indexOf(SYNC_APP)
-  if (self !== -1) {
-    rest.splice(self, 1)
-  }
-
-  return rest
-}
-
-/**
-The sync status, longest first, to pick what fits. It reads as in tPiano
-and tDrums.
-*/
-export const syncStatus = (
-  link: Pick<SyncPort, 'role' | 'apps'>,
-  inTime = true
-): string[] => {
-  if (!inTime) {
-    return ['Sync: out of time', 'Sync: off']
-  }
-
-  if (link.role === 'leader') {
-    const rest = others(link.apps)
-    const longest =
-      rest.length === 0
-        ? 'Sync: leading, no other apps yet'
-        : `Sync: leading (${rest.join(', ')})`
-    return [longest, 'Sync: leading', 'Sync: lead']
-  }
-
-  const leader = link.apps[0]
-  return leader === undefined
-    ? ['Sync: following', 'Sync: follow']
-    : [`Sync: following ${leader}`, 'Sync: following', 'Sync: follow']
 }
 
 /**
