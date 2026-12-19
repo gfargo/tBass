@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.1](https://github.com/gfargo/tBass/compare/v0.15.0...v0.15.1) (2026-12-19)
+
+
+### 🐞 Bug Fixes
+
+* move to tSoundKit 0.30.1, which keeps SoX fed so it never runs dry ([#81](https://github.com/gfargo/tBass/issues/81)) ([2b45eb8](https://github.com/gfargo/tBass/commit/2b45eb8121f3987ba7ed38b5ebe99b8aa7d55bf7))
+
 ## [0.15.0](https://github.com/gfargo/tBass/compare/v0.14.0...v0.15.0) (2026-12-19)
 
 
