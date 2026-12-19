@@ -27,7 +27,7 @@
     "lint:fix": "prettier --write . && xo --fix",
     "pretest": "yarn build",
     "test": "ava",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "tsoundkit-shots"
   },
   "files": [
     "dist",
@@ -48,7 +48,7 @@
     "music"
   ],
   "dependencies": {
-    "@gfargo/tsoundkit": "^0.23.1",
+    "@gfargo/tsoundkit": "^0.24.0",
     "ink": "^8.0.0",
     "meow": "^14.1.0",
     "react": "^19.3.0"

@@ -184,22 +184,44 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 {
   "output": "sox",
   "latency": 0.062,
+  "playerBuffer": 2,
   "exportFolder": "~/Music",
-  "theme": "light"
+  "theme": "light",
+  "keys": { "record": "Ctrl+R", "playStop": ["Space", "k"] }
 }
 ```
 
-| Key            | Same as      | Value                                                                                                                         |
-| -------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
-| `output`       | `--output`   | A player name, or `none`                                                                                                      |
-| `stream`       | `--stream`   | A command that plays raw audio from stdin                                                                                     |
-| `latency`      | `--latency`  | Output latency in seconds (`--calibrate` measures and saves it)                                                               |
-| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                  |
-| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                           |
-| `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there) |
-| `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                    |
+| Key            | Same as      | Value                                                                                                                                                                                                         |
+| -------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `output`       | `--output`   | A player name, or `none`                                                                                                                                                                                      |
+| `stream`       | `--stream`   | A command that plays raw audio from stdin                                                                                                                                                                     |
+| `latency`      | `--latency`  | Output latency in seconds (`--calibrate` measures and saves it)                                                                                                                                               |
+| `playerBuffer` |              | Makes the sound player's buffer 1 to 4 times its own size (default 1): `2` doubles it, and the delay it adds, for fewer dropouts on a slow or busy machine. ffplay has no buffer to set, so it stays as it is |
+| `keys`         |              | Moves shared actions to other keys, see [Moving the keys](#moving-the-keys)                                                                                                                                   |
+| `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                                                                                                  |
+| `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                                                                                                           |
+| `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there)                                                                                 |
+| `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                                                                                                    |
 
-Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream` and `latency` keys from their own folders.
+Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream`, `latency`, `playerBuffer` and `keys` keys from their own folders. A mistake in the file is shown as a notice when tBass starts, and the setting keeps its default.
+
+#### Moving the keys
+
+`keys` maps an action's name to a key, or to a list of keys, written as the help writes them: `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow (`Up` or `↑`), or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front.
+
+```json
+{ "keys": { "record": "Ctrl+R", "playStop": ["Space", "k"], "help": "Ctrl+H" } }
+```
+
+These actions can be moved: `record`, `playStop`, `takeBackNote` (`Backspace`), `bringBack` (`Ctrl+Y`), `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `exportMidi`, `sampleSets`, `help` and `silence` (`Esc`). The footer, the help and the messages show the keys you chose. What can't be moved:
+
+- `quit` stays on `Ctrl+C` and `suspend` on `Ctrl+Z`, and no other action can take them.
+- tBass's own keys, the notes, knobs, pattern, song and step keys among them, stay where they are, and a shared action can't be moved onto one: `"record": "z"` is turned down because `z` plays a note, and `r` is a knob.
+- `F1` to `F12`, `Home`, `End` and `Insert` can't be told apart by the terminal library tBass reads keys through, and `PgUp` and `PgDn` turn the help's pages.
+- A key another action already has is turned down, unless you move that action too (two can swap).
+- tBass has no layers or grid, so `takeBackLayer`, `quantize` and `snapLoop` don't exist here.
+
+A key that can't be used is a notice when tBass starts, naming both actions, and the action keeps its own key. `tbass --help` lists the keys as they are unless moved.
 
 ### Exporting
 
@@ -285,7 +307,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/samples.ts` loads sample sets for the voice to play, and says how loud the picker plays them. The picker itself is tSoundKit's.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
 - Key press and release, the shared key map, settings, sync, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
-- `scripts/screenshots.mjs` retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one.
+- `scripts/scenes.mjs` lists the screenshots: `yarn screenshots` (tSoundKit's `tsoundkit-shots`) retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one, and `yarn screenshots --help` says how scenes are written.
 
 ## Releasing
 

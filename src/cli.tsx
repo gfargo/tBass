@@ -14,7 +14,8 @@ import {
 } from '@gfargo/tsoundkit/theme'
 import { fileStamp } from '@gfargo/tsoundkit/midi'
 import { commandProblem } from '@gfargo/tsoundkit/players'
-import { latencyProblem, rangeCheck } from '@gfargo/tsoundkit/settings'
+import { latencyProblem } from '@gfargo/tsoundkit/settings'
+import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { cellWidth, shortPath } from '@gfargo/tsoundkit/text'
 import {
@@ -22,6 +23,11 @@ import {
   MAX_UNDO_STEPS,
   undoBudgetProblem,
 } from '@gfargo/tsoundkit/undo'
+import {
+  checkTerminal,
+  readFlags,
+  wholeNumberProblem,
+} from '@gfargo/tsoundkit/cli'
 import meow from 'meow'
 import React from 'react'
 import {
@@ -42,7 +48,7 @@ import {
   patternToWav,
   patternToWavInSlices,
 } from './export.js'
-import { FLAGS } from './flags.js'
+import { FLAGS, LAUNCH } from './flags.js'
 import { BassMachine, DEFAULT_COUNT_IN, MAX_COUNT_IN } from './machine.js'
 import { openOutput, outputNameProblem, SAMPLE_RATE } from './output.js'
 import { sourceForSound, type SampleSource } from './samples.js'
@@ -54,11 +60,14 @@ import {
 } from './settings.js'
 import { joinOthers, type SyncPort } from './sync.js'
 import App from './ui/app.js'
-import { HELP_SECTIONS } from './ui/help.js'
+import { helpSections } from './ui/help.js'
+import { APP_KEYS, KEYS } from './ui/keys.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
-const cli = meow(
-  `
+const cli = readFlags(
+  () =>
+    meow(
+      `
   Usage
     $ tbass                    Play
     $ tbass export [file]      Write the current pattern to a .wav or .mid file;
@@ -110,6 +119,9 @@ const cli = meow(
     as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
     where the export key and tbass export (with no file named) save.
     "theme" is auto (read the terminal's background), dark or light.
+    "playerBuffer" (1-4) makes the player's buffer bigger for fewer
+    dropouts, and "keys" moves the shared keys, e.g. {"keys": {"record":
+    "Ctrl+R"}}; the keys below are the ones in use when "keys" is unset.
     Flags typed on the command line win.
 
   Playing together
@@ -128,36 +140,27 @@ const cli = meow(
     it; the "theme" setting (dark or light) chooses instead. Set NO_COLOR
     to draw without colors. The playing step then shows in reverse video
     and the cursor is underlined.
-${HELP_SECTIONS.map(
-  ([title, keys]) =>
-    `\n  Keys: ${title.toLowerCase()}\n${keys
-      .map(([key, what]) => `    ${key.padEnd(17)}${what}`)
-      .join('\n')}`
-).join('\n')}
+${helpSections()
+  .map(
+    ([title, keys]) =>
+      `\n  Keys: ${title.toLowerCase()}\n${keys
+        .map(([key, what]) => `    ${key.padEnd(17)}${what}`)
+        .join('\n')}`
+  )
+  .join('\n')}
 `,
-  {
-    importMeta: import.meta,
-    flags: FLAGS,
-  }
+      {
+        importMeta: import.meta,
+        flags: FLAGS,
+      }
+    ),
+  LAUNCH
 )
 /* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
 
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)
-}
-
-const wholeNumberProblem = (
-  name: string,
-  value: number | undefined,
-  low: number,
-  high: number
-): string | undefined => {
-  const reason =
-    value === undefined
-      ? undefined
-      : rangeCheck(low, high, { wholeNumber: true })(value)
-  return reason === undefined ? undefined : `--${name} ${reason}`
 }
 
 const flagProblem =
@@ -198,7 +201,16 @@ if (cli.flags.pattern !== undefined) {
   bank = { ...bank, current: cli.flags.pattern - 1 }
 }
 
-const notices: string[] = [...settingsProblems]
+// The keys setting moves the shared actions, so the footers, the help and
+// the key matching all follow it.
+const notices: string[] = [
+  ...settingsProblems,
+  ...applyKeysSetting(KEYS, settings.keys, {
+    own: APP_KEYS,
+    app: 'tBass',
+    source: defaultSettingsPath(),
+  }),
+]
 if (loaded.problem !== undefined) {
   notices.push(loaded.problem)
 }
@@ -311,6 +323,10 @@ if (cli.input[0] === 'export') {
   )
 }
 
+// Checked after the flags, so a mistyped flag in a script is named as such
+// rather than as a missing terminal.
+checkTerminal(LAUNCH)
+
 /**
 Join tPiano, tDrums and tBand (`--sync`). Without them, play on its own.
 */
@@ -338,6 +354,7 @@ if (cli.flags.calibrate) {
   const outcome = await calibrateLatency(defaultSettingsPath(), {
     prefer: options.output,
     streamCommand: options.stream,
+    playerBuffer: options.playerBuffer,
   })
   if (outcome.quit) {
     process.exit(0)
@@ -365,6 +382,7 @@ const [{ output, problems }, link] = await Promise.all([
     prefer: options.output,
     streamCommand: options.stream,
     latency: options.latency,
+    playerBuffer: options.playerBuffer,
   }),
   joinSync(),
 ])

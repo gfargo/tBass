@@ -8,6 +8,7 @@ import {
   unclearedMessage,
   UndoHistory,
 } from '@gfargo/tsoundkit/undo'
+import { keyLabel } from './ui/keys.js'
 import { PATTERN_SLOTS, SONG_LENGTH, songText, type Bank } from './bank.js'
 import {
   type BassEngine,
@@ -862,7 +863,9 @@ export class BassMachine {
   What to say once `what` is cleared: how to take it back, when it can be.
   */
   private clearedText(what: string): string {
-    return this.history.budget > 0 ? clearedMessage(what) : `Cleared ${what}`
+    return this.history.budget > 0
+      ? clearedMessage(what, { takeBack: keyLabel('takeBackNote') })
+      : `Cleared ${what}`
   }
 
   /**
@@ -885,7 +888,9 @@ export class BassMachine {
   */
   toggleStepEntry(): void {
     if (this.playing) {
-      this.say('Step entry works while stopped: Space stops the line')
+      this.say(
+        `Step entry works while stopped: ${keyLabel('playStop')} stops the line`
+      )
       return
     }
 
@@ -945,7 +950,7 @@ export class BassMachine {
     this.writeNote(index, note, accent, this.pattern.steps[index]!.slide)
     this.cursorValue = (index + 1) % this.pattern.length
     this.say(
-      `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, Backspace takes back`
+      `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, ${keyLabel('takeBackNote')} takes back`
     )
   }
 
@@ -975,7 +980,7 @@ export class BassMachine {
     const what = this.swap(last)
     this.say(
       'cleared' in last && last.cleared !== undefined
-        ? unclearedMessage(last.cleared)
+        ? unclearedMessage(last.cleared, { bringBack: keyLabel('bringBack') })
         : `Took back ${what}`
     )
   }
@@ -1403,7 +1408,9 @@ export class BassMachine {
   `--undo 0` keeps no history.
   */
   private get takeBackHint(): string {
-    return this.history.budget > 0 ? ', Backspace takes back' : ''
+    return this.history.budget > 0
+      ? `, ${keyLabel('takeBackNote')} takes back`
+      : ''
   }
 
   /**

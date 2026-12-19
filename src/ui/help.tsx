@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import type { InputMode } from '@gfargo/tsoundkit/key-tracker'
 import type { KeyMap } from '@gfargo/tsoundkit/keymap'
 import {
@@ -18,10 +18,11 @@ const shared = (action: keyof KeyMap): readonly [string, string] => [
 /**
 Every key, grouped. The keys tBass shares with tPiano, tDrums and tBand
 come from the shared key map (keys.ts). The `--help` text lists them too.
+A function, so the keys are the ones the keys setting has put there.
 */
-export const HELP_SECTIONS: ReadonlyArray<
+export const helpSections = (): ReadonlyArray<
   readonly [string, ReadonlyArray<readonly [string, string]>]
-> = [
+> => [
   [
     'Play',
     [
@@ -128,7 +129,7 @@ export const helpLayout = ({
   syncText,
   problems,
 }: HelpProps): HelpLayout =>
-  layoutHelp(HELP_SECTIONS, {
+  layoutHelp(helpSections(), {
     width,
     height,
     notes: [...helpNotes(syncText, problems), KEY_RELEASE_TEXT[mode]],
@@ -141,9 +142,10 @@ behind the help never act.
 */
 export default function Help(props: HelpProps & { readonly page?: number }) {
   const { width, height, mode, syncText, page = 0, problems } = props
+  const sections = useMemo(() => helpSections(), [])
   return (
     <HelpScreen
-      sections={HELP_SECTIONS}
+      sections={sections}
       width={width}
       height={height}
       keyColor={COLORS.brand}

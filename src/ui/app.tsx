@@ -34,7 +34,7 @@ import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { BassMachine, MachineState } from '../machine.js'
 import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
-import { SONG_KEYS } from './keys.js'
+import { KEYS, keyLabel, SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
 import Help, { helpLayout } from './help.js'
 import Knobs from './knobs.js'
@@ -333,14 +333,16 @@ export const helpFooter = (
   inner: number
 ): string => {
   if (helpPages !== undefined) {
-    return helpFooterText(helpPages, inner)
+    return helpFooterText(helpPages, inner, KEYS)
   }
 
+  const play = `${keyLabel('playStop')} play  ${keyLabel('record')} rec`
+  const help = `${keyLabel('help')} help`
   return fitFirst(
     [
-      'ZSXDC… notes  ←→↑↓ edit  . step  Space play  Enter rec  ? help',
-      'Space play  Enter rec  ←→↑↓ edit  ? help',
-      'Space play  Enter rec  ? help',
+      `ZSXDC… notes  ←→↑↓ edit  . step  ${play}  ${help}`,
+      `${play}  ←→↑↓ edit  ${help}`,
+      `${play}  ${help}`,
     ],
     inner
   )
@@ -518,15 +520,17 @@ const samplePlays = (state: MachineState, note: number): boolean => {
 The keys line while the sample set picker is open, shorter in a narrow
 window. Exported for tests.
 */
-export const pickerFooter = (inner: number): string =>
-  fitFirst(
+export const pickerFooter = (inner: number): string => {
+  const close = `${keyLabel('silence')} close`
+  return fitFirst(
     [
-      '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close  ZSXDC… play',
-      '↑↓ hear a set  Tab pitched/keys  Enter load  Esc close',
-      '↑↓ hear  Enter load  Esc close',
+      `↑↓ hear a set  Tab pitched/keys  Enter load  ${close}  ZSXDC… play`,
+      `↑↓ hear a set  Tab pitched/keys  Enter load  ${close}`,
+      `↑↓ hear  Enter load  ${close}`,
     ],
     inner
   )
+}
 
 type View = 'main' | 'help' | 'picker' | 'step entry'
 
@@ -541,14 +545,16 @@ const viewFor = (help: boolean, picker: boolean, stepEntry: boolean): View =>
 The keys line in step entry, in as much room as there is. Exported for
 tests.
 */
-export const stepEntryFooter = (inner: number): string =>
-  fitFirst(
+export const stepEntryFooter = (inner: number): string => {
+  const help = `${keyLabel('help')} help`
+  return fitFirst(
     [
-      "ZSXDC… write a step  ← → move  Backspace take back  ' done  ? help",
-      "ZSXDC… write  ' done  ? help",
+      `ZSXDC… write a step  ← → move  ${keyLabel('takeBackNote')} take back  ' done  ${help}`,
+      `ZSXDC… write  ' done  ${help}`,
     ],
     inner
   )
+}
 
 /**
 The keys line for what's open: the help's, the picker's, step entry's or
@@ -572,14 +578,16 @@ const footerFor = (view: View, inner: number, helpPages: number): string => {
 What the grid says under an empty pattern, shorter in a narrow window.
 Exported for tests.
 */
-export const emptyText = (inner: number): string =>
-  fitFirst(
+export const emptyText = (inner: number): string => {
+  const record = keyLabel('record')
+  return fitFirst(
     [
-      "Empty pattern: press ' and type notes with Z–M, or Enter to record.",
-      "Press ' and type notes, or Enter to record.",
+      `Empty pattern: press ' and type notes with Z–M, or ${record} to record.`,
+      `Press ' and type notes, or ${record} to record.`,
     ],
     inner
   )
+}
 
 /**
 What the step under the cursor holds, in words, and whether the sample
