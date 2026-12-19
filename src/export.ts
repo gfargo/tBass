@@ -324,20 +324,3 @@ export const patternToWavInSlices = async (
     await pause()
   }
 }
-
-/**
-A file name that's free: `base` for each of `extensions`, else `base-2`
-and so on.
-*/
-export const freeExportBase = (
-  base: string,
-  extensions: readonly string[],
-  exists: (file: string) => boolean
-): string => {
-  for (let count = 1; ; count++) {
-    const name = count === 1 ? base : `${base}-${count}`
-    if (extensions.every((extension) => !exists(`${name}.${extension}`))) {
-      return name
-    }
-  }
-}

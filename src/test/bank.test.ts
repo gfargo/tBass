@@ -63,14 +63,20 @@ test('a missing file is a new bank', (t) => {
   t.is(loaded.problem, undefined)
 })
 
-test('a file that cannot be read is kept as a .bak copy', (t) => {
+test('a file that cannot be read is copied aside', (t) => {
   const file = path.join(folder(), 'patterns.json')
   fs.writeFileSync(file, '{ not json')
   const loaded = loadBank(file)
   t.true(loaded.isNew)
-  t.regex(loaded.problem ?? '', /patterns\.json\.bak/v)
-  t.is(fs.readFileSync(`${file}.bak`, 'utf8'), '{ not json')
-  t.not(loaded.keepFile, true)
+  t.regex(loaded.problem ?? '', /patterns\.broken-\d{8}-\d{6}\.json/v)
+  t.is(fs.readFileSync(loaded.backup!, 'utf8'), '{ not json')
+  t.false(loaded.keep)
+})
+
+test('a file that is there but cannot be read is never saved over', (t) => {
+  const file = path.join(folder(), 'patterns.json')
+  fs.mkdirSync(file)
+  t.true(loadBank(file).keep)
 })
 
 test('the song is saved with the patterns, and odd entries are dropped', (t) => {

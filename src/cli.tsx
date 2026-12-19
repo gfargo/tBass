@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { render } from 'ink'
-import { Autosaver } from '@gfargo/tsoundkit/autosave'
+import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import { FxSend } from '@gfargo/tsoundkit/fx-link'
 import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
 import { runUntilExit } from '@gfargo/tsoundkit/terminal'
@@ -12,12 +12,16 @@ import {
   setTheme,
   type ThemeSetting,
 } from '@gfargo/tsoundkit/theme'
-import { fileStamp } from '@gfargo/tsoundkit/midi'
+import {
+  exportTarget,
+  newExport,
+  savedText,
+  type ExportTarget,
+} from '@gfargo/tsoundkit/export-file'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem } from '@gfargo/tsoundkit/settings'
 import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
-import { cellWidth, shortPath } from '@gfargo/tsoundkit/text'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -42,7 +46,6 @@ import { BassEngine, CHANNELS, clampTempo } from './engine/engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
-  freeExportBase,
   MAX_LOOPS,
   patternToMidi,
   patternToWav,
@@ -277,31 +280,30 @@ if (cli.input[0] === 'export') {
 
   // With no file named, the export goes in the exportFolder setting, as the 9
   // key does; a path typed here is taken from the folder you're in.
-  const named = cli.input[1]
-  const file =
-    named === undefined
-      ? path.resolve(
-          settings.exportFolder ?? process.cwd(),
-          `${song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`}-${fileStamp()}.wav`
-        )
-      : path.resolve(named)
+  const target = exportTarget({
+    named: cli.input[1],
+    force: cli.flags.force,
+    folder: settings.exportFolder,
+    name: song ? 'tbass-song' : `tbass-pattern-${bank.current + 1}`,
+  })
+  if ('problem' in target) {
+    fail(target.problem)
+  }
+
+  const { file, named, replace } = target as ExportTarget
   if (exportFormat(file) === undefined) {
     fail(
       `Can't export to ${path.basename(file)}: tBass writes .wav or .mid files.`
     )
   }
 
-  if (!cli.flags.force && fs.existsSync(file)) {
-    fail(`${file} already exists. Add --force to replace it.`)
-  }
-
   try {
-    if (named === undefined) {
+    if (!named) {
       // The exportFolder setting may name a folder that isn't there yet.
       fs.mkdirSync(path.dirname(file), { recursive: true })
     }
 
-    const problem = writeExport(file, bank, { replace: cli.flags.force, song })
+    const problem = writeExport(file, bank, { replace, song })
     if (problem !== undefined) {
       console.error(problem)
     }
@@ -397,17 +399,15 @@ if (output.kind !== 'stream' && problems.length > 0) {
 let latestBank = bank
 const saveProblem = (error: Error) =>
   `Couldn't save patterns to ${bankFile}: ${error.message}`
-// Replaced once the machine exists, to show the problem on screen.
-let showSaveProblem = (_message: string): void => undefined
 // Saves a moment after a change, and on quit. A file that couldn't be read
-// or copied aside is left alone.
+// or copied aside is left alone. A failed save shows until one works.
 const saver = new Autosaver({
   file: bankFile,
-  content: () => (loaded.keepFile ? undefined : serializeBank(latestBank)),
+  content: () => (loaded.keep ? undefined : serializeBank(latestBank)),
   saved: loaded.isNew ? undefined : serializeBank(bank),
-  onError(error) {
-    showSaveProblem(saveProblem(error))
-  },
+  ...saveProblems(() => machine.messages, {
+    text: saveProblem,
+  }),
 })
 
 const machine = new BassMachine({
@@ -434,19 +434,11 @@ output.onNotice = (message) => {
   machine.say(message)
 }
 
-showSaveProblem = (message) => {
-  machine.problem(message, 'save')
-}
-
 // What went wrong as tBass started, each on its own until Esc; the help
 // lists them all.
 for (const [index, problem] of notices.entries()) {
   machine.problem(problem, `start ${index}`)
 }
-
-// Where the export key saves: the exportFolder setting, or the folder tBass
-// started in.
-const exportFolder = settings.exportFolder ?? process.cwd()
 
 /**
 The export key: the current pattern once through, as WAV and MIDI, or in
@@ -455,14 +447,12 @@ song mode the song.
 const onExport = async (): Promise<string> => {
   const current = machine.bank
   const song = machine.songMode
-  // Two presses in the same second get their own files.
-  const base = freeExportBase(
-    `${song ? 'tbass-song' : `tbass-pattern-${current.current + 1}`}-${fileStamp()}`,
-    ['wav', 'mid'],
-    (file) => fs.existsSync(path.resolve(exportFolder, file))
-  )
-  // The exportFolder setting may name a folder that isn't there yet.
-  await fs.promises.mkdir(exportFolder, { recursive: true })
+  // The exportFolder setting, or the folder tBass started in; two presses in
+  // the same second get their own files.
+  const target = await newExport({
+    folder: settings.exportFolder,
+    name: song ? 'tbass-song' : `tbass-pattern-${current.current + 1}`,
+  })
   // The set playing now, when the export plays one: already loaded and its
   // notes made, so the line doesn't stall for it.
   const sampled = machine.exportSource(current.sound, EXPORT_RATE)
@@ -473,18 +463,9 @@ const onExport = async (): Promise<string> => {
     chain: song ? current.song : undefined,
     source: sampled.source,
   })
-  await fs.promises.writeFile(path.resolve(exportFolder, `${base}.wav`), wav, {
-    flag: 'wx',
-  })
-  writeExport(path.resolve(exportFolder, `${base}.mid`), current, {
-    loops: 1,
-    song,
-  })
-  // The folder, cut in the middle where it has to be, so the message line
-  // keeps both its start and its name.
-  const before = `Saved ${base}.wav and .mid in `
-  const room = (process.stdout.columns ?? 80) - 2 - cellWidth(before)
-  const saved = `${before}${shortPath(exportFolder, Math.max(12, room))}`
+  await fs.promises.writeFile(target.file('.wav'), wav, { flag: 'wx' })
+  writeExport(target.file('.mid'), current, { loops: 1, song })
+  const saved = savedText(target)
   return problem === undefined ? saved : `${saved}. ${problem}.`
 }
 

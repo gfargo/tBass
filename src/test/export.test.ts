@@ -7,7 +7,6 @@ import {
   EXPORT_RATE,
   exportOrder,
   exportFormat,
-  freeExportBase,
   midiNotes,
   patternToMidi,
   patternToWav,
@@ -36,10 +35,6 @@ test('export names: .wav and .mid only', (t) => {
   t.is(exportFormat('a.MID'), 'mid')
   t.is(exportFormat('a.midi'), 'mid')
   t.is(exportFormat('a.mp3'), undefined)
-  t.is(
-    freeExportBase('x', ['wav', 'mid'], (file) => file === 'x.mid'),
-    'x-2'
-  )
 })
 
 test('the MIDI holds each note, accents louder and slides overlapping', (t) => {
