@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/gfargo/tBass/compare/v0.10.1...v0.11.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* key rebinding, playerBuffer and shared flags (tSoundKit 0.24) ([#72](https://github.com/gfargo/tBass/issues/72)) ([acfa092](https://github.com/gfargo/tBass/commit/acfa092d174167c0e918e4fd3d2c605a7e2089e5))
+
+
+### 📦 Code Refactoring
+
+* use tSoundKit's fileStamp, syncStatus, blep, fastTanh, NOTE_NAMES and decodeMidi ([#70](https://github.com/gfargo/tBass/issues/70)) ([2db6234](https://github.com/gfargo/tBass/commit/2db62348b3710909499ba17f1408254856b2ff71))
+
 ## [0.10.1](https://github.com/gfargo/tBass/compare/v0.10.0...v0.10.1) (2026-12-18)
 
 
