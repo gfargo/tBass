@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/gfargo/tBass/compare/v0.11.0...v0.12.0) (2026-12-19)
+
+
+### 🌟 New Features
+
+* move to tSoundKit 0.25 (safe saved files, WAV export in slices, sync wording) ([#73](https://github.com/gfargo/tBass/issues/73)) ([b997942](https://github.com/gfargo/tBass/commit/b99794262ebfa090e6a540e3b7330fe0427cbbbe))
+
 ## [0.11.0](https://github.com/gfargo/tBass/compare/v0.10.1...v0.11.0) (2026-12-19)
 
 
