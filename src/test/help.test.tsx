@@ -2,10 +2,11 @@ import type { EventEmitter } from 'node:events'
 import test from 'ava'
 import { render } from 'ink-testing-library'
 import React from 'react'
-import { helpFooterText, wrapText } from '@gfargo/tsoundkit/ink'
+import { appHelp } from '@gfargo/tsoundkit/app-help'
+import { HelpScreen, helpFooterText, wrapText } from '@gfargo/tsoundkit/ink'
 import { createBank } from '../bank.js'
 import App, { MIN_COLUMNS, MIN_ROWS } from '../ui/app.js'
-import Help, { HELP_NOTES, helpSections, helpLayout } from '../ui/help.js'
+import { HELP, HELP_NOTES, helpSections } from '../ui/help.js'
 import { makeMachine } from './helpers.js'
 
 const delay = async (ms: number) =>
@@ -26,6 +27,20 @@ const resize = (stdout: EventEmitter, columns: number, rows: number) => {
   stdout.emit('resize')
 }
 
+/**
+The help on its first page, as tBass shows it.
+*/
+function Help({ width, height }: { width: number; height: number }) {
+  const help = appHelp({
+    ...HELP,
+    sections: helpSections(),
+    width,
+    height,
+    keyRelease: 'estimated',
+  })
+  return <HelpScreen {...help.screen(0)} />
+}
+
 const pagesIn = (frame: string): number =>
   Number(/\b\d+\/(?<pages>\d+)\b/v.exec(frame)?.groups?.['pages'] ?? 1)
 
@@ -34,7 +49,7 @@ test('the help names Ctrl+Y beside Backspace', (t) => {
   const backspace = keys.indexOf('Backspace')
   t.not(backspace, -1)
   t.is(keys[backspace + 1], 'Ctrl+Y')
-  const help = render(<Help width={100} height={30} mode="estimated" />)
+  const help = render(<Help width={100} height={30} />)
   t.regex(help.lastFrame() ?? '', /Ctrl\+Y\s+bring back what was taken back/v)
   help.unmount()
 })
@@ -86,7 +101,7 @@ test('↑ ↓ and Page Up / Page Down turn the pages, and act on nothing behind 
 })
 
 test('the notes show on the last page only', (t) => {
-  const help = render(<Help width={44} height={14} mode="estimated" />)
+  const help = render(<Help width={44} height={14} />)
   t.false((help.lastFrame() ?? '').includes(HELP_NOTES[1]!.slice(0, 20)))
   help.unmount()
 })
@@ -123,11 +138,13 @@ for (const [columns, rows] of [
 
     // Labels may wrap, and so may keys wider than their column (in
     // tSoundKit's way); every key shows on some page.
-    const { keyWidth } = helpLayout({
+    const { keyWidth } = appHelp({
+      ...HELP,
+      sections: helpSections(),
       width: columns - 2,
       height: rows - 3,
-      mode: 'estimated',
-    })
+      keyRelease: 'estimated',
+    }).layout
     for (const [, keys] of helpSections()) {
       for (const [key] of keys) {
         for (const part of wrapText(key, keyWidth)) {

@@ -38,8 +38,8 @@ test('the header leaves whole parts out to fit, never a word cut short', (t) => 
     headerText(fitParts(parts, 44)),
     `tBass  ▶ playing  120 BPM  ● REC  ${swing}`
   )
-  // The name, play state, tempo and REC always stay.
-  t.is(headerText(fitParts(parts, 10)), 'tBass  ▶ playing  120 BPM  ● REC')
+  // The name, play state, tempo and REC always stay, playing as "▶".
+  t.is(headerText(fitParts(parts, 10)), 'tBass  ▶  120 BPM  ● REC')
   machine.dispose()
 })
 

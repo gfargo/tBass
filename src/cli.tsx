@@ -2,15 +2,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
-import { render } from 'ink'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
-import { KITTY_KEYBOARD } from '@gfargo/tsoundkit/keys'
-import { runUntilExit } from '@gfargo/tsoundkit/terminal'
 import {
-  detectTheme,
-  setTheme,
-  type ThemeSetting,
-} from '@gfargo/tsoundkit/theme'
+  keyReleaseHelpText,
+  keysHelpText,
+  settingsHelpText,
+  soundHelpText,
+  syncHelpText,
+} from '@gfargo/tsoundkit/help-text'
+import { startApp } from '@gfargo/tsoundkit/start'
+import { applyTheme } from '@gfargo/tsoundkit/theme'
 import {
   exportTarget,
   newExport,
@@ -112,52 +113,29 @@ const cli = readFlags(
     ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
     , accents it and ; slides it into the next note. Space plays the line.
 
-  Sound
-    tBass makes its own audio and streams it to a player on your PATH:
-    pacat or aplay on Linux, SoX (play) or ffplay anywhere. Install SoX
-    for the best sound: brew install sox, apt install sox, or
-    winget install sox.
+${soundHelpText('tBass')}
 
   Sample sets
     \` picks a sample set cut in tSampler for the bass to play, through
     its filter: sets are read from ${slicesDirectory()}
     (TSOUNDKIT_SLICES_DIR moves it). The set is saved with your sound.
 
-  Settings
-    Defaults for --output, --stream, --latency, --undo and --count-in
-    can be kept in ${defaultSettingsPath()}
-    as JSON, e.g. {"output": "sox", "latency": 0.06}. "exportFolder" sets
-    where the export key and tbass export (with no file named) save.
-    "theme" is auto (read the terminal's background), dark or light.
-    "playerBuffer" (1-4) makes the player's buffer bigger for fewer
-    dropouts, and "keys" moves the shared keys, e.g. {"keys": {"record":
-    "Ctrl+R"}}; the keys below are the ones in use when "keys" is unset.
-    Flags typed on the command line win.
+${settingsHelpText({
+  file: defaultSettingsPath(),
+  flags: ['output', 'stream', 'latency', 'undo', 'count-in'],
+  more: '"exportFolder" sets where the export key and tbass export (with no file named) save.',
+})}
 
-  Playing together
-    Start tBass, tDrums, tPiano or tBand with --sync in separate terminals.
-    The first one leads and the others follow its beat; play starts on the
-    next bar, and a tempo change in any of them reaches all of them.
+${syncHelpText('tBass')}
 
-  Holding notes
-    A note sounds for as long as you hold its key in a terminal that reports
-    key releases (kitty keyboard protocol): kitty, Ghostty, WezTerm, iTerm2,
-    Alacritty, foot, Windows Terminal 1.25+ or VS Code. Elsewhere releases
-    are estimated.
+${keyReleaseHelpText('Holding notes', 'A note sounds for as long as you hold its key in')}
 
   Colors
     tBass reads the terminal's background and picks colours that read on
     it; the "theme" setting (dark or light) chooses instead. Set NO_COLOR
     to draw without colors. The playing step then shows in reverse video
     and the cursor is underlined.
-${helpSections()
-  .map(
-    ([title, keys]) =>
-      `\n  Keys: ${title.toLowerCase()}\n${keys
-        .map(([key, what]) => `    ${key.padEnd(17)}${what}`)
-        .join('\n')}`
-  )
-  .join('\n')}
+${keysHelpText(helpSections())}
 `,
       {
         importMeta: import.meta,
@@ -359,9 +337,7 @@ const joinSync = async (): Promise<SyncPort | undefined> => {
 
 // The colours: the theme setting, or else the terminal's background, asked
 // before Ink takes the terminal.
-setTheme(
-  await detectTheme({ setting: settings.theme as ThemeSetting | undefined })
-)
+await applyTheme(settings.theme)
 
 if (cli.flags.calibrate) {
   const { calibrateLatency } = await import('./ui/calibrate.js')
@@ -492,42 +468,26 @@ const onExport = async (): Promise<string> => {
   return problem === undefined ? saved : `${saved}. ${problem}.`
 }
 
-// Ink asks the terminal about key-release support as soon as it starts,
-// before its input hook switches the terminal to raw mode. Switching early
-// keeps the terminal's answer from being echoed onto the screen.
-if (process.stdin.isTTY) {
-  process.stdin.setRawMode(true)
-}
-
-const app = render(
-  <App machine={machine} fxSend={output.fxSend} onExport={onExport} />,
-  {
-    alternateScreen: true,
-    exitOnCtrlC: false,
-    kittyKeyboard: KITTY_KEYBOARD,
-    // Rewrite only the lines that changed: while playing, most of the
-    // screen stays as it was from one step to the next.
-    incrementalRendering: true,
-  }
-)
-
 // Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 // unmounts the app, so Ink puts the terminal back, and the patterns are
 // saved before the process ends, with 128 plus the signal's number.
-await runUntilExit(app, () => {
-  machine.dispose()
-  output.close()
-  saver.close()
-  const { problem } = saver
-  if (problem === undefined) {
-    return true
-  }
+await startApp(
+  <App machine={machine} fxSend={output.fxSend} onExport={onExport} />,
+  () => {
+    machine.dispose()
+    output.close()
+    saver.close()
+    const { problem } = saver
+    if (problem === undefined) {
+      return true
+    }
 
-  try {
-    console.error(saveProblem(problem))
-  } catch {
-    // The terminal may already be gone.
-  }
+    try {
+      console.error(saveProblem(problem))
+    } catch {
+      // The terminal may already be gone.
+    }
 
-  return false
-})
+    return false
+  }
+)
