@@ -4,6 +4,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import {
+  boundKeysHelp,
   keyReleaseHelpText,
   keysHelpText,
   settingsHelpText,
@@ -26,7 +27,11 @@ import {
 } from '@gfargo/tsoundkit/export-file'
 import { commandProblem } from '@gfargo/tsoundkit/players'
 import { latencyProblem } from '@gfargo/tsoundkit/settings'
-import { applyKeysSetting } from '@gfargo/tsoundkit/keymap'
+import {
+  actionKeyLabel,
+  applyKeysSetting,
+  type SharedAction,
+} from '@gfargo/tsoundkit/keymap'
 import {
   exportProgressText,
   exportWav,
@@ -83,10 +88,18 @@ import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
-const cli = readFlags(
-  () =>
-    meow(
-      `
+/**
+The first key of a shared action, as the keys setting left it, for the help.
+*/
+const firstKey = (action: SharedAction): string =>
+  actionKeyLabel(KEYS, action, { first: true })
+
+/**
+The --help text. Built only for --help, once the keys setting is applied,
+so it lists the keys as the user bound them.
+*/
+const helpText = (): string =>
+  `
   Usage
     $ tbass                    Play
     $ tbass export [file]      Write the current pattern to a .wav or .mid file;
@@ -103,7 +116,7 @@ const cli = readFlags(
     --stream         Custom command that plays raw audio from stdin,
                      e.g. "pacat --raw --rate={rate} --channels={channels}"
     --latency        Output latency in seconds, to line up recorded notes
-    --undo           Changes Backspace can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
+    --undo           Changes ${firstKey('takeBackNote')} can take back, 0-${MAX_UNDO_STEPS} (default ${DEFAULT_UNDO_STEPS})
     --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums, tBand or tSynth running
                      with --sync in another terminal
@@ -119,7 +132,7 @@ const cli = readFlags(
   Writing a line
     With the pattern stopped, move to a step with ← →, set its pitch with
     ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
-    , accents it and ; slides it into the next note. Space plays the line.
+    , accents it and ; slides it into the next note. ${firstKey('playStop')} plays the line.
 
 ${soundHelpText('tBass')}
 
@@ -132,6 +145,7 @@ ${settingsHelpText({
   file: defaultSettingsPath(),
   flags: ['output', 'stream', 'latency', 'undo', 'count-in'],
   more: '"exportFolder" sets where the export key and tbass export (with no file named) save.',
+  boundKeys: true,
 })}
 
 ${syncHelpText('tBass')}
@@ -144,13 +158,22 @@ ${keyReleaseHelpText('Holding notes', 'A note sounds for as long as you hold its
     to draw without colors. The playing step then shows in reverse video
     and the cursor is underlined.
 ${keysHelpText(helpSections())}
-`,
-      {
-        importMeta: import.meta,
-        flags: FLAGS,
-      }
+`
+
+const cli = readFlags(
+  (_argv, help = '') =>
+    meow(help, {
+      importMeta: import.meta,
+      flags: FLAGS,
+    }),
+  {
+    ...LAUNCH,
+    help: boundKeysHelp(
+      KEYS,
+      { file: defaultSettingsPath(), own: APP_KEYS, app: 'tBass' },
+      helpText
     ),
-  LAUNCH
+  }
 )
 /* eslint-enable unicorn/no-incorrect-template-string-interpolation -- end of help text */
 
