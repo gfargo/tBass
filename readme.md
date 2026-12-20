@@ -153,7 +153,7 @@ The message line under the steps says what just happened, and fades after a few 
 
 tBass needs at least 46×20; anything smaller shows a note asking for more room, and only `Esc`, `Ctrl+Z` and `Ctrl+C` act until the window is big enough.
 
-![The tBass help screen](media/tbass-help.svg)
+![The tBass help screen, with the keys grouped into Play, Pattern, Sound and App](media/tbass-help.svg)
 
 ## Options
 
