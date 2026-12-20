@@ -35,6 +35,7 @@ import {
 } from '@gfargo/tsoundkit/wav-export'
 import { syncMessages, type SyncPort } from '@gfargo/tsoundkit/sync'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
+import { createAudioWorker } from '@gfargo/tsoundkit/worker'
 import {
   DEFAULT_UNDO_STEPS,
   MAX_UNDO_STEPS,
@@ -416,10 +417,16 @@ const saver = new Autosaver({
   }),
 })
 
+// Sets marked in the picker are read on a thread of their own, started now
+// so the first one doesn't wait for it. startApp stops it on the way out.
+const audioWorker = createAudioWorker()
+audioWorker.warm()
+
 const machine = new BassMachine({
   bank,
   engine,
   output,
+  worker: audioWorker,
   undo: options.undo,
   countIn: options.countIn,
   sync: link,

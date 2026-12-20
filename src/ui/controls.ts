@@ -105,6 +105,10 @@ export class Controls {
   it moves back.
   */
   private readonly picker: SetPicker<SampleMode>
+  /**
+  The set the keys were last asked to play from the picker, and its mode.
+  */
+  private marked: string | undefined
 
   constructor(private readonly options: ControlsOptions) {
     const { machine } = options
@@ -124,6 +128,7 @@ export class Controls {
       list: { first: 'instrument' },
       onChange: (picker) => {
         this.set({ picker })
+        this.hearMarked(picker)
       },
       preview(sound) {
         machine.preview(sound)
@@ -381,6 +386,23 @@ export class Controls {
         break
       }
     }
+  }
+
+  /**
+  The keys play the set marked in the picker (the machine reads it off the
+  main thread), or the sound as it is once the picker has closed. Asked
+  again only when the mark or the way it plays has moved.
+  */
+  private hearMarked(picker: PickerState | undefined): void {
+    const name = picker?.sets[picker.index]?.name
+    const mode = picker?.mode ?? SAMPLE_MODES[0]
+    const marked = name === undefined ? undefined : `${name}\0${mode}`
+    if (marked === this.marked) {
+      return
+    }
+
+    this.marked = marked
+    this.options.machine.hearSet(name, mode)
   }
 
   /**

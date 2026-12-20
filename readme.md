@@ -136,12 +136,12 @@ Once you turn a knob or change the wave, the sound is your own, and the next `Sh
 
 ### Sample sets
 
-The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `` ` `` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. This is the same picker as in tPiano and tDrums. `↑` `↓` pick one, `Tab` chooses how it plays (`Shift+Tab` back), `Enter` loads it, and `Esc` or `` ` `` closes the list. The note keys still play while the list is open, with the sound you have now; they write nothing:
+The voice can play a sound of your own in place of its saw or square wave: a sample set you recorded and cut in [tSampler](https://github.com/gfargo/tSampler). Press `` ` `` to list the sets, made to play as notes first, with how many slices each has and the notes they sound at. This is the same picker as in tPiano and tDrums. `↑` `↓` pick one, `Tab` chooses how it plays (`Shift+Tab` back), `Enter` loads it, and `Esc` or `` ` `` closes the list. The note keys still play while the list is open, with the set marked in the list; they write nothing. A set is read on a thread of its own, so the keys play the sound you have now until the marked set is ready, and moving on cancels a read that hasn't finished:
 
 - **Pitched** (the default) bends a slice up or down to every note. A set with slices at several notes uses the nearest one for each note, and a set with no notes plays its first slice as if it were C4. Notes more than three octaves from every slice stay silent.
 - **Keys** puts each slice on a note of its own, at its own pitch: the first on C2 (the `Z` key at the starting octave), the next on C♯2 and so on. Notes with no slice stay silent.
 
-Each move to a set in the list plays its first slice once, for up to two seconds, as loud as a note of the set plays once it's loaded, so you hear a set before you load it. The last few sets heard are kept, so moving back to one plays it at once. A set that can't be heard or loaded is marked in the list with why, and the list stays open for another.
+Each move to a set in the list plays its first slice once, for up to two seconds, as loud as a note of the set plays once it's loaded, so you hear a set before you load it. The last few sets heard are kept, so moving back to one plays it at once, and the last two sets marked are kept for the keys too. A set that can't be heard or loaded is marked in the list with why, and the list stays open for another.
 
 The set plays through the same filter, envelope, accent and drive as the oscillator, so the knobs shape it the same way. A slide bends the sound playing into the next note without starting it again (in keys mode it moves to the next note's slice). The step line says when the set doesn't reach the note under the cursor.
 

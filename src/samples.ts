@@ -13,8 +13,10 @@ import {
 import {
   loadSliceSet,
   slicesDirectory,
+  type LoadedSliceSet,
   type SliceKind,
 } from '@gfargo/tsoundkit/slices'
+import type { createAudioWorker, JobResult } from '@gfargo/tsoundkit/worker'
 import { PLAIN_NOTE_GAIN } from './engine/voice.js'
 import { HIGHEST_NOTE, LOWEST_NOTE, noteName } from './pattern.js'
 import type { SampleChoice, SampleMode, Sound } from './sound.js'
@@ -92,6 +94,18 @@ export const loadSampleSource = (
     throw new Error(set.problems[0] ?? 'it has no slices')
   }
 
+  return sourceOf(choice, set, sampleRate)
+}
+
+/**
+A set already read, made playable: the instrument is made here, the
+reading is not.
+*/
+const sourceOf = (
+  choice: SampleChoice,
+  set: LoadedSliceSet,
+  sampleRate: number
+): SampleSource => {
   const peak = peakOf(set.slices.map(({ sound }) => sound))
 
   // A set whose slices carry no note, such as hits, is pitched from the
@@ -120,6 +134,57 @@ export const loadSampleSource = (
     lowest: instrument.lowest,
     highest: instrument.highest,
     problems: set.problems,
+  }
+}
+
+/**
+What reads sets off the main thread: a lane of tSoundKit's audio worker,
+where each set asked for cancels the one still loading.
+*/
+export type SetLane = ReturnType<
+  Pick<ReturnType<typeof createAudioWorker>, 'lane'>['lane']
+>
+
+/**
+`loadSampleSource` with the reading done on `lane`, so the keys and the
+loop never wait for it. Ends as a value: the source, or why it can't be
+played (the reasons `loadSampleSource` throws with), or `cancelled` when
+another set was asked for first or `signal` aborted it.
+*/
+export const loadSampleSourceAsync = async (
+  lane: SetLane,
+  choice: SampleChoice,
+  {
+    directory = slicesDirectory(),
+    sampleRate,
+  }: { readonly directory?: string; readonly sampleRate: number },
+  signal?: AbortSignal
+): Promise<JobResult<SampleSource>> => {
+  if (!isSetName(choice.set)) {
+    return { ok: false, reason: 'failed', error: 'not a slice set' }
+  }
+
+  const read = await lane.run(
+    'loadSliceSet',
+    { folder: path.join(directory, choice.set), sampleRate },
+    signal === undefined ? {} : { signal }
+  )
+  if (!read.ok) {
+    return read
+  }
+
+  if (read.value.slices.length === 0) {
+    return {
+      ok: false,
+      reason: 'failed',
+      error: read.value.problems[0] ?? 'it has no slices',
+    }
+  }
+
+  try {
+    return { ok: true, value: sourceOf(choice, read.value, sampleRate) }
+  } catch (error) {
+    return { ok: false, reason: 'failed', error: (error as Error).message }
   }
 }
 
