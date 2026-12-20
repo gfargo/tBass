@@ -6,6 +6,7 @@ import {
   type Pattern,
   type Step,
 } from '../pattern.js'
+import type { SampleSource } from '../samples.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
 import { BassVoice } from './voice.js'
 
@@ -77,6 +78,12 @@ export class BassEngine {
   */
   frame = 0
   readonly voice: BassVoice
+  /**
+  A second voice for the keys while the sample set picker is open: it plays
+  the set marked there, through the voice's own knobs, over the line and
+  the voice. It plays only with a `source`.
+  */
+  readonly hearing: BassVoice
   click = false
   clickVolume = 0.55
   /**
@@ -143,6 +150,12 @@ export class BassEngine {
   A note held from the keyboard, for which no step should be cut off.
   */
   private live: number | undefined
+  /**
+  The note held on the hearing voice, and the sound it last took the
+  knobs from.
+  */
+  private hearLive: number | undefined
+  private hearingSound: Sound | undefined
 
   constructor(
     readonly sampleRate: number,
@@ -151,6 +164,7 @@ export class BassEngine {
   ) {
     this.voice = new BassVoice(sampleRate)
     this.voice.sound = sound
+    this.hearing = new BassVoice(sampleRate)
     this.pattern = pattern
     this.clicks = clickSounds(sampleRate)
   }
@@ -326,6 +340,50 @@ export class BassEngine {
   }
 
   /**
+  The set the keys play while the picker is open, or none: the keys play
+  the voice's own sound again, and a note still ringing from the set stops.
+  */
+  hear(source: SampleSource | undefined): void {
+    this.hearing.source = source
+    if (source !== undefined) {
+      return
+    }
+
+    this.hearLive = undefined
+    this.hearing.silence()
+  }
+
+  /**
+  A note from the keyboard on the hearing voice, the set marked in the
+  picker: play `note` at `frame` until `hearUp`.
+  */
+  hearDown(note: number, accent: boolean, frame = this.frame): void {
+    this.schedule(
+      frame,
+      () => {
+        this.hearLive = note
+        this.hearing.noteOn(note, accent)
+      },
+      true
+    )
+  }
+
+  hearUp(note: number, frame = this.frame): void {
+    this.schedule(
+      frame,
+      () => {
+        if (this.hearLive !== note) {
+          return
+        }
+
+        this.hearLive = undefined
+        this.hearing.noteOff()
+      },
+      true
+    )
+  }
+
+  /**
   Play `sound` once from `frame`, as it is, over the line and the keys, in
   place of the preview still sounding.
   */
@@ -373,6 +431,8 @@ export class BassEngine {
     this.live = undefined
     this.holding = false
     this.voice.silence()
+    this.hearLive = undefined
+    this.hearing.silence()
     this.clickVoices = []
     this.previews = []
   }
@@ -500,6 +560,18 @@ export class BassEngine {
 
   private renderVoice(offset: number, count: number): void {
     this.voice.render(this.mono, offset, count)
+    if (this.hearing.source === undefined) {
+      return
+    }
+
+    // The hearing voice plays the sample wave through the knobs as they
+    // are now.
+    if (this.hearingSound !== this.voice.sound) {
+      this.hearingSound = this.voice.sound
+      this.hearing.sound = { ...this.voice.sound, wave: 'sample' }
+    }
+
+    this.hearing.render(this.mono, offset, count)
   }
 
   /**

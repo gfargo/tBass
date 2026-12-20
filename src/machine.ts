@@ -8,6 +8,7 @@ import {
   unclearedMessage,
   UndoHistory,
 } from '@gfargo/tsoundkit/undo'
+import { createAudioWorker } from '@gfargo/tsoundkit/worker'
 import { keyLabel } from './ui/keys.js'
 import { PATTERN_SLOTS, SONG_LENGTH, songText, type Bank } from './bank.js'
 import {
@@ -37,10 +38,12 @@ import {
 } from './pattern.js'
 import {
   loadSampleSource,
+  loadSampleSourceAsync,
   sourceForSound,
   sourcePlays,
   sourceText,
   type SampleSource,
+  type SetLane,
 } from './samples.js'
 import {
   clampKnob,
@@ -197,10 +200,21 @@ export type MachineOptions = {
   */
   readonly sampleDirectory?: string
   /**
+  Where the sets the picker marks are read, so the keys and the line never
+  wait for one: tSoundKit's audio worker. Without one they are read in this
+  thread, a timer tick at a time, as where no threads can start.
+  */
+  readonly worker?: Pick<ReturnType<typeof createAudioWorker>, 'lane'>
+  /**
   The clock notices fade by, in ms. `Date.now` unless given.
   */
   readonly messageClock?: () => number
 }
+
+/**
+How many of the sets heard in the picker are kept, for moving back to one.
+*/
+const HEARD_SETS = 2
 
 const roundTempo = (tempo: number): number => Math.round(tempo * 10) / 10
 
@@ -271,6 +285,15 @@ export class BassMachine {
   private lastFilter = 0
   private readonly sampleDirectory: string | undefined
   private source: SampleSource | undefined
+  /**
+  The set marked in the picker, ready to play on the keys, and the last
+  few sets heard there. Before the marked set is ready, or when it is the
+  one playing, the keys play the sound as it is.
+  */
+  private hearSource: SampleSource | undefined
+  private heard: SampleSource[] = []
+  private readonly heardLane: SetLane
+  private hearToken = 0
   private warmTimer: ReturnType<typeof setTimeout> | undefined
   /**
   A step a note was just recorded on before it was reached: the note is
@@ -292,6 +315,9 @@ export class BassMachine {
     this.countInBars = clampCountIn(options.countIn ?? DEFAULT_COUNT_IN)
     this.now = options.now ?? (() => performance.now() / 1000)
     this.sampleDirectory = options.sampleDirectory
+    this.heardLane = (
+      options.worker ?? createAudioWorker({ inline: true })
+    ).lane()
     this.messages = new MessageBoard({ now: options.messageClock })
     this.messages.subscribe(() => {
       this.changed()
@@ -956,14 +982,72 @@ export class BassMachine {
 
   /**
   A note key went down where it only sounds and writes nothing, as with the
-  sample set picker open.
+  sample set picker open: it plays the set marked there once `hearSet` has
+  it ready, and the sound as it is before.
   */
   hearNote(note: number, accent: boolean): void {
-    this.engine.noteDown(note, accent, this.output.playFrame())
+    if (this.hearSource === undefined) {
+      this.engine.noteDown(note, accent, this.output.playFrame())
+    } else {
+      this.engine.hearDown(note, accent, this.output.playFrame())
+    }
   }
 
   noteUp(note: number): void {
-    this.engine.noteUp(note, this.output.playFrame())
+    const frame = this.output.playFrame()
+    this.engine.noteUp(note, frame)
+    // A key pressed before the marked set was ready, or after it was
+    // gone, ends where it began; each ignores a note it isn't holding.
+    this.engine.hearUp(note, frame)
+  }
+
+  /**
+  The set marked in the picker, in `mode`, or none when it has closed. The
+  keys play it once it is read, on a thread of the worker, and play the
+  sound as it is until then. Moving on cancels a read that hasn't
+  finished, and the last two sets read are kept for moving back.
+  */
+  hearSet(name: string | undefined, mode: SampleMode = 'pitched'): void {
+    const token = ++this.hearToken
+    this.heardLane.cancel()
+    this.setHearing(undefined)
+    if (name === undefined) {
+      this.heard = []
+      return
+    }
+
+    // The set playing now plays on the keys as it is.
+    if (this.source?.name === name && this.source.mode === mode) {
+      return
+    }
+
+    const kept = this.heard.find(
+      (source) => source.name === name && source.mode === mode
+    )
+    if (kept !== undefined) {
+      this.heard = [kept, ...this.heard.filter((each) => each !== kept)]
+      this.setHearing(kept)
+      return
+    }
+
+    void loadSampleSourceAsync(
+      this.heardLane,
+      { set: name, mode },
+      { directory: this.sampleFolder, sampleRate: this.engine.sampleRate }
+    ).then((loaded) => {
+      // Moved on, or closed, meanwhile: nothing was asked for any more.
+      if (token !== this.hearToken || !loaded.ok) {
+        return
+      }
+
+      this.heard = [loaded.value, ...this.heard].slice(0, HEARD_SETS)
+      this.setHearing(loaded.value)
+    })
+  }
+
+  private setHearing(source: SampleSource | undefined): void {
+    this.hearSource = source
+    this.engine.hear(source)
   }
 
   /**
@@ -1290,6 +1374,7 @@ export class BassMachine {
 
     this.sync?.close()
     this.sync = undefined
+    this.hearSet(undefined)
     this.stopPreview()
     this.engine.stop()
     this.listeners.clear()

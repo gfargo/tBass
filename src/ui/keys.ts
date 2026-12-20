@@ -37,7 +37,8 @@ map. What tBass does differently, on purpose:
   ConfirmTwice: the question lapses after 3 s or on any other key.
 - Note keys only play while stopped, as in the other apps. `'` turns on
   step entry, where they write at the cursor instead. With the sample set
-  picker open they still play, as tDrums's pads do, and write nothing.
+  picker open they still play, as tDrums's pads do, with the set marked
+  there once it is read (the sound as it is until then), and write nothing.
 - ` opens the sample set picker, as in tPiano and tDrums. tBand keeps `
   for its piano roll.
 - Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
