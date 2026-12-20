@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.3](https://github.com/gfargo/tBass/compare/v0.15.2...v0.15.3) (2026-12-20)
+
+
+### 🐞 Bug Fixes
+
+* list bound keys in --help, and quit through tSoundKit's endProcess ([#86](https://github.com/gfargo/tBass/issues/86)) ([0c35a1b](https://github.com/gfargo/tBass/commit/0c35a1bc3cbbd418def5f78fa1ffd544612a65d0))
+
 ## [0.15.2](https://github.com/gfargo/tBass/compare/v0.15.1...v0.15.2) (2026-12-20)
 
 
