@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.2](https://github.com/gfargo/tBass/compare/v0.15.1...v0.15.2) (2026-12-20)
+
+
+### 🐞 Bug Fixes
+
+* note keys in the set picker play the highlighted set ([#85](https://github.com/gfargo/tBass/issues/85)) ([94c511a](https://github.com/gfargo/tBass/commit/94c511a7ebdf4302956672936c0e4e6f36fa938f))
+
+
+### 📝 Documentation
+
+* retake the screenshots for the current screens ([#83](https://github.com/gfargo/tBass/issues/83)) ([dbc42d0](https://github.com/gfargo/tBass/commit/dbc42d0d26098d9d5faef08c11a46b5178a9a745))
+
 ## [0.15.1](https://github.com/gfargo/tBass/compare/v0.15.0...v0.15.1) (2026-12-19)
 
 
