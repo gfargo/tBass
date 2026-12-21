@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.4](https://github.com/gfargo/tBass/compare/v0.15.3...v0.15.4) (2026-12-21)
+
+
+### 📝 Documentation
+
+* fix tBand keys and sync status, add tSynth and tFx ([#88](https://github.com/gfargo/tBass/issues/88)) ([f47dd72](https://github.com/gfargo/tBass/commit/f47dd7258493d61363924907365e0a62fe45171f))
+
 ## [0.15.3](https://github.com/gfargo/tBass/compare/v0.15.2...v0.15.3) (2026-12-20)
 
 
