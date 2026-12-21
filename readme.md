@@ -7,7 +7,7 @@
 
 A bass synth for your terminal, built with TypeScript, React and [Ink](https://github.com/vadimdemedes/ink).
 
-Write a bass line on a step grid, with a pitch, an accent and a slide on every step, then sweep the filter while it plays. tBass makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano and tBand.
+Write a bass line on a step grid, with a pitch, an accent and a slide on every step, then sweep the filter while it plays. tBass makes its own sound, so there's nothing to download, and it plays in time with tDrums, tPiano, tBand, tSynth and tFx.
 
 ![tBass playing a pattern while the cutoff is swept up, the resonance turned up, and the cutoff swept back down](media/tbass-sweep.gif)
 
@@ -19,7 +19,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 - **Recording** that puts the notes you play on the step you heard
 - **Swing, tap tempo and a click**, with tap and click on `0` and `5`, as in tPiano and tBand
 - **WAV and MIDI export**, from inside the app or the command line
-- **Plays in time with tDrums, tPiano and tBand** with `--sync`
+- **Plays in time with tDrums, tPiano, tBand, tSynth and tFx** with `--sync`
 
 ## Install
 
@@ -70,7 +70,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                          |
 | `Ctrl+C`                      | Quit (your patterns are saved)                                      |
 
-The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `` ` `` opens the same sample set picker as in tPiano and tDrums; tBand keeps it for its piano roll. `5` (the click) and `9` (export) are too, with two exceptions: tDrums has its click on `B`, as its `5` picks a pattern, and tBand saves MIDI from its Song screen, as its `9` changes the scale. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
+The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `` ` `` opens the same sample set picker as in tPiano, tDrums and tBand. `5` (the click) and `9` (export) are too, with one exception: tDrums has its click on `B`, as its `5` picks a pattern. tBand's own keys that would clash sit on the same key with `Shift`: the scale on `(`, the piano roll on `~`. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
 `Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, `Shift+7` clears the song, or `Shift+1`–`4` copies over a pattern with notes in it, the message line asks you to press the key again. The question goes after three seconds or at any other key, and holding the key down never answers it. A clear can be taken back like any other change: `Backspace` brings back what `\` or `Shift+7` cleared, and `Ctrl+Y` clears it again. Taking back a change to a pattern you aren't looking at goes to that pattern while the line is stopped, and names it while the line plays.
 
@@ -222,7 +222,7 @@ These actions can be moved: `record`, `playStop`, `takeBackNote` (`Backspace`), 
 - A key another action already has is turned down, unless you move that action too (two can swap).
 - tBass has no layers or grid, so `takeBackLayer`, `quantize` and `snapLoop` don't exist here.
 
-A key that can't be used is a notice when tBass starts, naming both actions, and the action keeps its own key. `tbass --help` lists the keys as they are unless moved.
+A key that can't be used is a notice when tBass starts, naming both actions, and the action keeps its own key. `tbass --help` lists the keys as you set them.
 
 ### Exporting
 
@@ -237,16 +237,16 @@ tbass export                      # a new .wav in your exportFolder
 
 The MIDI file uses General MIDI's synth bass, with accents as louder notes and slides as notes that run into the next one. Export writes `.wav` or `.mid` files only, and won't replace a file that's already there unless you add `--force`. The `9` key never replaces a file either: if one has appeared under its new name in the moment since the name was picked, it says `<file> is there already; nothing was saved`. With no file name, `tbass export` (or `tbass export --song`) writes a new `tbass-pattern-<n>-<time>.wav` (or `tbass-song-<time>.wav`) in the `exportFolder` setting's folder (made if it isn't there), or in the folder you're in if it isn't set. A path you type wins, and a relative one starts from the folder you're in. `9` inside tBass writes both files to the same place, with a new name each time. The WAV is rendered and written in slices, so the line keeps playing and the message line shows how far it has got (`Writing tbass-pattern-1-<time>.wav… 40%`), and the file only appears once it is whole. A WAV can be at most 20 minutes long: a longer export (a long song with many `--loops`) is refused up front with `Too long for a WAV file: 25 minutes, and the most is 20; nothing was saved`.
 
-### Playing with tDrums, tPiano and tBand
+### Playing with tDrums, tPiano, tBand, tSynth and tFx
 
-Start tBass with `--sync`, and [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) or [tBand](https://github.com/gfargo/tBand) with `--sync` in another terminal, and they play on one beat:
+Start tBass with `--sync`, and [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano), [tBand](https://github.com/gfargo/tBand), [tSynth](https://github.com/gfargo/tSynth) or [tFx](https://github.com/gfargo/tFx) with `--sync` in another terminal, and they play on one beat:
 
 ```bash
 tdrums --sync   # in one terminal
 tbass --sync    # in another
 ```
 
-The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The line at the bottom says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, then `sync: following`, then `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
+The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The header says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, then `sync: following`, then `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
 
 ### Playing through tFx
 
