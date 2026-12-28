@@ -4,7 +4,7 @@ import path from 'node:path'
 import test from 'ava'
 import { MAX_UNDO_STEPS } from '@gfargo/tsoundkit/undo'
 import { temporaryFolder } from '@gfargo/tsoundkit/testing'
-import { readSettings, startOptions } from '../settings.js'
+import { midiProblem, readSettings, startOptions } from '../settings.js'
 
 /**
 A settings file holding `values`, in a folder of its own.
@@ -109,6 +109,20 @@ test('the count-in is read, and one out of range is skipped', (t) => {
       /"countIn" in .* must be a whole number of bars from 0 to 2, so it was skipped$/v
     )
   }
+})
+
+test('midi is auto unless the file or --midi says otherwise', (t) => {
+  const none = readSettings(settingsFile({}))
+  t.is(startOptions(none.values, {}).midi, 'auto')
+  const { values } = readSettings(settingsFile({ midi: 'keystep' }))
+  t.is(startOptions(values, {}).midi, 'keystep')
+  t.is(startOptions(values, { midi: 'off' }).midi, 'off')
+  t.is(midiProblem(undefined), undefined)
+  t.is(midiProblem('off'), undefined)
+  t.true(midiProblem('')?.startsWith('--midi '))
+  const blank = readSettings(settingsFile({ midi: ' ' }))
+  t.is(blank.values.midi, undefined)
+  t.regex(blank.problems[0]!, /^"midi" in .* so it was skipped$/v)
 })
 
 test('the theme is auto, dark or light', (t) => {

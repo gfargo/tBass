@@ -17,6 +17,7 @@ import {
   ClickTrack,
   clickTrackClock,
 } from '@gfargo/tsoundkit/calibrate'
+import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { startApp } from '@gfargo/tsoundkit/start'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
 import {
@@ -78,6 +79,7 @@ import { sourceForSound, type SampleSource } from './samples.js'
 import {
   countInProblem,
   defaultSettingsPath,
+  midiProblem,
   readSettings,
   startOptions,
 } from './settings.js'
@@ -86,6 +88,8 @@ import App from './ui/app.js'
 import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
+import { ACCENT_VELOCITY } from './midi.js'
+import { HIGHEST_NOTE, LOWEST_NOTE, noteName } from './pattern.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
 /**
@@ -120,6 +124,9 @@ const helpText = (): string =>
     --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums, tBand or tSynth running
                      with --sync in another terminal
+    --midi           MIDI keyboards to play from: auto (default: every one
+                     plugged in, now or later), off, or part of a device's
+                     name, such as --midi keystep
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
                      Space along to four bars of clicks, and Enter saves the
@@ -134,6 +141,13 @@ const helpText = (): string =>
     ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
     , accents it and ; slides it into the next note. ${firstKey('playStop')} plays the line.
 
+  MIDI keyboards
+    A MIDI keyboard plays the bass as the note keys do, one note at a
+    time. A key struck harder than velocity ${ACCENT_VELOCITY} is an accent. Notes past
+    ${noteName(LOWEST_NOTE)} to ${noteName(HIGHEST_NOTE)} play in the nearest octave there. Controller 74 turns the
+    cutoff and 71 the resonance. The pedal, the pitch wheel and notes on
+    channel 10, where drum pads play, do nothing.
+
 ${soundHelpText('tBass')}
 
   Sample sets
@@ -143,7 +157,7 @@ ${soundHelpText('tBass')}
 
 ${settingsHelpText({
   file: defaultSettingsPath(),
-  flags: ['output', 'stream', 'latency', 'undo', 'count-in'],
+  flags: ['output', 'stream', 'latency', 'undo', 'count-in', 'midi'],
   more: '"exportFolder" sets where the export key and tbass export (with no file named) save.',
   boundKeys: true,
 })}
@@ -191,6 +205,7 @@ const flagProblem =
   latencyProblem(cli.flags.latency) ??
   countInProblem(cli.flags.countIn) ??
   outputNameProblem(cli.flags.output) ??
+  midiProblem(cli.flags.midi) ??
   commandProblem('--stream', cli.flags.stream)
 if (flagProblem !== undefined) {
   fail(flagProblem)
@@ -207,6 +222,7 @@ const options = startOptions(settings, {
   latency: cli.flags.latency,
   undo: cli.flags.undo,
   countIn: cli.flags.countIn,
+  midi: cli.flags.midi,
 })
 
 const bankFile = path.resolve(cli.flags.bank ?? defaultBankPath())
@@ -222,7 +238,7 @@ if (cli.flags.pattern !== undefined) {
 
 // The keys setting moves the shared actions, so the footers, the help and
 // the key matching all follow it.
-const notices: Array<{ text: string; short?: string }> = [
+const notices: Array<{ text: string; short?: string; id?: string }> = [
   ...settingsProblems,
   ...applyKeysSetting(KEYS, settings.keys, {
     own: APP_KEYS,
@@ -470,10 +486,19 @@ output.onNotice = (message) => {
   machine.say(message)
 }
 
+// MIDI keyboards play it, those plugged in later too. Without MIDI on the
+// machine it plays on, and says so only when a device was asked for. Opened
+// last, so the app hears of any device plugged in from here on.
+const midi = await openMidiInput({ want: options.midi })
+if (midi.problem !== undefined) {
+  // It clears once the device is plugged in.
+  notices.push({ text: midi.problem, id: 'midi' })
+}
+
 // What went wrong as tBass started, each on its own until Esc; the help
 // lists them all.
-for (const [index, { text, short }] of notices.entries()) {
-  machine.problem(text, `start ${index}`, short)
+for (const [index, { text, short, id }] of notices.entries()) {
+  machine.problem(text, id ?? `start ${index}`, short)
 }
 
 /**
@@ -529,8 +554,15 @@ const onExport = async (): Promise<string> => {
 // unmounts the app, so Ink puts the terminal back, and the patterns are
 // saved before the process ends, with 128 plus the signal's number.
 await startApp(
-  <App machine={machine} fxSend={output.fxSend} onExport={onExport} />,
+  <App
+    machine={machine}
+    midi={midi.input}
+    fxSend={output.fxSend}
+    onExport={onExport}
+  />,
   () => {
+    // An open device would keep the process alive.
+    midi.input?.close()
     machine.dispose()
     output.close()
     saver.close()

@@ -1091,7 +1091,14 @@ export class BassMachine {
   // Sound
 
   turnKnob(knob: Knob, by: number): void {
-    const value = clampKnob(this.bankValue.sound[knob] + by)
+    this.setKnob(knob, this.bankValue.sound[knob] + by)
+  }
+
+  /**
+  Put a knob at `to`, from 0 to 1, as a knob on a MIDI keyboard does.
+  */
+  setKnob(knob: Knob, to: number): void {
+    const value = clampKnob(to)
     this.setSound({ ...this.bankValue.sound, [knob]: value })
     this.say(`${KNOB_INFO[knob].label} ${knobText(knob, value)}`)
   }
