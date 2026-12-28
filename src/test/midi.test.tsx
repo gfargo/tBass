@@ -1,4 +1,4 @@
-import { EventEmitter, once } from 'node:events'
+import { once } from 'node:events'
 import test from 'ava'
 import {
   MidiInput,
@@ -66,7 +66,7 @@ const setup = () => {
   }
 
   let suspends = 0
-  const shell = new EventEmitter()
+  const shell = new EventTarget()
   const controls = new Controls({
     machine,
     async onSuspend() {
@@ -80,7 +80,7 @@ const setup = () => {
     controls,
     suspends: () => suspends,
     wake() {
-      shell.emit('fg')
+      shell.dispatchEvent(new Event('fg'))
     },
   }
 }
