@@ -65,6 +65,12 @@ The keys, besides Esc, that close the picker: the one that opens it.
 */
 const PICKER_CLOSE_KEYS = ['`']
 
+/**
+How long after tBass is back from the shell a MIDI keyboard is left out, in
+ms: what was played meanwhile all arrives then.
+*/
+const WAKE_MS = 250
+
 export type ControlsState = {
   readonly showHelp: boolean
   readonly keyRelease: InputMode
@@ -75,7 +81,10 @@ export type ControlsOptions = {
   readonly machine: BassMachine
   readonly onExport?: () => string | Promise<string>
   readonly onQuit?: () => void
-  readonly onSuspend?: () => void
+  /**
+  Suspend to the shell. Resolves once tBass is back.
+  */
+  readonly onSuspend?: () => void | Promise<void>
 }
 
 /**
@@ -99,6 +108,11 @@ export class Controls {
   private readonly midiKeys = new Set<string>()
   private readonly accents = new Map<string, boolean>()
   private exporting = false
+  /**
+  Suspended, or only just back.
+  */
+  private asleep = false
+  private wakeTimer: ReturnType<typeof setTimeout> | undefined
   /**
   A change that waits for its key to be pressed again: \ to clear the
   pattern, Shift+7 the song, or Shift and a number to copy over a pattern
@@ -166,6 +180,7 @@ export class Controls {
   getState = (): ControlsState => this.state
 
   dispose(): void {
+    clearTimeout(this.wakeTimer)
     this.confirmer.dispose()
     this.picker.close()
     this.releaseKeys()
@@ -204,7 +219,9 @@ export class Controls {
     { tooSmall = false }: { tooSmall?: boolean } = {}
   ): void {
     const action = midiAction(event)
-    if (action === undefined) {
+    // What was played while tBass was suspended arrives all at once when it
+    // is back, and would be written into the pattern.
+    if (action === undefined || (this.asleep && action.type !== 'release')) {
       return
     }
 
@@ -570,7 +587,7 @@ export class Controls {
 
       case 'suspend': {
         this.releaseKeys()
-        this.options.onSuspend?.()
+        void this.suspend()
         break
       }
 
@@ -751,6 +768,20 @@ export class Controls {
     if (!new Set(this.held.values()).has(note)) {
       this.options.machine.noteUp(note)
     }
+  }
+
+  /**
+  Suspend, and leave a MIDI keyboard out until what it sent meanwhile has
+  come in.
+  */
+  private async suspend(): Promise<void> {
+    clearTimeout(this.wakeTimer)
+    this.asleep = true
+    await this.options.onSuspend?.()
+    this.wakeTimer = setTimeout(() => {
+      this.asleep = false
+    }, WAKE_MS)
+    this.wakeTimer.unref()
   }
 
   /**

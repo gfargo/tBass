@@ -88,7 +88,7 @@ import App from './ui/app.js'
 import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
-import { ACCENT_VELOCITY } from './midi.js'
+import { ACCENT_VELOCITY, MIDI_PARTS } from './midi.js'
 import { HIGHEST_NOTE, LOWEST_NOTE, noteName } from './pattern.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
@@ -126,7 +126,8 @@ const helpText = (): string =>
                      with --sync in another terminal
     --midi           MIDI keyboards to play from: auto (default: every one
                      plugged in, now or later), off, or part of a device's
-                     name, such as --midi keystep
+                     name, such as --midi keystep; and which parts of it,
+                     such as auto:keys or keystep:keys+knobs
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
                      Space along to four bars of clicks, and Enter saves the
@@ -144,9 +145,9 @@ const helpText = (): string =>
   MIDI keyboards
     A MIDI keyboard plays the bass as the note keys do, one note at a
     time. A key struck harder than velocity ${ACCENT_VELOCITY} is an accent. Notes past
-    ${noteName(LOWEST_NOTE)} to ${noteName(HIGHEST_NOTE)} play in the nearest octave there. Controller 74 turns the
-    cutoff and 71 the resonance. The pedal, the pitch wheel and notes on
-    channel 10, where drum pads play, do nothing.
+    ${noteName(LOWEST_NOTE)} to ${noteName(HIGHEST_NOTE)} play in the nearest octave there. Its first five knobs,
+    from the left, turn the cutoff, resonance, env mod, decay and drive.
+    Drum pads are left out: --midi auto:keys+pads+knobs plays them too.
 
 ${soundHelpText('tBass')}
 
@@ -489,7 +490,10 @@ output.onNotice = (message) => {
 // MIDI keyboards play it, those plugged in later too. Without MIDI on the
 // machine it plays on, and says so only when a device was asked for. Opened
 // last, so the app hears of any device plugged in from here on.
-const midi = await openMidiInput({ want: options.midi })
+const midi = await openMidiInput({
+  want: options.midi,
+  only: MIDI_PARTS,
+})
 if (midi.problem !== undefined) {
   // It clears once the device is plugged in.
   notices.push({ text: midi.problem, id: 'midi' })
