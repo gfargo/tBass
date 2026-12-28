@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.16.0](https://github.com/gfargo/tBass/compare/v0.15.4...v0.16.0) (2026-12-28)
+
+
+### 🌟 New Features
+
+* leave drum pads out of the bass, and map MIDI in one place ([6823b29](https://github.com/gfargo/tBass/commit/6823b294b91b0497eddaefb4518e18c6554cb8ed))
+* play from a MIDI keyboard, with --midi and a midi setting ([cdaecd1](https://github.com/gfargo/tBass/commit/cdaecd15a137538543015ea46fc8e66b6873bde2))
+* play from a MIDI keyboard, with --midi and a midi setting ([7474e8d](https://github.com/gfargo/tBass/commit/7474e8d7a67b05cfab2c316b65a146aabb738981))
+* turn the knobs from a MIDI controller's, and tell its keys from its pads ([de0aa1d](https://github.com/gfargo/tBass/commit/de0aa1d3e01955b86cee72bc209649e9f41fa74d))
+* turn the knobs from a MIDI controller's, and tell its keys from its pads ([884caeb](https://github.com/gfargo/tBass/commit/884caeb13fe36a024441ee7424c564bcc628fccb))
+
+
+### 🐞 Bug Fixes
+
+* leave out MIDI notes played while the app is suspended ([#93](https://github.com/gfargo/tBass/issues/93)) ([cb35a2f](https://github.com/gfargo/tBass/commit/cb35a2f4c93e6556775b29c21191fb570d26b57f))
+
+
+### ✅ Tests
+
+* wake a suspended tBass with an event ([2d474f8](https://github.com/gfargo/tBass/commit/2d474f83da12382284960dd853e955ceea85acc4))
+
 ## [0.15.4](https://github.com/gfargo/tBass/compare/v0.15.3...v0.15.4) (2026-12-21)
 
 
