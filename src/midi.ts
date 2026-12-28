@@ -1,6 +1,13 @@
-import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
+import type { MidiGroup, MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { foldNote } from './pattern.js'
-import type { Knob } from './sound.js'
+import { KNOBS, type Knob } from './sound.js'
+
+/**
+The parts of a MIDI controller that play tBass, unless the `midi` setting
+names others: drum pads would sound as bass notes nobody asked for, and
+faders and buttons do nothing here.
+*/
+export const MIDI_PARTS: readonly MidiGroup[] = ['keys', 'knobs']
 
 /**
 A MIDI key struck harder than this is an accent: about halfway between the
@@ -10,19 +17,29 @@ keyboards without velocity send.
 export const ACCENT_VELOCITY = 100
 
 /**
-Channel 10, counted from 0: drums in General MIDI, and where a keyboard's
-drum pads usually play.
+What the controllers MIDI sets aside for a filter turn, on a device whose
+knobs aren't known.
 */
-const DRUM_CHANNEL = 9
+const STANDARD_KNOBS: Partial<Record<number, Knob>> = {
+  71: 'resonance',
+  74: 'cutoff',
+}
 
 /**
-The knobs a MIDI keyboard's own knobs turn: the controllers MIDI sets aside
-for a filter's cutoff and resonance.
+The knob a control turns. A known controller's knobs turn the ones on the
+screen, in the same order from the left. They go by their place, not the
+number they send: what one keyboard's first fader sends is resonance on
+another, so its faders, buttons and wheels turn nothing.
 */
-const MIDI_KNOBS: Partial<Record<number, Knob>> = {
-  74: 'cutoff',
-  71: 'resonance',
-}
+const knobFor = ({
+  control,
+  controller,
+}: Extract<MidiInputEvent, { type: 'control' }>): Knob | undefined =>
+  control === undefined
+    ? STANDARD_KNOBS[controller]
+    : control.kind === 'knob' && control.number !== undefined
+      ? KNOBS[control.number - 1]
+      : undefined
 
 /**
 What tBass does for a MIDI event.
@@ -39,21 +56,19 @@ export type MidiAction =
 
 /**
 What a MIDI event does, or undefined for nothing: the one place that says
-which keys, pads and knobs do what. Drum pads aren't bass notes, one voice
-that each new key takes over has nothing for a pedal to hold, and it has no
-pitch bend.
+which keys, pads and knobs do what. Drum pads only get here when the `midi`
+setting asks for them, and play as keys do. One voice that each new key takes
+over has nothing for a pedal to hold, and it has no pitch bend.
 */
 export const midiAction = (event: MidiInputEvent): MidiAction | undefined => {
   switch (event.type) {
     case 'noteOn': {
-      return event.channel === DRUM_CHANNEL
-        ? undefined
-        : {
-            type: 'play',
-            key: event.key,
-            note: foldNote(event.note),
-            accent: event.velocity > ACCENT_VELOCITY,
-          }
+      return {
+        type: 'play',
+        key: event.key,
+        note: foldNote(event.note),
+        accent: event.velocity > ACCENT_VELOCITY,
+      }
     }
 
     case 'noteOff': {
@@ -61,7 +76,7 @@ export const midiAction = (event: MidiInputEvent): MidiAction | undefined => {
     }
 
     case 'control': {
-      const knob = MIDI_KNOBS[event.controller]
+      const knob = knobFor(event)
       return knob === undefined
         ? undefined
         : { type: 'knob', knob, value: event.value / 127 }

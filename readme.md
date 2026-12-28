@@ -84,13 +84,13 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 - **Accents**: tBass knows only plain and accented notes. A key struck harder than velocity 100 (of 127) is an accent, as `Shift` is.
 - **Range**: steps hold notes from E0 to C5. A key past either end plays the same note in the nearest octave that fits, so C6 on a big keyboard plays C5.
 - **One note at a time**: a new key takes over from the one held, starting its note afresh. Letting go of it stops the sound, even with the first key still down, as with the note keys. Slides belong to steps (`;`), so playing overlapping notes doesn't make one.
-- **Knobs**: controller 74 turns the cutoff and 71 the resonance, the numbers MIDI sets aside for them. The knob jumps to where yours is.
-- **Drum pads**: notes on MIDI channel 10, where drum pads usually play, are left out, so set a keyboard's keys to another channel.
-- The sustain pedal, the pitch wheel and other controllers do nothing: with one voice there's nothing for a pedal to hold under the next note.
+- **Knobs**: on a controller tBass knows, such as a Launchkey, MPK mini or MiniLab, the first five knobs turn the five on the screen, in the same order from the left: cutoff, resonance, env mod, decay and drive. On any other, the controller numbers MIDI sets aside for a filter work: 74 is the cutoff and 71 the resonance. A knob on the screen jumps to where yours is when you turn it.
+- **Drum pads** are left out, so they don't sound as bass notes. On a device tBass doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
+- Faders, buttons, other knobs, the wheels and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
 
-With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out.
+With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out. What you play while tBass is suspended (`Ctrl+Z`) is left out.
 
-tBass listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. Keep the choice as `midi` in your [settings file](#settings). If a device by that name isn't there, tBass says so, and connects once it's plugged in.
+tBass listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. After a colon you can pick parts of the device, from `keys`, `pads`, `knobs`, `faders` and `buttons`: `--midi auto:keys` leaves the knobs alone, so another app can have them, and `--midi auto:keys+pads+knobs` plays the pads as notes too. Keep the choice as `midi` in your [settings file](#settings). If a device by that name isn't there, tBass says so, and connects once it's plugged in.
 
 MIDI comes from [`@julusian/midi`](https://github.com/Julusian/node-midi), a native module that npm installs where it can. Where it can't, tBass plays without MIDI. On Linux it needs ALSA's sequencer (`/dev/snd/seq`; `sudo modprobe snd-seq` if it's missing).
 
@@ -185,7 +185,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
---midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep
+--midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep; and which parts of it, such as auto:keys or keystep:keys+knobs
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and Enter saves the result as your latency setting, Esc skips
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)
@@ -220,7 +220,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                                                                                                       |
 | `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                                                                                                                |
 | `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there). `~` is your home folder, and a relative path starts from the settings file's folder |
-| `midi`         | `--midi`     | The [MIDI keyboards](#midi-keyboards) to play from: `auto` (the default) for all, `off` for none, or part of a device's name                                                                                       |
+| `midi`         | `--midi`     | The [MIDI keyboards](#midi-keyboards) to play from: `auto` (the default) for all, `off` for none, or part of a device's name, with the parts to use after a colon, such as `auto:keys`                             |
 | `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                                                                                                         |
 
 Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream`, `latency`, `playerBuffer` and `keys` keys from their own folders. A mistake in the file is shown as a notice when tBass starts, and the setting keeps its default.

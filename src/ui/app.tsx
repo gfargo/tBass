@@ -89,14 +89,16 @@ export default function App({
         onQuit() {
           exit()
         },
-        onSuspend() {
-          suspendToShell(suspendTerminal).catch((error: unknown) => {
+        async onSuspend() {
+          try {
+            await suspendToShell(suspendTerminal)
+          } catch (error: unknown) {
             machine.say(
               error instanceof CannotSuspendError
                 ? `${error.message}: this terminal has no job control`
                 : `Couldn't suspend: ${error instanceof Error ? error.message : String(error)}`
             )
-          })
+          }
         },
       }),
     // The export callback only matters at start.

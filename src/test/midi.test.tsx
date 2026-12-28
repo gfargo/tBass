@@ -1,7 +1,9 @@
+import { once } from 'node:events'
 import test from 'ava'
-import type {
-  MidiInputEvent,
-  MidiInputListener,
+import {
+  MidiInput,
+  type MidiInputEvent,
+  type MidiInputListener,
 } from '@gfargo/tsoundkit/midi-input'
 import { delay, eventually, keyPress, plain } from '@gfargo/tsoundkit/testing'
 import { render } from 'ink-testing-library'
@@ -9,7 +11,8 @@ import React from 'react'
 import { createBank } from '../bank.js'
 import { emptyPattern, foldNote } from '../pattern.js'
 import App from '../ui/app.js'
-import { ACCENT_VELOCITY, midiAction } from '../midi.js'
+import { ACCENT_VELOCITY, midiAction, MIDI_PARTS } from '../midi.js'
+import { KNOBS } from '../sound.js'
 import { Controls } from '../ui/controls.js'
 import { makeMachine } from './helpers.js'
 
@@ -63,13 +66,23 @@ const setup = () => {
   }
 
   let suspends = 0
+  const shell = new EventTarget()
   const controls = new Controls({
     machine,
-    onSuspend() {
+    async onSuspend() {
       suspends++
+      await once(shell, 'fg')
     },
   })
-  return { ...made, played, controls, suspends: () => suspends }
+  return {
+    ...made,
+    played,
+    controls,
+    suspends: () => suspends,
+    wake() {
+      shell.dispatchEvent(new Event('fg'))
+    },
+  }
 }
 
 /**
@@ -121,13 +134,125 @@ test('every key of a 49-key keyboard plays its own note name', (t) => {
   }
 })
 
-test('drum pads, on channel 10, are not bass notes', (t) => {
-  const { controls, played } = setup()
-  const pad = { ...from(36), channel: 9, key: 'midi 0 9 36' }
-  controls.handleMidi(on(36))
-  controls.handleMidi({ type: 'noteOn', ...pad, velocity: 127 })
-  controls.handleMidi({ type: 'noteOff', ...pad })
-  t.deepEqual(played, ['on 36'])
+/**
+The events the device on `port` sends for `messages`, as tBass listens to
+them with the `midi` setting `want`.
+*/
+const heard = (
+  port: string,
+  messages: ReadonlyArray<readonly number[]>,
+  want?: string
+): MidiInputEvent[] => {
+  let send: ((bytes: number[]) => void) | undefined
+  class Input {
+    getPortCount() {
+      return 1
+    }
+
+    getPortName() {
+      return port
+    }
+
+    openPort() {
+      // Only listened to.
+    }
+
+    destroy() {
+      // Nothing to close.
+    }
+
+    on(_event: 'message', listener: (time: number, bytes: number[]) => void) {
+      send = (bytes) => {
+        listener(0, bytes)
+      }
+    }
+  }
+
+  const input = new MidiInput({ Input }, { want, only: MIDI_PARTS })
+  const events: MidiInputEvent[] = []
+  input.listen({
+    event(event) {
+      events.push(event)
+    },
+  })
+  for (const bytes of messages) {
+    send?.([...bytes])
+  }
+
+  input.close()
+  return events
+}
+
+const LAUNCHKEY = 'Launchkey MK3 49 LKMK3 MIDI Out'
+
+test('drum pads play only when the setting asks for them', (t) => {
+  const notes = (port: string, want?: string) => {
+    const { controls, played } = setup()
+    // A pad, then a key.
+    for (const event of heard(
+      port,
+      [
+        [0x99, 38, 100],
+        [0x89, 38, 0],
+        [0x90, 40, 100],
+        [0x80, 40, 0],
+      ],
+      want
+    )) {
+      controls.handleMidi(event)
+    }
+
+    return played.filter((each) => each.startsWith('on'))
+  }
+
+  for (const port of [LAUNCHKEY, 'Some Keyboard']) {
+    t.deepEqual(notes(port), ['on 40'])
+    t.deepEqual(notes(port, 'auto:keys+pads'), ['on 38', 'on 40'])
+  }
+})
+
+test("a known controller's first knobs turn the ones on the screen, in order", (t) => {
+  const { controls, machine } = setup()
+  const { sound } = machine.bank
+  // The knobs of a Launchkey MK3 send 21 to 28, from the left.
+  for (const [index, knob] of KNOBS.entries()) {
+    for (const event of heard(LAUNCHKEY, [[0xb0, 21 + index, 127]])) {
+      controls.handleMidi(event)
+    }
+
+    t.is(machine.bank.sound[knob], 1, knob)
+  }
+
+  const turned = machine.bank.sound
+  t.is(turned.wave, sound.wave)
+  for (const event of heard(LAUNCHKEY, [
+    [0xb0, 26, 0],
+    [0xb0, 27, 0],
+    [0xb0, 28, 0],
+  ])) {
+    controls.handleMidi(event)
+  }
+
+  t.is(machine.bank.sound, turned)
+})
+
+test('its faders, buttons and wheels turn nothing, even on 71 and 74', (t) => {
+  const { controls, machine } = setup()
+  const { sound } = machine.bank
+  const messages = [
+    [0xb0, 71, 127],
+    [0xb0, 74, 127],
+    [0xb0, 1, 127],
+    [0xe0, 0, 127],
+    [0xbf, 115, 127],
+  ]
+  for (const want of [undefined, 'auto:keys+knobs+faders+buttons']) {
+    for (const event of heard(LAUNCHKEY, messages, want)) {
+      controls.handleMidi(event)
+    }
+  }
+
+  t.is(machine.bank.sound, sound)
 })
 
 test('a MIDI key plays, with an accent only when struck hard', (t) => {
@@ -206,6 +331,29 @@ test('Esc and suspending let go of its keys, and a late release is nothing', (t)
   t.is(played.at(-1), 'off 38')
 })
 
+test('what was played while suspended is left out when tBass is back', async (t) => {
+  const { controls, machine, played, wake } = setup()
+  controls.handle(press("'"))
+  controls.handle(press('z', { ctrl: true }))
+  controls.handleMidi(on(40))
+  controls.handleMidi(off(40))
+  wake()
+  await delay(0)
+  // Still coming in just after.
+  controls.handleMidi(on(41))
+  controls.handleMidi(off(41))
+  t.deepEqual(played, [])
+  t.true(
+    await eventually(() => {
+      controls.handleMidi(on(43))
+      controls.handleMidi(off(43))
+      return machine.pattern.steps[0]!.on
+    })
+  )
+  t.is(machine.pattern.steps[0]!.note, 43)
+  controls.dispose()
+})
+
 test('with the help open or no room it sounds but changes nothing', (t) => {
   const { controls, machine, played } = setup()
   const { cutoff } = machine.bank.sound
@@ -222,7 +370,7 @@ test('with the help open or no room it sounds but changes nothing', (t) => {
   t.is(machine.bank.sound.cutoff, cutoff)
 })
 
-test('controllers 74 and 71 turn cutoff and resonance; the rest do nothing', (t) => {
+test('on an unknown device 74 and 71 turn cutoff and resonance; the rest nothing', (t) => {
   const { controls, machine, played } = setup()
   controls.handleMidi(control(74, 127))
   controls.handleMidi(control(71, 0))

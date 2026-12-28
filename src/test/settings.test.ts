@@ -119,6 +119,8 @@ test('midi is auto unless the file or --midi says otherwise', (t) => {
   t.is(startOptions(values, { midi: 'off' }).midi, 'off')
   t.is(midiProblem(undefined), undefined)
   t.is(midiProblem('off'), undefined)
+  t.is(midiProblem('auto:keys+knobs'), undefined)
+  t.true(midiProblem('auto:strings')?.startsWith('--midi '))
   t.true(midiProblem('')?.startsWith('--midi '))
   const blank = readSettings(settingsFile({ midi: ' ' }))
   t.is(blank.values.midi, undefined)

@@ -57,7 +57,7 @@ export type StartOptions = {
   countIn: number
   /**
   Which MIDI devices play the bass: `auto` for all of them, `off` for none,
-  or part of a device's name.
+  or part of a device's name, with the parts of it to use after a colon.
   */
   midi: string
 }
