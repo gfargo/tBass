@@ -1,5 +1,11 @@
 import { useApp, useInput, useWindowSize } from 'ink'
-import React, { useEffect, useMemo, useSyncExternalStore } from 'react'
+import React, {
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { syncNote, useHelp } from '@gfargo/tsoundkit/app-help'
 import {
   Box,
@@ -23,6 +29,11 @@ import {
   unlessDefault,
 } from '@gfargo/tsoundkit/header'
 import type { ShownMessage } from '@gfargo/tsoundkit/messages'
+import {
+  midiPart,
+  type MidiInput,
+  type MidiInputEvent,
+} from '@gfargo/tsoundkit/midi-input'
 import { cellWidth } from '@gfargo/tsoundkit/text'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
@@ -31,7 +42,7 @@ import { isEmpty, noteName, type Step } from '../pattern.js'
 import { Controls } from './controls.js'
 import { KEYS, keyLabel, SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
-import { HELP, helpSections } from './help.js'
+import { HELP, HELP_NOTES, helpSections, midiNote } from './help.js'
 import Knobs from './knobs.js'
 import Picker from './picker.js'
 import { COLORS } from './theme.js'
@@ -51,13 +62,22 @@ export type AppProps = {
   */
   readonly onExport?: () => string | Promise<string>
   /**
+  The MIDI keyboards that play the bass, from --midi or the settings file.
+  */
+  readonly midi?: Pick<MidiInput, 'listen' | 'devices'>
+  /**
   The link to tFx, when tBass sends to it: the header shows "→ tFx" and the
   look while they're linked.
   */
   readonly fxSend?: Parameters<typeof useFxState>[0]
 }
 
-export default function App({ machine, onExport, fxSend }: AppProps) {
+export default function App({
+  machine,
+  onExport,
+  midi: midiInput,
+  fxSend,
+}: AppProps) {
   const state = useSyncExternalStore(machine.subscribe, machine.getState)
   const fx = useFxState(fxSend)
   const { exit, suspendTerminal } = useApp()
@@ -101,12 +121,45 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
   const width = columns > 0 ? columns : 80
   const height = rows > 0 ? rows : 24
   const tooSmall = isTooSmall({ columns, rows }, MINIMUM)
+  const [midiDevices, setMidiDevices] = useState(() => midiInput?.devices ?? [])
+  const playMidi = useEffectEvent((event: MidiInputEvent) => {
+    controls.handleMidi(event, { tooSmall })
+  })
+  useEffect(
+    () =>
+      midiInput?.listen({
+        event(event) {
+          playMidi(event)
+        },
+        devices({ connected, gone }) {
+          setMidiDevices([...midiInput.devices])
+          machine.resolve('midi')
+          machine.say(
+            [
+              connected.length > 0 && `${connected.join(', ')} connected`,
+              gone.length > 0 && `${gone.join(', ')} unplugged`,
+            ]
+              .filter((text) => text !== false)
+              .join('; ')
+          )
+        },
+        problem(text) {
+          machine.problem(text, 'midi')
+        },
+      }),
+    [midiInput, machine]
+  )
+
   const inner = width - 2
   const sections = useMemo(() => helpSections(), [])
   const syncText = machine.syncText(inner)
   // The help's page is turned here, so no key behind the help acts.
   const help = useHelp({
     ...HELP,
+    notes:
+      midiDevices.length > 0
+        ? [...HELP_NOTES, midiNote(midiDevices)]
+        : HELP_NOTES,
     open: showHelp,
     sections,
     width: inner,
@@ -160,7 +213,10 @@ export default function App({ machine, onExport, fxSend }: AppProps) {
   return (
     <Box flexDirection="column" paddingX={1} height={height}>
       <Box flexShrink={0}>
-        <HeaderLine parts={headerParts(state, fx, inner)} width={inner} />
+        <HeaderLine
+          parts={headerParts(state, fx, inner, midiDevices)}
+          width={inner}
+        />
       </Box>
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -249,7 +305,8 @@ it, so no other part moves.
 export const headerParts = (
   state: MachineState,
   fx?: FxState,
-  width = Infinity
+  width = Infinity,
+  midi: readonly string[] = []
 ): HeaderPart[] => {
   const { bank } = state
   const swing = Math.round(bank.swing * 100)
@@ -271,6 +328,7 @@ export const headerParts = (
     state.click && { text: 'click', color: 'accent', drop: 2 },
     unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
     soundPart(state.sound),
+    midiPart(midi),
     fxPart(fx),
   ])
   return showWait(parts, width)

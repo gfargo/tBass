@@ -16,6 +16,8 @@ export const FLAGS = {
   loops: { type: 'number', default: 1 },
   force: { type: 'boolean', default: false },
   sync: { type: 'boolean', default: false },
+  // Left without a default, so the settings file can set it.
+  midi: { type: 'string' },
   // `--no-fx` turns it off.
   fx: { type: 'boolean', default: true },
   song: { type: 'boolean', default: false },

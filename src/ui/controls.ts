@@ -2,11 +2,12 @@ import { ConfirmTwice } from '@gfargo/tsoundkit/confirm'
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { KEY_RELEASE_TEXT } from '@gfargo/tsoundkit/ink'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
+import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
 import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
-import { isEmpty } from '../pattern.js'
+import { foldNote, isEmpty } from '../pattern.js'
 import { PREVIEW_LEVEL } from '../samples.js'
 import {
   KNOB_BIG_STEP,
@@ -14,6 +15,7 @@ import {
   KNOB_STEP,
   KNOBS,
   SAMPLE_MODES,
+  type Knob,
   type SampleMode,
 } from '../sound.js'
 import {
@@ -54,6 +56,22 @@ const ARROWS: Partial<Record<string, readonly ['cursor' | 'pitch', number]>> = {
 }
 
 /**
+A MIDI key struck harder than this is an accent: about halfway between the
+plain and accented notes of a MIDI export, and just over the 100 that
+keyboards without velocity send.
+*/
+export const ACCENT_VELOCITY = 100
+
+/**
+The knobs a MIDI keyboard's own knobs turn: the controllers MIDI sets aside
+for a filter's cutoff and resonance.
+*/
+const MIDI_KNOBS: Partial<Record<number, Knob>> = {
+  74: 'cutoff',
+  71: 'resonance',
+}
+
+/**
 The sample set picker, while it's open: tSoundKit's, as every app has it.
 */
 export type PickerState = SetPickerState<SampleMode>
@@ -87,9 +105,14 @@ export class Controls {
   private readonly listeners = new Set<() => void>()
   private readonly tracker: KeyTracker
   /**
-  The note each held key started, and whether Shift was down.
+  The note each held key started, a MIDI keyboard's keys among them, and
+  whether Shift was down.
   */
   private readonly held = new Map<string, number>()
+  /**
+  The held keys that are a MIDI keyboard's, which the tracker doesn't know.
+  */
+  private readonly midiKeys = new Set<string>()
   private readonly accents = new Map<string, boolean>()
   private exporting = false
   /**
@@ -161,7 +184,7 @@ export class Controls {
   dispose(): void {
     this.confirmer.dispose()
     this.picker.close()
-    this.tracker.releaseAll()
+    this.releaseKeys()
     this.tracker.dispose()
     this.listeners.clear()
   }
@@ -183,6 +206,58 @@ export class Controls {
       }
 
       this.handle(normalizeKey(each, flags))
+    }
+  }
+
+  /**
+  A MIDI keyboard's key or knob. Its notes take the note keys' way, so they
+  are heard and recorded the same. While the help is open or the window is
+  too small they still sound, but write nothing, and its knobs do nothing:
+  nothing changes out of sight.
+  */
+  handleMidi(
+    event: MidiInputEvent,
+    { tooSmall = false }: { tooSmall?: boolean } = {}
+  ): void {
+    const outOfSight = tooSmall || this.state.showHelp
+    switch (event.type) {
+      case 'noteOn': {
+        this.confirmer.key(undefined)
+        this.midiKeys.add(event.key)
+        this.startNote(
+          event.key,
+          foldNote(event.note),
+          event.velocity > ACCENT_VELOCITY,
+          outOfSight
+        )
+        break
+      }
+
+      case 'noteOff': {
+        this.midiKeys.delete(event.key)
+        this.noteUp(event.key)
+        break
+      }
+
+      case 'control': {
+        const knob = MIDI_KNOBS[event.controller]
+        if (
+          knob !== undefined &&
+          !outOfSight &&
+          this.state.picker === undefined
+        ) {
+          this.options.machine.setKnob(knob, event.value / 127)
+        }
+
+        break
+      }
+
+      // One voice, which each new key takes over, has nothing for a pedal to
+      // hold, and it has no pitch bend.
+      case 'pedal':
+      case 'pitchBend': {
+        break
+      }
     }
   }
 
@@ -516,19 +591,19 @@ export class Controls {
       }
 
       case 'silence': {
-        this.tracker.releaseAll()
+        this.releaseKeys()
         machine.silence()
         break
       }
 
       case 'suspend': {
-        this.tracker.releaseAll()
+        this.releaseKeys()
         this.options.onSuspend?.()
         break
       }
 
       case 'quit': {
-        this.tracker.releaseAll()
+        this.releaseKeys()
         this.options.onQuit?.()
         break
       }
@@ -664,25 +739,58 @@ export class Controls {
       return
     }
 
+    this.startNote(
+      char,
+      this.options.machine.keyNote(offset),
+      this.accents.get(char) ?? false
+    )
+  }
+
+  /**
+  Play `note` until `key` comes up. With the sample set picker open, or
+  `onlyHear`, it sounds and writes nothing.
+  */
+  private startNote(
+    key: string,
+    note: number,
+    accent: boolean,
+    onlyHear = false
+  ): void {
     const { machine } = this.options
-    const note = machine.keyNote(offset)
-    this.held.set(char, note)
-    const accent = this.accents.get(char) ?? false
-    if (this.state.picker === undefined) {
-      machine.noteDown(note, accent)
-    } else {
+    this.held.set(key, note)
+    if (onlyHear || this.state.picker !== undefined) {
       machine.hearNote(note, accent)
+    } else {
+      machine.noteDown(note, accent)
     }
   }
 
-  private noteUp(char: string): void {
-    const note = this.held.get(char)
+  /**
+  A key came up. The same note held on another key, of the computer's or a
+  MIDI keyboard's, goes on.
+  */
+  private noteUp(key: string): void {
+    const note = this.held.get(key)
     if (note === undefined) {
       return
     }
 
-    this.held.delete(char)
-    this.options.machine.noteUp(note)
+    this.held.delete(key)
+    if (!new Set(this.held.values()).has(note)) {
+      this.options.machine.noteUp(note)
+    }
+  }
+
+  /**
+  Let go of every key held, a MIDI keyboard's too.
+  */
+  private releaseKeys(): void {
+    this.tracker.releaseAll()
+    for (const key of this.midiKeys) {
+      this.noteUp(key)
+    }
+
+    this.midiKeys.clear()
   }
 
   private syncMode(): void {

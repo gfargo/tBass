@@ -1,5 +1,6 @@
 import { splitCommand } from '@gfargo/tsoundkit/players'
 import { keysSettingReason } from '@gfargo/tsoundkit/keymap'
+import { MIDI_AUTO, midiReason } from '@gfargo/tsoundkit/midi-input'
 import {
   folderReason,
   latencyReason,
@@ -21,8 +22,8 @@ What `settings.json` can hold: the settings every app shares, how many
 notes Backspace can take back, the bars of count-in before recording,
 where the export key saves, and the colours: `auto` (the default) reads the
 terminal's background, `dark` or `light` picks them. The shared settings are
-the output, the stream command, the latency, how much the player buffers
-and the keys for the shared actions. tBass never plays a file, so it has no
+the output, the stream command, the latency, how much the player buffers,
+the keys for the shared actions and the MIDI keyboards to play from. tBass never plays a file, so it has no
 `player`.
 */
 export const SETTINGS = {
@@ -33,6 +34,7 @@ export const SETTINGS = {
     'playerBuffer',
     'keys',
     'exportFolder',
+    'midi',
   ]).schema,
   undo: 'number',
   countIn: 'number',
@@ -53,6 +55,11 @@ export type StartOptions = {
   playerBuffer: number | undefined
   undo: number
   countIn: number
+  /**
+  Which MIDI devices play the bass: `auto` for all of them, `off` for none,
+  or part of a device's name.
+  */
+  midi: string
 }
 
 export type Settings = SettingValues<typeof SETTINGS>
@@ -76,6 +83,14 @@ export const countInProblem = (
 ): string | undefined => {
   const reason = countInReason(value)
   return reason === undefined ? undefined : `--count-in ${reason}`
+}
+
+/**
+Checks the MIDI flag. Returns why it can't be used, or undefined.
+*/
+export const midiProblem = (value: string | undefined): string | undefined => {
+  const reason = midiReason(value)
+  return reason === undefined ? undefined : `--midi ${reason}`
 }
 
 /**
@@ -111,6 +126,7 @@ const checks: {
   countIn: countInReason,
   exportFolder: (value) =>
     value === undefined ? undefined : folderReason(value),
+  midi: midiReason,
   theme: (value) => (value === undefined ? undefined : themeCheck(value)),
 }
 
@@ -159,6 +175,7 @@ export const startOptions = (
       playerBuffer: undefined,
       undo: DEFAULT_UNDO_STEPS,
       countIn: DEFAULT_COUNT_IN,
+      midi: MIDI_AUTO,
     },
     defined({
       output: settings.output,
@@ -167,6 +184,7 @@ export const startOptions = (
       playerBuffer: settings.playerBuffer,
       undo: settings.undo,
       countIn: settings.countIn,
+      midi: settings.midi,
     }),
     defined(flags)
   )

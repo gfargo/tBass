@@ -51,6 +51,17 @@ export const DEFAULT_NOTE = 36
 export const clampNote = (note: number): number =>
   Math.min(HIGHEST_NOTE, Math.max(LOWEST_NOTE, Math.round(note)))
 
+/**
+`note` moved by octaves to one a step can hold, for a MIDI keyboard that
+reaches past them: every key plays, and keeps its note's name.
+*/
+export const foldNote = (note: number): number =>
+  note > HIGHEST_NOTE
+    ? note - 12 * Math.ceil((note - HIGHEST_NOTE) / 12)
+    : note < LOWEST_NOTE
+      ? note + 12 * Math.ceil((LOWEST_NOTE - note) / 12)
+      : note
+
 export const clampLength = (length: number): number =>
   Math.min(MAX_STEPS, Math.max(1, Math.round(length)))
 

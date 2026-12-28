@@ -16,6 +16,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
 - **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
 - **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive, and five starter sounds to begin from
+- **MIDI keyboards**: plug one in and play, with accents when you strike hard and its knobs on the filter
 - **Recording** that puts the notes you play on the step you heard
 - **Swing, tap tempo and a click**, with tap and click on `0` and `5`, as in tPiano and tBand
 - **WAV and MIDI export**, from inside the app or the command line
@@ -75,6 +76,22 @@ The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](
 `Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, `Shift+7` clears the song, or `Shift+1`–`4` copies over a pattern with notes in it, the message line asks you to press the key again. The question goes after three seconds or at any other key, and holding the key down never answers it. A clear can be taken back like any other change: `Backspace` brings back what `\` or `Shift+7` cleared, and `Ctrl+Y` clears it again. Taking back a change to a pattern you aren't looking at goes to that pattern while the line is stopped, and names it while the line plays.
 
 `Shift+1`–`4` copies the pattern you're on to another and stays where you are, so what's playing and song mode carry on.
+
+### MIDI keyboards
+
+Plug in a MIDI keyboard, before or after you start tBass, and play: the header names it (`midi: KeyStep 37`). Its keys do what the note keys do, so they are heard, recorded and written in [step entry](#step-entry) the same way, whatever octave `[` and `]` are on.
+
+- **Accents**: tBass knows only plain and accented notes. A key struck harder than velocity 100 (of 127) is an accent, as `Shift` is.
+- **Range**: steps hold notes from E0 to C5. A key past either end plays the same note in the nearest octave that fits, so C6 on a big keyboard plays C5.
+- **One note at a time**: a new key takes over from the one held, starting its note afresh. Letting go of it stops the sound, even with the first key still down, as with the note keys. Slides belong to steps (`;`), so playing overlapping notes doesn't make one.
+- **Knobs**: controller 74 turns the cutoff and 71 the resonance, the numbers MIDI sets aside for them. The knob jumps to where yours is.
+- The sustain pedal, the pitch wheel and other controllers do nothing: with one voice there's nothing for a pedal to hold under the next note.
+
+With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out.
+
+tBass listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. Keep the choice as `midi` in your [settings file](#settings). If a device by that name isn't there, tBass says so, and connects once it's plugged in.
+
+MIDI comes from [`@julusian/midi`](https://github.com/Julusian/node-midi), a native module that npm installs where it can. Where it can't, tBass plays without MIDI. On Linux it needs ALSA's sequencer (`/dev/snd/seq`; `sudo modprobe snd-seq` if it's missing).
 
 ### Writing a line
 
@@ -167,6 +184,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
+--midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and Enter saves the result as your latency setting, Esc skips
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)
@@ -201,6 +219,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
 | `undo`         | `--undo`     | Changes `Backspace` can take back, 0 to 1000                                                                                                                                                                       |
 | `countIn`      | `--count-in` | Bars of clicks before recording from a stop, 0 to 2                                                                                                                                                                |
 | `exportFolder` |              | Where the export key and `tbass export` with no file name save (the folder you started in unless set; made if it isn't there). `~` is your home folder, and a relative path starts from the settings file's folder |
+| `midi`         | `--midi`     | The [MIDI keyboards](#midi-keyboards) to play from: `auto` (the default) for all, `off` for none, or part of a device's name                                                                                       |
 | `theme`        |              | `auto` (the default) reads your terminal's background; `dark` or `light` picks the colours                                                                                                                         |
 
 Every key is optional, and a flag typed on the command line wins over the file. tDrums, tPiano and tBand read the same `output`, `stream`, `latency`, `playerBuffer` and `keys` keys from their own folders. A mistake in the file is shown as a notice when tBass starts, and the setting keeps its default.
@@ -307,7 +326,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/engine` is the sound: `voice.ts` is the bass voice and `engine.ts` is the sequencer, which renders every note on its exact sample.
 - `src/samples.ts` loads sample sets for the voice to play, and says how loud the picker plays them. The picker itself is tSoundKit's.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
-- Key press and release, the shared key map, settings, sync, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
+- Key press and release, the shared key map, settings, sync, MIDI keyboards, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
 - `scripts/scenes.mjs` lists the screenshots: `yarn screenshots` (tSoundKit's `tsoundkit-shots`) retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one, and `yarn screenshots --help` says how scenes are written.
 
 ## Releasing
