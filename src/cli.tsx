@@ -88,7 +88,7 @@ import App from './ui/app.js'
 import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
-import { ACCENT_VELOCITY } from './ui/controls.js'
+import { ACCENT_VELOCITY } from './midi.js'
 import { HIGHEST_NOTE, LOWEST_NOTE, noteName } from './pattern.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
@@ -145,7 +145,8 @@ const helpText = (): string =>
     A MIDI keyboard plays the bass as the note keys do, one note at a
     time. A key struck harder than velocity ${ACCENT_VELOCITY} is an accent. Notes past
     ${noteName(LOWEST_NOTE)} to ${noteName(HIGHEST_NOTE)} play in the nearest octave there. Controller 74 turns the
-    cutoff and 71 the resonance; the pedal and the pitch wheel do nothing.
+    cutoff and 71 the resonance. The pedal, the pitch wheel and notes on
+    channel 10, where drum pads play, do nothing.
 
 ${soundHelpText('tBass')}
 
@@ -426,7 +427,7 @@ const engine = new BassEngine(
 )
 // While tFx is running it gets a copy of the sound to add its reverb and
 // echo to. Only the live output is sent: not calibration or export.
-const [{ output, problems }, link, midi] = await Promise.all([
+const [{ output, problems }, link] = await Promise.all([
   openOutput(engine, {
     fx: cli.flags.fx && { app: 'tbass' },
     prefer: options.output,
@@ -435,15 +436,7 @@ const [{ output, problems }, link, midi] = await Promise.all([
     playerBuffer: options.playerBuffer,
   }),
   joinSync(),
-  // MIDI keyboards play it, those plugged in later too. Without MIDI on the
-  // machine it plays on, and says so only when a device was asked for.
-  openMidiInput({ want: options.midi }),
 ])
-if (midi.problem !== undefined) {
-  // It clears once the device is plugged in.
-  notices.push({ text: midi.problem, id: 'midi' })
-}
-
 if (output.kind !== 'stream' && problems.length > 0) {
   notices.push({ text: `Sound: ${problems.join('; ')}` })
 }
@@ -491,6 +484,15 @@ output.onNotice = (message) => {
   machine.resolve('sound')
   machine.changed()
   machine.say(message)
+}
+
+// MIDI keyboards play it, those plugged in later too. Without MIDI on the
+// machine it plays on, and says so only when a device was asked for. Opened
+// last, so the app hears of any device plugged in from here on.
+const midi = await openMidiInput({ want: options.midi })
+if (midi.problem !== undefined) {
+  // It clears once the device is plugged in.
+  notices.push({ text: midi.problem, id: 'midi' })
 }
 
 // What went wrong as tBass started, each on its own until Esc; the help

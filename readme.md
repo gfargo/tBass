@@ -85,6 +85,7 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 - **Range**: steps hold notes from E0 to C5. A key past either end plays the same note in the nearest octave that fits, so C6 on a big keyboard plays C5.
 - **One note at a time**: a new key takes over from the one held, starting its note afresh. Letting go of it stops the sound, even with the first key still down, as with the note keys. Slides belong to steps (`;`), so playing overlapping notes doesn't make one.
 - **Knobs**: controller 74 turns the cutoff and 71 the resonance, the numbers MIDI sets aside for them. The knob jumps to where yours is.
+- **Drum pads**: notes on MIDI channel 10, where drum pads usually play, are left out, so set a keyboard's keys to another channel.
 - The sustain pedal, the pitch wheel and other controllers do nothing: with one voice there's nothing for a pedal to hold under the next note.
 
 With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out.
@@ -325,6 +326,7 @@ yarn screenshots  # retake the readme's screenshots (needs tmux; ffmpeg for the 
 - `src/pattern.ts` holds patterns and the edits on them; `src/bank.ts` saves and loads them.
 - `src/engine` is the sound: `voice.ts` is the bass voice and `engine.ts` is the sequencer, which renders every note on its exact sample.
 - `src/samples.ts` loads sample sets for the voice to play, and says how loud the picker plays them. The picker itself is tSoundKit's.
+- `src/midi.ts` says what each key and knob of a MIDI keyboard does.
 - `src/machine.ts` is the bass machine itself, with no UI: the Ink app in `src/ui` only renders its state and sends it keys.
 - Key press and release, the shared key map, settings, sync, MIDI keyboards, sample sets, WAV and MIDI come from [tSoundKit](https://github.com/gfargo/tSoundKit).
 - `scripts/scenes.mjs` lists the screenshots: `yarn screenshots` (tSoundKit's `tsoundkit-shots`) retakes the pictures in `media` from the built app, in tmux, with the starter patterns and nothing from your home folder. `yarn screenshots tbass-help` retakes just one, and `yarn screenshots --help` says how scenes are written.

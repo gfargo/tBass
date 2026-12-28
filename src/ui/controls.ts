@@ -7,7 +7,8 @@ import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
 import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
-import { foldNote, isEmpty } from '../pattern.js'
+import { midiAction } from '../midi.js'
+import { isEmpty } from '../pattern.js'
 import { PREVIEW_LEVEL } from '../samples.js'
 import {
   KNOB_BIG_STEP,
@@ -15,7 +16,6 @@ import {
   KNOB_STEP,
   KNOBS,
   SAMPLE_MODES,
-  type Knob,
   type SampleMode,
 } from '../sound.js'
 import {
@@ -53,22 +53,6 @@ const ARROWS: Partial<Record<string, readonly ['cursor' | 'pitch', number]>> = {
   right: ['cursor', 1],
   up: ['pitch', 1],
   down: ['pitch', -1],
-}
-
-/**
-A MIDI key struck harder than this is an accent: about halfway between the
-plain and accented notes of a MIDI export, and just over the 100 that
-keyboards without velocity send.
-*/
-export const ACCENT_VELOCITY = 100
-
-/**
-The knobs a MIDI keyboard's own knobs turn: the controllers MIDI sets aside
-for a filter's cutoff and resonance.
-*/
-const MIDI_KNOBS: Partial<Record<number, Knob>> = {
-  74: 'cutoff',
-  71: 'resonance',
 }
 
 /**
@@ -219,43 +203,31 @@ export class Controls {
     event: MidiInputEvent,
     { tooSmall = false }: { tooSmall?: boolean } = {}
   ): void {
+    const action = midiAction(event)
+    if (action === undefined) {
+      return
+    }
+
     const outOfSight = tooSmall || this.state.showHelp
-    switch (event.type) {
-      case 'noteOn': {
+    switch (action.type) {
+      case 'play': {
         this.confirmer.key(undefined)
-        this.midiKeys.add(event.key)
-        this.startNote(
-          event.key,
-          foldNote(event.note),
-          event.velocity > ACCENT_VELOCITY,
-          outOfSight
-        )
+        this.midiKeys.add(action.key)
+        this.startNote(action.key, action.note, action.accent, outOfSight)
         break
       }
 
-      case 'noteOff': {
-        this.midiKeys.delete(event.key)
-        this.noteUp(event.key)
+      case 'release': {
+        this.midiKeys.delete(action.key)
+        this.noteUp(action.key)
         break
       }
 
-      case 'control': {
-        const knob = MIDI_KNOBS[event.controller]
-        if (
-          knob !== undefined &&
-          !outOfSight &&
-          this.state.picker === undefined
-        ) {
-          this.options.machine.setKnob(knob, event.value / 127)
+      case 'knob': {
+        if (!outOfSight && this.state.picker === undefined) {
+          this.options.machine.setKnob(action.knob, action.value)
         }
 
-        break
-      }
-
-      // One voice, which each new key takes over, has nothing for a pedal to
-      // hold, and it has no pitch bend.
-      case 'pedal':
-      case 'pitchBend': {
         break
       }
     }

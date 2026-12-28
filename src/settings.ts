@@ -23,8 +23,8 @@ notes Backspace can take back, the bars of count-in before recording,
 where the export key saves, and the colours: `auto` (the default) reads the
 terminal's background, `dark` or `light` picks them. The shared settings are
 the output, the stream command, the latency, how much the player buffers,
-the keys for the shared actions and the MIDI keyboards to play from. tBass never plays a file, so it has no
-`player`.
+the keys for the shared actions and the MIDI keyboards to play from. tBass
+never plays a file, so it has no `player`.
 */
 export const SETTINGS = {
   ...sharedSettings([

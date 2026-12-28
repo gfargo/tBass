@@ -9,7 +9,8 @@ import React from 'react'
 import { createBank } from '../bank.js'
 import { emptyPattern, foldNote } from '../pattern.js'
 import App from '../ui/app.js'
-import { ACCENT_VELOCITY, Controls } from '../ui/controls.js'
+import { ACCENT_VELOCITY, midiAction } from '../midi.js'
+import { Controls } from '../ui/controls.js'
 import { makeMachine } from './helpers.js'
 
 const from = (note: number) => ({
@@ -110,6 +111,23 @@ test('notes past what a step holds play in the nearest octave there', (t) => {
     [0, 15, 16, 36, 72, 73, 84, 85, 127].map((note) => foldNote(note)),
     [24, 27, 16, 36, 72, 61, 72, 61, 67]
   )
+})
+
+test('every key of a 49-key keyboard plays its own note name', (t) => {
+  for (let note = 36; note <= 84; note++) {
+    const action = midiAction(on(note))
+    const played = action?.type === 'play' ? action.note : -1
+    t.is(played, note <= 72 ? note : note - 12)
+  }
+})
+
+test('drum pads, on channel 10, are not bass notes', (t) => {
+  const { controls, played } = setup()
+  const pad = { ...from(36), channel: 9, key: 'midi 0 9 36' }
+  controls.handleMidi(on(36))
+  controls.handleMidi({ type: 'noteOn', ...pad, velocity: 127 })
+  controls.handleMidi({ type: 'noteOff', ...pad })
+  t.deepEqual(played, ['on 36'])
 })
 
 test('a MIDI key plays, with an accent only when struck hard', (t) => {
