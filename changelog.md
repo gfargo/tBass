@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/gfargo/tBass/compare/v0.16.0...v0.17.0) (2026-12-28)
+
+
+### 🌟 New Features
+
+* know more MIDI controllers ([#94](https://github.com/gfargo/tBass/issues/94)) ([c8aa4e4](https://github.com/gfargo/tBass/commit/c8aa4e42b050b1b560e3ed024c83265d7278b2e7))
+
 ## [0.16.0](https://github.com/gfargo/tBass/compare/v0.15.4...v0.16.0) (2026-12-28)
 
 
