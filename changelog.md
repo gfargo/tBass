@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/gfargo/tBass/compare/v0.19.0...v0.19.1) (2026-12-29)
+
+
+### 🐞 Bug Fixes
+
+* keep the line playing under a solo ([#102](https://github.com/gfargo/tBass/issues/102)) ([7866549](https://github.com/gfargo/tBass/commit/7866549db47eea710f0e045735295b86595f3f97))
+
 ## [0.19.0](https://github.com/gfargo/tBass/compare/v0.18.1...v0.19.0) (2026-12-29)
 
 
