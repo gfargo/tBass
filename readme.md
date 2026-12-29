@@ -112,6 +112,10 @@ With the pattern stopped:
 4. Press `.` to turn a step on or off, `,` to accent it and `;` to slide from it into the next note.
 5. Press `Space` to hear it, and turn the knobs while it plays.
 
+### Soloing over the line
+
+While the line plays and recording is off, the note keys and a MIDI keyboard play over it, on a voice of their own with the same sound and knobs. The line goes on under your solo, and nothing you play is written. While recording, a key takes the line's place instead, as each step holds one note.
+
 ### The grid
 
 Each step shows its note, with `!` under it for an accent and `~` for a slide. An accented step plays louder and opens the filter further, and accents close together build on each other. A slide glides into the next note and holds the note under it, so two notes in a row become one bending note. The playing step is lit in green, and the cursor is in reverse video. In a window too small for every step, the grid shows as many rows as fit around the cursor, or the playing step while it plays, and says which steps are out of sight, such as `steps 25–32 ↓`.

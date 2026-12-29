@@ -268,7 +268,7 @@ test('a note key let go with the picker or the help open ends its note', (t) => 
     controls.handle(press('', { name: 'escape' }))
     output.heard = []
     output.advance(3)
-    t.false(engine.voice.sounding, open.char)
+    t.false(engine.solo.sounding, open.char)
     t.true(rms(output.heard, output.heard.length - 800) < 0.001, open.char)
     machine.dispose()
     controls.dispose()
@@ -509,7 +509,7 @@ test('note keys still play with the picker open, and write nothing', (t) => {
   controls.handle(press('`'))
   controls.handle(press('z'))
   output.advance(0.05)
-  t.true(engine.voice.sounding)
+  t.true(engine.solo.sounding)
   t.false(machine.pattern.steps[0]!.on)
   controls.handle(press('z', { type: 'release' }))
   t.not(controls.getState().picker, undefined)

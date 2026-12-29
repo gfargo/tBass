@@ -32,6 +32,22 @@ test('stopped, a note key only plays, as in the other apps', (t) => {
   t.false(machine.getState().stepEntry)
 })
 
+test('keys play over the line, and take its place only while recording', (t) => {
+  const { machine } = makeMachine(bankWith('c2 c2 c2 c2'))
+  const { engine } = machine
+  machine.play()
+  engine.render(100)
+  machine.noteDown(48, false)
+  engine.render(4000)
+  t.true(engine.solo.sounding)
+  t.true(engine.voice.sounding)
+  machine.noteUp(48)
+  engine.render(4000)
+  t.false(engine.solo.sounding)
+  t.true(machine.playing)
+  machine.dispose()
+})
+
 test('step entry writes at the cursor, moves on and says so', (t) => {
   const { machine, changes } = makeMachine(bankWith())
   machine.toggleStepEntry()

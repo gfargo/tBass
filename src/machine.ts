@@ -1092,10 +1092,11 @@ export class BassMachine {
   /**
   A note key went down. Recording, it lands on the step heard; stopped with
   step entry on, it goes in at the cursor and the cursor moves on;
-  otherwise it is only heard, as in tPiano, tDrums and tBand.
+  otherwise it is only heard, over the line if that plays, as in tPiano,
+  tDrums and tBand.
   */
   noteDown(note: number, accent: boolean): void {
-    this.engine.noteDown(note, accent, this.output.playFrame())
+    this.soundKey(note, accent)
     if (this.playing && this.recordingValue) {
       const target = this.recordStep()
       if (target !== undefined) {
@@ -1129,9 +1130,22 @@ export class BassMachine {
   */
   hearNote(note: number, accent: boolean): void {
     if (this.hearSource === undefined) {
-      this.engine.noteDown(note, accent, this.output.playFrame())
+      this.soundKey(note, accent)
     } else {
       this.engine.hearDown(note, accent, this.output.playFrame())
+    }
+  }
+
+  /**
+  Play a key's note. One being recorded takes the line's voice, as it will
+  once it's a step; any other has a voice of its own, and the line plays on.
+  */
+  private soundKey(note: number, accent: boolean): void {
+    const frame = this.output.playFrame()
+    if (this.playing && this.recordingValue) {
+      this.engine.noteDown(note, accent, frame)
+    } else {
+      this.engine.soloDown(note, accent, frame)
     }
   }
 
@@ -1561,8 +1575,10 @@ export class BassMachine {
   }
 
   private filterPosition(): number {
-    const hertz = this.engine.voice.cutoffNow
-    return hertz <= 0 || !this.engine.voice.sounding
+    const { voice: line, solo } = this.engine
+    const voice = line.sounding ? line : solo
+    const hertz = voice.cutoffNow
+    return hertz <= 0 || !voice.sounding
       ? this.bankValue.sound.cutoff
       : Math.min(1, Math.max(0, Math.log(hertz / 40) / Math.log(200)))
   }

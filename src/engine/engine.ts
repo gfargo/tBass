@@ -79,7 +79,12 @@ export class BassEngine {
   frame = 0
   readonly voice: BassVoice
   /**
-  A second voice for the keys while the sample set picker is open: it plays
+  The keys' own voice, with the same sound and knobs, so a solo plays over
+  the line rather than in place of it.
+  */
+  readonly solo: BassVoice
+  /**
+  A third voice for the keys while the sample set picker is open: it plays
   the set marked there, through the voice's own knobs, over the line and
   the voice. It plays only with a `source`.
   */
@@ -155,9 +160,14 @@ export class BassEngine {
   private blockStart = 0
   private mono = new Float32Array(2048)
   /**
-  A note held from the keyboard, for which no step should be cut off.
+  A note held from the keyboard on the line's voice, as while recording,
+  for which no step should be cut off.
   */
   private live: number | undefined
+  /**
+  The note held on the solo voice.
+  */
+  private soloLive: number | undefined
   /**
   The note held on the hearing voice, and the sound it last took the
   knobs from.
@@ -172,6 +182,8 @@ export class BassEngine {
   ) {
     this.voice = new BassVoice(sampleRate)
     this.voice.sound = sound
+    this.solo = new BassVoice(sampleRate)
+    this.solo.sound = sound
     this.hearing = new BassVoice(sampleRate)
     this.pattern = pattern
     this.clicks = clickSounds(sampleRate)
@@ -186,6 +198,7 @@ export class BassEngine {
 
   set bend(semitones: number) {
     this.voice.bend = semitones
+    this.solo.bend = semitones
     this.hearing.bend = semitones
   }
 
@@ -327,7 +340,8 @@ export class BassEngine {
   }
 
   /**
-  A note from the keyboard: play `note` at `frame` until `noteUp`.
+  A note from the keyboard in place of the line, as one being recorded into
+  it is: play `note` at `frame` until `noteUp`.
   */
   noteDown(note: number, accent: boolean, frame = this.frame): void {
     this.schedule(
@@ -344,16 +358,39 @@ export class BassEngine {
     )
   }
 
+  /**
+  A note from the keyboard over the line, on a voice of its own: play `note`
+  at `frame` until `noteUp`.
+  */
+  soloDown(note: number, accent: boolean, frame = this.frame): void {
+    this.schedule(
+      frame,
+      () => {
+        this.soloLive = note
+        this.solo.noteOn(note, accent, true)
+      },
+      true
+    )
+  }
+
+  /**
+  A key came up: its note ends on whichever voice holds it.
+  */
   noteUp(note: number, frame = this.frame): void {
     this.schedule(
       frame,
       () => {
-        if (this.live !== note) {
+        if (this.live === note) {
+          this.live = undefined
+          this.voice.noteOff()
+        }
+
+        if (this.soloLive !== note) {
           return
         }
 
-        this.live = undefined
-        this.voice.noteOff()
+        this.soloLive = undefined
+        this.solo.noteOff()
       },
       true
     )
@@ -451,6 +488,8 @@ export class BassEngine {
     this.live = undefined
     this.holding = false
     this.voice.silence()
+    this.soloLive = undefined
+    this.solo.silence()
     this.hearLive = undefined
     this.hearing.silence()
     this.clickVoices = []
@@ -548,7 +587,7 @@ export class BassEngine {
       return
     }
 
-    // A key held down plays over the line.
+    // A key held down on this voice plays in place of the line.
     if (this.live !== undefined) {
       return
     }
@@ -580,6 +619,9 @@ export class BassEngine {
 
   private renderVoice(offset: number, count: number): void {
     this.voice.render(this.mono, offset, count)
+    this.solo.sound = this.voice.sound
+    this.solo.source = this.voice.source
+    this.solo.render(this.mono, offset, count)
     if (this.hearing.source === undefined) {
       return
     }
