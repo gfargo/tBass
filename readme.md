@@ -94,6 +94,8 @@ With the sample set list or the help open, or the window too small, its keys sti
 
 In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: its track buttons pick which, and the header says `midi: on tsynth` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
+On a Novation Launchkey MK3, the screen says what tBass is doing. The keyboard goes back to normal when the app quits. To leave it alone, such as for a DAW, run `tmusic lights off`, or put `{"midiLights": false}` in the `settings.json` of the `tsoundkit` config folder, beside tBass's own.
+
 tBass listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. After a colon you can pick parts of the device, from `keys`, `pads`, `knobs`, `faders` and `buttons`: `--midi auto:keys` leaves the knobs alone, so another app can have them, and `--midi auto:keys+pads+knobs` plays the pads as notes too. Keep the choice as `midi` in your [settings file](#settings). If a device by that name isn't there, tBass says so, and connects once it's plugged in.
 
 MIDI comes from [`@julusian/midi`](https://github.com/Julusian/node-midi), a native module that npm installs where it can. Where it can't, tBass plays without MIDI. On Linux it needs ALSA's sequencer (`/dev/snd/seq`; `sudo modprobe snd-seq` if it's missing).
