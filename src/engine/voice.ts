@@ -79,6 +79,13 @@ export class BassVoice {
   private phase = 0
   private frequency = noteFrequency(36)
   private target = noteFrequency(36)
+  /**
+  Where the pitch wheel is, in semitones. Only notes played on the keys
+  follow it, easing to it as the knobs do; the line stays on pitch.
+  */
+  bend = 0
+  private bends = false
+  private bendNow = 0
   private gate = false
   private level = 0
   private peak = NORMAL_LEVEL
@@ -142,11 +149,13 @@ export class BassVoice {
 
   /**
   Start a note: on pitch at once, and the filter envelope starts again
-  from the top. Only a slide glides.
+  from the top. Only a slide glides. With `bends` it follows the pitch wheel.
   */
-  noteOn(note: number, accent: boolean): void {
+  noteOn(note: number, accent: boolean, bends = false): void {
     this.target = noteFrequency(note)
     this.frequency = this.target
+    this.bends = bends
+    this.bendNow = bends ? this.bend : 0
 
     this.startSample(note)
 
@@ -172,12 +181,13 @@ export class BassVoice {
   Glide to a new note without starting the envelope again: the note before
   slid into this one.
   */
-  slideTo(note: number, accent: boolean): void {
+  slideTo(note: number, accent: boolean, bends = false): void {
     if (!this.gate) {
-      this.noteOn(note, accent)
+      this.noteOn(note, accent, bends)
       return
     }
 
+    this.bends = bends
     this.target = noteFrequency(note)
     this.peak = accent ? ACCENT_LEVEL : NORMAL_LEVEL
     if (accent) {
@@ -245,10 +255,10 @@ export class BassVoice {
 
   /**
   The next sample of the sample sound, read between samples at the rate
-  the glide asks for. A sound with a loop goes round it; one without is
+  the glide and the pitch wheel (`bent`, as a ratio) ask for. A sound with a loop goes round it; one without is
   silence once it has run out.
   */
-  private sampleWave(): number {
+  private sampleWave(bent: number): number {
     const { buffer, bufferLoop } = this
     if (buffer === undefined) {
       return 0
@@ -275,9 +285,9 @@ export class BassVoice {
 
     const fraction = this.position - at
     const value = buffer[at]! + (next - buffer[at]!) * fraction
-    this.position += this.bufferKeys
-      ? 1
-      : this.frequency / noteFrequency(this.bufferNote)
+    this.position +=
+      bent *
+      (this.bufferKeys ? 1 : this.frequency / noteFrequency(this.bufferNote))
     return value * this.bufferGain
   }
 
@@ -303,11 +313,13 @@ export class BassVoice {
 
       // Pitch: slide toward the target in equal steps of pitch.
       this.frequency *= (this.target / this.frequency) ** this.glide
-      const increment = this.frequency / sampleRate
+      this.bendNow += ((this.bends ? this.bend : 0) - this.bendNow) * this.knob
+      const bent = this.bendNow === 0 ? 1 : 2 ** (this.bendNow / 12)
+      const increment = (this.frequency * bent) / sampleRate
 
       // The wave.
       let wave = sampling
-        ? this.sampleWave()
+        ? this.sampleWave(bent)
         : 2 * this.phase - 1 - blep(this.phase, increment)
       if (square && !sampling) {
         let half = this.phase + 0.5

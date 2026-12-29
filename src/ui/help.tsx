@@ -86,7 +86,7 @@ export const HELP_NOTES = [
 What a MIDI keyboard does here, under the help's keys.
 */
 export const midiNote = (devices: readonly string[]): string =>
-  `MIDI: ${devices.join(', ')} plays the bass as the note keys do, with an accent when struck hard. Its first five knobs turn the ones here, from the left.`
+  `MIDI: ${devices.join(', ')} plays the bass as the note keys do, with an accent when struck hard. Its first five knobs turn the ones here, from the left, its pitch wheel bends, and its transport buttons play and record.`
 
 /**
 The help's own parts for tSoundKit's `useHelp` and `appHelp`: the keys,

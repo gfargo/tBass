@@ -221,7 +221,10 @@ export class Controls {
     const action = midiAction(event)
     // What was played while tBass was suspended arrives all at once when it
     // is back, and would be written into the pattern.
-    if (action === undefined || (this.asleep && action.type !== 'release')) {
+    if (
+      action === undefined ||
+      (this.asleep && action.type !== 'release' && action.type !== 'bend')
+    ) {
       return
     }
 
@@ -237,6 +240,11 @@ export class Controls {
       case 'release': {
         this.midiKeys.delete(action.key)
         this.noteUp(action.key)
+        break
+      }
+
+      case 'bend': {
+        this.options.machine.bend(action.semitones)
         break
       }
 

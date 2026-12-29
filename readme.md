@@ -86,9 +86,13 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 - **One note at a time**: a new key takes over from the one held, starting its note afresh. Letting go of it stops the sound, even with the first key still down, as with the note keys. Slides belong to steps (`;`), so playing overlapping notes doesn't make one.
 - **Knobs**: on a controller tBass knows, such as a Launchkey, MPK mini or MiniLab, the first five knobs turn the five on the screen, in the same order from the left: cutoff, resonance, env mod, decay and drive. On any other, the controller numbers MIDI sets aside for a filter work: 74 is the cutoff and 71 the resonance. A knob on the screen jumps to where yours is when you turn it.
 - **Drum pads** are left out, so they don't sound as bass notes. On a device tBass doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
-- Faders, buttons, other knobs, the wheels and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
+- **The pitch wheel** bends the note you hold up to two semitones each way. The line stays on pitch, and the bend isn't recorded.
+- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Where it has them, Click and Undo do what `5` and `Backspace` do, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
+- Faders, other knobs, the mod wheel and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
 
 With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out. What you play while tBass is suspended (`Ctrl+Z`) is left out.
+
+In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: its track buttons pick which, and the header says `midi: on tsynth` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
 
 tBass listens to every MIDI device unless you choose: `--midi keystep` listens only to devices with that in their name, and `--midi off` to none. After a colon you can pick parts of the device, from `keys`, `pads`, `knobs`, `faders` and `buttons`: `--midi auto:keys` leaves the knobs alone, so another app can have them, and `--midi auto:keys+pads+knobs` plays the pads as notes too. Keep the choice as `midi` in your [settings file](#settings). If a device by that name isn't there, tBass says so, and connects once it's plugged in.
 

@@ -1,4 +1,5 @@
 import type { SoundState } from '@gfargo/tsoundkit/header'
+import type { JamButton } from '@gfargo/tsoundkit/jam'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
 import { beatsUntil, type BarWait, type SyncPort } from '@gfargo/tsoundkit/sync'
@@ -94,6 +95,11 @@ export type MachineState = {
   readonly cursor: number
   readonly octave: number
   readonly click: boolean
+  readonly muted: boolean
+  /**
+  The other app in the jam that the MIDI controller plays now, if one does.
+  */
+  readonly playingOn: string | undefined
   /**
   The pattern that plays next, when one is waiting for this one to end.
   */
@@ -279,6 +285,10 @@ export class BassMachine {
   private lastTickDraw = -Infinity
   private sync: BassSync | undefined
   private readonly countInBars: number
+  /**
+  The other app in the jam that the MIDI controller plays now, if one does.
+  */
+  private playingOn: string | undefined
   private lastStep: number | undefined
   private lastCount: number | undefined
   private lastWait: number | undefined
@@ -589,6 +599,117 @@ export class BassMachine {
   toggleClick(): void {
     this.engine.click = !this.engine.click
     this.say(this.engine.click ? 'Click on' : 'Click off')
+  }
+
+  /**
+  Turn all the sound off, or back on. The line plays on behind it.
+  */
+  toggleMute(): void {
+    this.engine.muted = !this.engine.muted
+    this.say(
+      this.engine.muted ? 'Muted: the line plays on, unheard' : 'Unmuted'
+    )
+  }
+
+  // A MIDI controller
+
+  /**
+  A button on a MIDI controller: it does what the key for it does, but Play
+  only plays and Stop only stops.
+  */
+  pressButton(button: JamButton): void {
+    switch (button) {
+      case 'play': {
+        this.play()
+        break
+      }
+
+      case 'stop': {
+        if (this.playing) {
+          this.stop()
+        }
+
+        break
+      }
+
+      case 'restart': {
+        if (this.playing) {
+          this.stop()
+        }
+
+        this.play()
+        break
+      }
+
+      case 'record': {
+        this.toggleRecord()
+        break
+      }
+
+      case 'loop': {
+        this.loopTake()
+        break
+      }
+
+      case 'click': {
+        this.toggleClick()
+        break
+      }
+
+      case 'quantize': {
+        this.say('Notes land on the steps already')
+        break
+      }
+
+      case 'undo': {
+        this.takeBack()
+        break
+      }
+
+      case 'mute': {
+        this.toggleMute()
+        break
+      }
+
+      case 'previous': {
+        this.nextStarterSound(-1)
+        break
+      }
+
+      case 'next': {
+        this.nextStarterSound()
+        break
+      }
+    }
+  }
+
+  /**
+  Bend the notes played on the keys, in semitones.
+  */
+  bend(semitones: number): void {
+    this.engine.bend = semitones
+  }
+
+  /**
+  In a jam, `app` is the one the MIDI controller plays now.
+  */
+  setPlayingOn(app: string, active: boolean): void {
+    this.playingOn = active ? undefined : app
+    this.changed()
+  }
+
+  /**
+  The Loop button: stop recording and let the line play on, or play it.
+  */
+  private loopTake(): void {
+    if (!this.recordingValue) {
+      this.play()
+      return
+    }
+
+    // Counting in, the take is called off and the line plays.
+    this.toggleRecord()
+    this.play()
   }
 
   // Patterns
@@ -1122,11 +1243,11 @@ export class BassMachine {
   }
 
   /**
-  The next starter sound. From a sound of your own it goes to Default, and
+  The next starter sound, or with `by` -1 the one before. From a sound of your own it goes to Default, and
   after the last starter back to your own, so stepping round loses nothing.
   The sample set picked last stays, for the sample wave to come back to.
   */
-  nextStarterSound(): void {
+  nextStarterSound(by: 1 | -1 = 1): void {
     const { sound } = this.bankValue
     const starter = starterFor(sound)
     const index = starter === undefined ? -1 : STARTER_SOUNDS.indexOf(starter)
@@ -1134,21 +1255,25 @@ export class BassMachine {
       this.ownSound = sound
     }
 
+    // Your own, if there is one, sits after the last starter.
     const own = this.ownSound
-    if (own !== undefined && index === STARTER_SOUNDS.length - 1) {
+    const count = STARTER_SOUNDS.length + (own === undefined ? 0 : 1)
+    const at = starter === undefined ? STARTER_SOUNDS.length : index
+    const to = (at + by + count) % count
+    if (own !== undefined && to === STARTER_SOUNDS.length) {
       this.setSound(own)
       this.say('Sound: your own again')
       return
     }
 
-    const next = STARTER_SOUNDS[(index + 1) % STARTER_SOUNDS.length]!
+    const next = STARTER_SOUNDS[to]!
     this.setSound({
       ...next.sound,
       ...(sound.sample !== undefined && { sample: sound.sample }),
     })
     const last = STARTER_SOUNDS.at(-1)!.name
     this.say(
-      starter === undefined
+      starter === undefined && by === 1
         ? `Sound: ${next.name} (yours comes back after ${last})`
         : `Sound: ${next.name}`
     )
@@ -1595,6 +1720,8 @@ export class BassMachine {
       cursor: this.cursorValue,
       octave: this.octaveValue,
       click: this.engine.click,
+      muted: this.engine.muted,
+      playingOn: this.playingOn,
       queued: this.queuedValue,
       songMode: this.songModeValue,
       songPosition:

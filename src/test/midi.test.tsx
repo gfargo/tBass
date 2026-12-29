@@ -1,5 +1,7 @@
 import { once } from 'node:events'
 import test from 'ava'
+import { detectPitch } from '@gfargo/tsoundkit/instrument'
+import type { JamButton } from '@gfargo/tsoundkit/jam'
 import {
   MidiInput,
   type MidiInputEvent,
@@ -10,7 +12,7 @@ import { render } from 'ink-testing-library'
 import React from 'react'
 import { createBank } from '../bank.js'
 import { emptyPattern, foldNote } from '../pattern.js'
-import App from '../ui/app.js'
+import App, { headerParts } from '../ui/app.js'
 import { ACCENT_VELOCITY, midiAction, MIDI_PARTS } from '../midi.js'
 import { KNOBS } from '../sound.js'
 import { Controls } from '../ui/controls.js'
@@ -440,4 +442,103 @@ test('the app plays from it, and the help says what it does', async (t) => {
 
   t.regex(seen, /MIDI: KeyStep 37 plays the bass/v)
   app.unmount()
+})
+
+const bend = (value: number): MidiInputEvent => ({
+  type: 'pitchBend',
+  device: 'Keys',
+  channel: 0,
+  value,
+})
+
+test('the pitch wheel bends the note held, not the line', (t) => {
+  const { machine, engine, output, controls } = setup()
+  const pitch = () => {
+    output.advance(0.2)
+    const start = output.heard.length
+    output.advance(0.4)
+    return detectPitch(Float32Array.from(output.heard.slice(start)), 8000)?.note
+  }
+
+  controls.handleMidi(on(45))
+  t.is(pitch(), 45)
+  controls.handleMidi(bend(1))
+  t.is(pitch(), 47)
+  controls.handleMidi(bend(-0.5))
+  t.is(pitch(), 44)
+  controls.handleMidi(off(45))
+  output.advance(0.5)
+  engine.voice.noteOn(45, false)
+  t.is(pitch(), 45)
+  controls.dispose()
+  machine.dispose()
+})
+
+test("a controller's buttons play, record and mute", (t) => {
+  const { machine, controls, output, advance } = setup()
+  const button = (name: JamButton) => {
+    machine.pressButton(name)
+  }
+
+  button('play')
+  button('play')
+  t.true(machine.playing)
+  button('stop')
+  button('stop')
+  t.false(machine.playing)
+
+  button('record')
+  t.true(machine.playing)
+  t.true(machine.getState().recording)
+  advance(0.05)
+  controls.handleMidi(on(40))
+  advance(0.1)
+  controls.handleMidi(off(40))
+  button('loop')
+  t.true(machine.playing)
+  t.false(machine.getState().recording)
+  t.is(machine.pattern.steps.filter((step) => step.on).length, 1)
+
+  button('mute')
+  t.true(headerParts(machine.getState()).some((part) => part.text === 'muted'))
+  advance(0.2)
+  const start = output.heard.length
+  advance(2.5)
+  t.true(output.heard.slice(start).every((value) => value === 0))
+  button('mute')
+  advance(2.5)
+  t.true(output.heard.slice(start).some((value) => value !== 0))
+
+  button('undo')
+  t.true(machine.pattern.steps.every((step) => !step.on))
+  const { click } = machine.getState()
+  button('click')
+  t.is(machine.getState().click, !click)
+  button('restart')
+  t.true(machine.playing)
+  button('stop')
+  button('loop')
+  t.true(machine.playing)
+
+  const { sound } = machine.bank
+  button('next')
+  t.notDeepEqual(machine.bank.sound, sound)
+  button('previous')
+  t.deepEqual(machine.bank.sound, sound)
+  controls.dispose()
+  machine.dispose()
+})
+
+test('the header says which app the controller plays', (t) => {
+  const { machine } = emptyMachine()
+  const text = () =>
+    headerParts(machine.getState(), undefined, Infinity, ['Keys']).map(
+      (part) => part.text
+    )
+  t.true(text().includes('midi: Keys'))
+  machine.setPlayingOn('tsynth', false)
+  t.true(text().includes('midi: on tsynth'))
+  machine.setPlayingOn('tbass', true)
+  t.true(text().includes('midi: Keys'))
+  machine.dispose()
 })
