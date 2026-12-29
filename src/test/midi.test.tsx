@@ -542,3 +542,20 @@ test('the header says which app the controller plays', (t) => {
   t.true(text().includes('midi: Keys'))
   machine.dispose()
 })
+
+test("a controller's button calls off a question", (t) => {
+  const { controls, machine } = setup()
+  controls.handle(keyPress('.'))
+  controls.handle(keyPress('\\'))
+  t.regex(machine.getState().message ?? '', /again to clear/v)
+  for (const event of heard(
+    LAUNCHKEY,
+    [[0xbf, 118, 127]],
+    'auto:keys+buttons'
+  )) {
+    controls.handleMidi(event)
+  }
+
+  t.notRegex(machine.getState().message ?? '', /again to clear/v)
+  t.true(machine.pattern.steps[0]!.on)
+})

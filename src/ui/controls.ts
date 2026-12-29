@@ -1,4 +1,5 @@
 import { ConfirmTwice } from '@gfargo/tsoundkit/confirm'
+import { midiButton } from '@gfargo/tsoundkit/jam'
 import { KeyTracker, type InputMode } from '@gfargo/tsoundkit/key-tracker'
 import { KEY_RELEASE_TEXT } from '@gfargo/tsoundkit/ink'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
@@ -218,6 +219,12 @@ export class Controls {
     event: MidiInputEvent,
     { tooSmall = false }: { tooSmall?: boolean } = {}
   ): void {
+    // A controller's button calls off a question, as any other key does.
+    if (midiButton(event) !== undefined) {
+      this.confirmer.key(undefined)
+      return
+    }
+
     const action = midiAction(event)
     // What was played while tBass was suspended arrives all at once when it
     // is back, and would be written into the pattern.
