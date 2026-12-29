@@ -189,7 +189,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
---midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep; and which parts of it, such as auto:keys or keystep:keys+knobs
+--midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep; and which parts of it, such as auto:keys or keystep:keys+knobs; auto:active plays it only while it's the app picked in a jam
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and Enter saves the result as your latency setting, Esc skips
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)
