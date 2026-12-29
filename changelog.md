@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/gfargo/tBass/compare/v0.18.0...v0.18.1) (2026-12-29)
+
+
+### 🐞 Bug Fixes
+
+* a controller's button calls off a question ([#98](https://github.com/gfargo/tBass/issues/98)) ([203e0e1](https://github.com/gfargo/tBass/commit/203e0e1814a1fc94228bac659c119badd073bf33))
+
 ## [0.18.0](https://github.com/gfargo/tBass/compare/v0.17.0...v0.18.0) (2026-12-29)
 
 
