@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/gfargo/tBass/compare/v0.17.0...v0.18.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* transport buttons, a pitch wheel and switching apps in a jam ([#96](https://github.com/gfargo/tBass/issues/96)) ([32d1273](https://github.com/gfargo/tBass/commit/32d127303a0d3619932ffcaee4f851eada8899e8))
+
 ## [0.17.0](https://github.com/gfargo/tBass/compare/v0.16.0...v0.17.0) (2026-12-28)
 
 
