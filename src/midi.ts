@@ -5,9 +5,14 @@ import { KNOBS, type Knob } from './sound.js'
 /**
 The parts of a MIDI controller that play tBass, unless the `midi` setting
 names others: drum pads would sound as bass notes nobody asked for, and
-faders and buttons do nothing here.
+faders do nothing here.
 */
-export const MIDI_PARTS: readonly MidiGroup[] = ['keys', 'knobs']
+export const MIDI_PARTS: readonly MidiGroup[] = ['keys', 'knobs', 'buttons']
+
+/**
+How far the pitch wheel bends, each way, in semitones: what most synths do.
+*/
+export const BEND_RANGE = 2
 
 /**
 A MIDI key struck harder than this is an accent: about halfway between the
@@ -53,12 +58,14 @@ export type MidiAction =
     }
   | { readonly type: 'release'; readonly key: string }
   | { readonly type: 'knob'; readonly knob: Knob; readonly value: number }
+  | { readonly type: 'bend'; readonly semitones: number }
 
 /**
 What a MIDI event does, or undefined for nothing: the one place that says
 which keys, pads and knobs do what. Drum pads only get here when the `midi`
 setting asks for them, and play as keys do. One voice that each new key takes
-over has nothing for a pedal to hold, and it has no pitch bend.
+over has nothing for a pedal to hold. A controller's buttons are the
+machine's `pressButton`.
 */
 export const midiAction = (event: MidiInputEvent): MidiAction | undefined => {
   switch (event.type) {
@@ -82,8 +89,11 @@ export const midiAction = (event: MidiInputEvent): MidiAction | undefined => {
         : { type: 'knob', knob, value: event.value / 127 }
     }
 
-    case 'pedal':
     case 'pitchBend': {
+      return { type: 'bend', semitones: event.value * BEND_RANGE }
+    }
+
+    case 'pedal': {
       return undefined
     }
   }

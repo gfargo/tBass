@@ -85,6 +85,14 @@ export class BassEngine {
   */
   readonly hearing: BassVoice
   click = false
+  /**
+  Whether the sound is off. The line plays on behind it, unheard.
+  */
+  muted = false
+  /**
+  How much is heard, fading over a block as the sound goes off or on.
+  */
+  private level = 1
   clickVolume = 0.55
   /**
   The pattern to play, read at each step so edits are heard at once.
@@ -167,6 +175,18 @@ export class BassEngine {
     this.hearing = new BassVoice(sampleRate)
     this.pattern = pattern
     this.clicks = clickSounds(sampleRate)
+  }
+
+  /**
+  Where the pitch wheel is, in semitones. It bends the keys, not the line.
+  */
+  get bend(): number {
+    return this.voice.bend
+  }
+
+  set bend(semitones: number) {
+    this.voice.bend = semitones
+    this.hearing.bend = semitones
   }
 
   get tempo(): number {
@@ -315,9 +335,9 @@ export class BassEngine {
       () => {
         this.live = note
         if (this.voice.sounding && this.holding) {
-          this.voice.slideTo(note, accent)
+          this.voice.slideTo(note, accent, true)
         } else {
-          this.voice.noteOn(note, accent)
+          this.voice.noteOn(note, accent, true)
         }
       },
       true
@@ -362,7 +382,7 @@ export class BassEngine {
       frame,
       () => {
         this.hearLive = note
-        this.hearing.noteOn(note, accent)
+        this.hearing.noteOn(note, accent, true)
       },
       true
     )
@@ -649,10 +669,15 @@ export class BassEngine {
     })
 
     const output = new Float32Array(frames * CHANNELS)
+    const level = this.muted ? 0 : 1
+    const step = (level - this.level) / Math.max(1, frames)
     for (let index = 0; index < frames; index++) {
-      output[index * 2] = mono[index]!
-      output[index * 2 + 1] = mono[index]!
+      const heard = mono[index]! * (this.level + step * (index + 1))
+      output[index * 2] = heard
+      output[index * 2 + 1] = heard
     }
+
+    this.level = level
 
     return output
   }

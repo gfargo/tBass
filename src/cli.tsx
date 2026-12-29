@@ -17,6 +17,7 @@ import {
   ClickTrack,
   clickTrackClock,
 } from '@gfargo/tsoundkit/calibrate'
+import { followJam } from '@gfargo/tsoundkit/jam'
 import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { startApp } from '@gfargo/tsoundkit/start'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
@@ -83,7 +84,7 @@ import {
   readSettings,
   startOptions,
 } from './settings.js'
-import { joinOthers } from './sync.js'
+import { joinOthers, SYNC_APP } from './sync.js'
 import App from './ui/app.js'
 import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
@@ -127,7 +128,9 @@ const helpText = (): string =>
     --midi           MIDI keyboards to play from: auto (default: every one
                      plugged in, now or later), off, or part of a device's
                      name, such as --midi keystep; and which parts of it,
-                     such as auto:keys or keystep:keys+knobs
+                     such as auto:keys or keystep:keys+knobs. In a jam,
+                     auto:active plays it only while it's the app picked
+                     with the track buttons
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
                      Space along to four bars of clicks, and Enter saves the
@@ -499,6 +502,24 @@ if (midi.problem !== undefined) {
   notices.push({ text: midi.problem, id: 'midi' })
 }
 
+// The controller's buttons, and in a jam whose turn it is to be played.
+const leaveJam = followJam({
+  app: SYNC_APP,
+  input: midi.input,
+  link: link?.jam,
+  button(button) {
+    machine.pressButton(button)
+  },
+  stop() {
+    if (machine.playing) {
+      machine.stop()
+    }
+  },
+  changed({ active, app }) {
+    machine.setPlayingOn(app, active)
+  },
+})
+
 // What went wrong as tBass started, each on its own until Esc; the help
 // lists them all.
 for (const [index, { text, short, id }] of notices.entries()) {
@@ -565,6 +586,7 @@ await startApp(
     onExport={onExport}
   />,
   () => {
+    leaveJam()
     // An open device would keep the process alive.
     midi.input?.close()
     machine.dispose()

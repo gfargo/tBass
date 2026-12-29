@@ -136,6 +136,11 @@ export default function App({
         devices({ connected, gone }) {
           setMidiDevices([...midiInput.devices])
           machine.resolve('midi')
+          if (gone.length > 0) {
+            // Nothing says where its wheel went.
+            machine.bend(0)
+          }
+
           machine.say(
             [
               connected.length > 0 && `${connected.join(', ')} connected`,
@@ -327,10 +332,11 @@ export const headerParts = (
       rolling: state.playing && state.barWait === undefined,
       countInDrop: 3.5,
     }),
+    state.muted && { text: 'muted', bold: true, color: 'warning' },
     state.click && { text: 'click', color: 'accent', drop: 2 },
     unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
     soundPart(state.sound),
-    midiPart(midi),
+    midiPart(midi, { playing: state.playingOn }),
     fxPart(fx),
   ])
   return showWait(parts, width)
