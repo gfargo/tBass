@@ -56,10 +56,10 @@ const setup = () => {
   const made = emptyMachine()
   const { machine, engine } = made
   const played: string[] = []
-  const { noteDown, noteUp } = engine
-  engine.noteDown = (note, accent, frame) => {
+  const { soloDown, noteUp } = engine
+  engine.soloDown = (note, accent, frame) => {
     played.push(`on ${note}${accent ? '!' : ''}`)
-    noteDown.call(engine, note, accent, frame)
+    soloDown.call(engine, note, accent, frame)
   }
 
   engine.noteUp = (note, frame) => {
@@ -261,10 +261,10 @@ test('a MIDI key plays, with an accent only when struck hard', (t) => {
   const { controls, played, engine, advance } = setup()
   controls.handleMidi(on(40, ACCENT_VELOCITY))
   advance(0.05)
-  t.true(engine.voice.sounding)
+  t.true(engine.solo.sounding)
   controls.handleMidi(off(40))
   advance(0.5)
-  t.false(engine.voice.sounding)
+  t.false(engine.solo.sounding)
   controls.handleMidi(on(96, ACCENT_VELOCITY + 1))
   controls.handleMidi(off(96))
   t.deepEqual(played, ['on 40', 'off 40', 'on 72!', 'off 72'])
@@ -276,11 +276,11 @@ test('a new key takes over, and letting go does not go back to the first', (t) =
   controls.handleMidi(on(40))
   controls.handleMidi(off(36))
   advance(0.3)
-  t.true(engine.voice.sounding)
+  t.true(engine.solo.sounding)
   controls.handleMidi(on(36))
   controls.handleMidi(off(36))
   advance(0.5)
-  t.false(engine.voice.sounding)
+  t.false(engine.solo.sounding)
 })
 
 test('a note held on both keyboards ends when both let go', (t) => {
@@ -323,7 +323,7 @@ test('Esc and suspending let go of its keys, and a late release is nothing', (t)
   controls.handle(press('', { name: 'escape' }))
   t.is(played.at(-1), 'off 36')
   advance(0.5)
-  t.false(engine.voice.sounding)
+  t.false(engine.solo.sounding)
   const before = played.length
   controls.handleMidi(off(36))
   t.is(played.length, before)

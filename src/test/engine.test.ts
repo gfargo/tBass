@@ -196,7 +196,45 @@ test('a step without a slide starts on its own pitch', (t) => {
   t.true(Math.abs(pitch / noteFrequency(48) - 1) < 0.01)
 })
 
-test('a held key plays over the line', (t) => {
+test('a solo plays over the line, which sounds as it does without it', (t) => {
+  const pattern = line('c2! . g2~ c3')
+  const alone = engineFor(pattern)
+  alone.start(0)
+  const lineOnly = run(alone, 8000)
+  // The same keys with nothing playing.
+  const keys = engineFor(emptyPattern())
+  keys.soloDown(55, false, 500)
+  keys.noteUp(55, 6500)
+  const soloOnly = run(keys, 8000)
+  const both = engineFor(pattern)
+  both.start(0)
+  both.soloDown(55, false, 500)
+  both.noteUp(55, 6500)
+  const mixed = run(both, 8000)
+  t.true(rms(soloOnly, 500, 6500) > 0.01)
+  t.true(
+    mixed.every(
+      (value, index) =>
+        Math.abs(value - lineOnly[index]! - soloOnly[index]!) < 1e-5
+    )
+  )
+})
+
+test('a solo note rings on when the line stops, until its key comes up', (t) => {
+  const engine = engineFor(line('c2 c2 c2 c2'))
+  engine.start(0)
+  engine.soloDown(48, false, 0)
+  run(engine, 1000)
+  engine.stop()
+  run(engine, 2000)
+  t.false(engine.voice.sounding)
+  t.true(engine.solo.sounding)
+  engine.noteUp(48)
+  run(engine, 2000)
+  t.false(engine.solo.sounding)
+})
+
+test('a key being recorded plays in place of the line', (t) => {
   const engine = engineFor(line('c2 c2 c2 c2'))
   engine.start(0)
   engine.noteDown(48, false, 0)
