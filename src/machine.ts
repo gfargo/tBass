@@ -680,6 +680,16 @@ export class BassMachine {
         this.nextStarterSound()
         break
       }
+
+      case 'previousTrack': {
+        this.stepPattern(-1)
+        break
+      }
+
+      case 'nextTrack': {
+        this.stepPattern(1)
+        break
+      }
     }
   }
 
@@ -744,6 +754,17 @@ export class BassMachine {
     }
 
     this.changed()
+  }
+
+  /**
+  Go to the pattern before or after this one, or the one that waits, round to
+  the other end.
+  */
+  private stepPattern(by: 1 | -1): void {
+    const from = this.queuedValue ?? this.bankValue.current
+    const slot = (from + by + PATTERN_SLOTS) % PATTERN_SLOTS
+    this.selectPattern(slot)
+    this.say(`Pattern ${slot + 1}`)
   }
 
   /**

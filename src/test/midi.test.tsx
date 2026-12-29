@@ -525,6 +525,18 @@ test("a controller's buttons play, record and mute", (t) => {
   t.notDeepEqual(machine.bank.sound, sound)
   button('previous')
   t.deepEqual(machine.bank.sound, sound)
+
+  button('stop')
+  button('previousTrack')
+  t.is(machine.bank.current, 3)
+  button('nextTrack')
+  t.is(machine.bank.current, 0)
+  // While it plays they wait their turn, and count on from the one waiting.
+  button('play')
+  button('nextTrack')
+  button('nextTrack')
+  t.is(machine.getState().queued, 2)
+  t.is(machine.bank.current, 0)
   controls.dispose()
   machine.dispose()
 })

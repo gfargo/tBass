@@ -92,7 +92,9 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 
 With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out. What you play while tBass is suspended (`Ctrl+Z`) is left out.
 
-In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: its track buttons pick which, and the header says `midi: on tsynth` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
+In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: Device Select and Device Lock pick which, or the track buttons on one without those, and the header says `midi: on tsynth` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
+
+On a Launchkey MK3 the other buttons work inside the app. The track buttons go through the patterns, which change as the one playing comes round, and Up and Down through the sounds.
 
 On a Novation Launchkey MK3, the screen says what tBass is doing. The keyboard goes back to normal when the app quits. To leave it alone, such as for a DAW, run `tmusic lights off`, or put `{"midiLights": false}` in the `settings.json` of the `tsoundkit` config folder, beside tBass's own.
 
