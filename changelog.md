@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/gfargo/tBass/compare/v0.18.1...v0.19.0) (2026-12-29)
+
+
+### 🌟 New Features
+
+* show what tBass is doing on a Launchkey MK3, and use its track buttons ([#100](https://github.com/gfargo/tBass/issues/100)) ([23646c2](https://github.com/gfargo/tBass/commit/23646c215ad39c9a3bb2a557a623d319dc1a2570))
+
 ## [0.18.1](https://github.com/gfargo/tBass/compare/v0.18.0...v0.18.1) (2026-12-29)
 
 
