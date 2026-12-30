@@ -64,7 +64,8 @@ export type AppProps = {
   /**
   The MIDI keyboards that play the bass, from --midi or the settings file.
   */
-  readonly midi?: Pick<MidiInput, 'listen' | 'devices'>
+  readonly midi?: Pick<MidiInput, 'listen' | 'devices'> &
+    Partial<Pick<MidiInput, 'turned'>>
   /**
   The link to tFx, when tBass sends to it: the header shows "→ tFx" and the
   look while they're linked.
@@ -86,6 +87,9 @@ export default function App({
       new Controls({
         machine,
         onExport,
+        onKnob(device, name, value) {
+          midiInput?.turned?.(device, name, value)
+        },
         onQuit() {
           exit()
         },
