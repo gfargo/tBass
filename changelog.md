@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/gfargo/tBass/compare/v0.19.1...v0.20.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* Capture MIDI, and knob names on a Launchkey's screen ([#104](https://github.com/gfargo/tBass/issues/104)) ([c4848cd](https://github.com/gfargo/tBass/commit/c4848cdcb61dc4e7b96ad287fe1f627576a41649))
+
 ## [0.19.1](https://github.com/gfargo/tBass/compare/v0.19.0...v0.19.1) (2026-12-29)
 
 
