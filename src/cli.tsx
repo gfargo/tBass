@@ -538,6 +538,7 @@ const leaveJam = followJam({
   key(text) {
     machine.say(text)
   },
+  sounding: () => machine.sounding,
 })
 
 // What went wrong as tBass started, each on its own until Esc; the help
