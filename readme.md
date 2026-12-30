@@ -81,6 +81,8 @@ The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](
 
 ### MIDI keyboards
 
+The [MIDI guide](https://music.griffen.codes/docs/tbass/midi) has every control in tables, and [what a Launchkey MK3 does](https://music.griffen.codes/docs/midi/launchkey-mk3). To get your controller's pads and knobs supported, [request it](https://music.griffen.codes/midi#request).
+
 Plug in a MIDI keyboard, before or after you start tBass, and play: the header names it (`midi: KeyStep 37`). Its keys do what the note keys do, so they are heard, recorded and written in [step entry](#step-entry) the same way, whatever octave `[` and `]` are on.
 
 - **Accents**: tBass knows only plain and accented notes. A key struck harder than velocity 100 (of 127) is an accent, as `Shift` is.
