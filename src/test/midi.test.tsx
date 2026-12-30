@@ -270,7 +270,7 @@ test('a MIDI key plays, with an accent only when struck hard', (t) => {
   t.deepEqual(played, ['on 40', 'off 40', 'on 72!', 'off 72'])
 })
 
-test('a new key takes over, and letting go does not go back to the first', (t) => {
+test('a new key takes over, and letting it go goes back to the first', (t) => {
   const { controls, engine, advance } = setup()
   controls.handleMidi(on(36))
   controls.handleMidi(on(40))
@@ -279,6 +279,9 @@ test('a new key takes over, and letting go does not go back to the first', (t) =
   t.true(engine.solo.sounding)
   controls.handleMidi(on(36))
   controls.handleMidi(off(36))
+  advance(0.5)
+  t.true(engine.solo.sounding, '40 is still held')
+  controls.handleMidi(off(40))
   advance(0.5)
   t.false(engine.solo.sounding)
 })

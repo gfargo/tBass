@@ -85,12 +85,13 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 
 - **Accents**: tBass knows only plain and accented notes. A key struck harder than velocity 100 (of 127) is an accent, as `Shift` is.
 - **Range**: steps hold notes from E0 to C5. A key past either end plays the same note in the nearest octave that fits, so C6 on a big keyboard plays C5.
-- **One note at a time**: a new key takes over from the one held, starting its note afresh. Letting go of it stops the sound, even with the first key still down, as with the note keys. Slides belong to steps (`;`), so playing overlapping notes doesn't make one.
+- **One note at a time**: tBass has one voice, as the basses it's after do, so it can't play chords. A new key takes over from the one held, starting its note afresh, and letting go of it glides back to the key still held under it. Hold a low note and tap others over it for a trill.
 - **Knobs**: on a controller tBass knows, such as a Launchkey, MPK mini or MiniLab, the first five knobs turn the five on the screen, in the same order from the left: cutoff, resonance, env mod, decay and drive. On any other, the controller numbers MIDI sets aside for a filter work: 74 is the cutoff and 71 the resonance. A knob on the screen jumps to where yours is when you turn it.
 - **Drum pads** are left out, so they don't sound as bass notes. On a device tBass doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
 - **The pitch wheel** bends the note you hold up to two semitones each way. The line stays on pitch, and the bend isn't recorded.
 - **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
-- Faders, other knobs, the mod wheel and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
+- **Faders**: The first fader is how loud tBass plays, and its header says `vol 64%` until it is full again. In a jam each app has a fader of its own, in the order they were started, and the ninth is all of them.
+- Other knobs, the mod wheel and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
 
 With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out. What you play while tBass is suspended (`Ctrl+Z`) is left out.
 
@@ -119,6 +120,10 @@ With the pattern stopped:
 ### Soloing over the line
 
 While the line plays and recording is off, the note keys and a MIDI keyboard play over it, on a voice of their own with the same sound and knobs. The line goes on under your solo, and nothing you play is written. While recording, a key takes the line's place instead, as each step holds one note.
+
+### Held notes
+
+A key held while you record goes into the line for as long as you hold it: each step it lasts into gets the same note, joined to the one before by a slide, which holds the sound rather than striking it again. A quick tap is one step. `Backspace` takes the whole note back, and `;` on any step cuts it there. What you play over the line and then capture keeps its length too.
 
 ### The grid
 

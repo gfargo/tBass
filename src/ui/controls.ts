@@ -93,6 +93,15 @@ export type ControlsOptions = {
   readonly onKnob?: (device: string, name: string, value: string) => void
 }
 
+const lastOf = <T>(items: Iterable<T>): T | undefined => {
+  let last: T | undefined
+  for (const item of items) {
+    last = item
+  }
+
+  return last
+}
+
 /**
 Turns key presses into what tBass does. Note keys go through a key
 tracker, so a held key holds its note where the terminal reports key
@@ -791,10 +800,24 @@ export class Controls {
       return
     }
 
+    const isNewest = lastOf(this.held.keys()) === key
     this.held.delete(key)
-    if (!new Set(this.held.values()).has(note)) {
-      this.options.machine.noteUp(note)
+    if (new Set(this.held.values()).has(note)) {
+      return
     }
+
+    // The key held before this one takes over again.
+    const before = lastOf(this.held.values())
+    if (
+      isNewest &&
+      before !== undefined &&
+      this.state.picker === undefined &&
+      !this.state.showHelp
+    ) {
+      this.options.machine.noteBack(before)
+    }
+
+    this.options.machine.noteUp(note)
   }
 
   /**

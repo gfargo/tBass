@@ -374,6 +374,26 @@ export class BassEngine {
   }
 
   /**
+  Go back to `note`, a key still down under the one just let go of: the voice
+  that plays the keys glides to it.
+  */
+  noteBack(note: number, frame = this.frame): void {
+    this.schedule(
+      frame,
+      () => {
+        if (this.live !== undefined) {
+          this.live = note
+          this.voice.slideTo(note, false, true)
+        } else if (this.soloLive !== undefined) {
+          this.soloLive = note
+          this.solo.slideTo(note, false, true)
+        }
+      },
+      true
+    )
+  }
+
+  /**
   A key came up: its note ends on whichever voice holds it.
   */
   noteUp(note: number, frame = this.frame): void {

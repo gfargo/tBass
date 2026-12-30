@@ -33,6 +33,7 @@ import {
   STEPS_PER_BEAT,
   rotate,
   setStep,
+  tieInto,
   transpose,
   type Pattern,
   type Step,
@@ -255,6 +256,22 @@ type HeardNote = {
   note: number
   accent: boolean
   frame: number
+  /**
+  How many steps its key was held. Undefined while it is down.
+  */
+  steps?: number
+}
+
+/**
+A key held while recording: where its note began, and how many steps of it are
+written.
+*/
+type HeldNote = {
+  readonly note: number
+  readonly slot: number
+  readonly index: number
+  readonly frame: number
+  written: number
 }
 
 /**
@@ -277,6 +294,11 @@ export class BassMachine {
   Notes played over the line while nothing recorded, oldest first.
   */
   private heardNotes: HeardNote[] = []
+  /**
+  The key held down while recording, written into the line step by step for as
+  long as it is held.
+  */
+  private holding: HeldNote | undefined
   private stepEntryValue = false
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
@@ -413,6 +435,7 @@ export class BassMachine {
   the last for the filter alone.
   */
   tick(): void {
+    this.writeHeld()
     const step = this.heardStep()
     const count = this.countingIn()
     const wait = this.waitingForBar()
@@ -1044,6 +1067,7 @@ export class BassMachine {
   }
 
   clearPattern(): void {
+    this.holding = undefined
     const slot = this.bankValue.current
     this.rememberPattern(slot, `clearing pattern ${slot + 1}`, {
       cleared: `pattern ${slot + 1}`,
@@ -1125,7 +1149,14 @@ export class BassMachine {
     if (this.playing && this.recordingValue) {
       const target = this.recordStep()
       if (target !== undefined) {
-        this.writeNote(target.index, note, accent)
+        this.writeRecorded(target.index, note, accent)
+        this.holding = {
+          note,
+          slot: this.bankValue.current,
+          index: target.index,
+          frame: target.frame,
+          written: 1,
+        }
         // Played a little early: the key is heard now, not again on the step.
         this.skipOnce = target.upcoming
           ? { slot: this.bankValue.current, index: target.index }
@@ -1190,6 +1221,18 @@ export class BassMachine {
       })
     }
 
+    // Those held on hold the steps up to the next note.
+    const starts = new Set(notes.map(({ index }) => index))
+    for (const { index, note, steps = 1 } of notes) {
+      const { length } = pattern
+      const next = Array.from({ length }, (_, by) => by + 1).find((by) =>
+        starts.has((index + by) % length)
+      )
+      for (let by = 1; by < Math.min(steps, next ?? length); by++) {
+        pattern = tieInto(pattern, (index + by) % length, note)
+      }
+    }
+
     this.replacePattern(pattern)
     this.say(
       `Captured ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} into the line${this.takeBackHint}`
@@ -1246,10 +1289,99 @@ export class BassMachine {
 
   noteUp(note: number): void {
     const frame = this.output.playFrame()
+    if (this.holding?.note === note) {
+      this.writeHeld()
+      this.holding = undefined
+    }
+
+    const heard = this.heardNotes.findLast((each) => each.note === note)
+    if (heard !== undefined && heard.steps === undefined) {
+      heard.steps = Math.max(
+        1,
+        Math.round(
+          (this.output.heardFrame() - heard.frame) / this.engine.stepFrames
+        )
+      )
+    }
+
     this.engine.noteUp(note, frame)
     // A key pressed before the marked set was ready, or after it was
     // gone, ends where it began; each ignores a note it isn't holding.
     this.engine.hearUp(note, frame)
+  }
+
+  /**
+  Go back to `note`, still held under the key that just came up. Recording, it
+  goes into the line only if it is held on, so that keys let go of one after
+  another don't each write a note.
+  */
+  noteBack(note: number): void {
+    this.engine.noteBack(note, this.output.playFrame())
+    const target =
+      this.playing && this.recordingValue ? this.recordStep() : undefined
+    this.holding = target && {
+      note,
+      slot: this.bankValue.current,
+      index: target.index,
+      frame: target.frame,
+      written: 0,
+    }
+  }
+
+  /**
+  Write the steps the held key has lasted into: one is once the key is still
+  down past its middle. It ends a step short of going right round.
+  */
+  private writeHeld(): void {
+    const { holding } = this
+    if (holding === undefined) {
+      return
+    }
+
+    if (
+      !this.playing ||
+      !this.recordingValue ||
+      holding.slot !== this.bankValue.current
+    ) {
+      this.holding = undefined
+      return
+    }
+
+    const { stepFrames } = this.engine
+    const heard = this.output.heardFrame()
+    while (
+      holding.written < this.pattern.length &&
+      heard >= holding.frame + (holding.written + 0.5) * stepFrames
+    ) {
+      const index = (holding.index + holding.written) % this.pattern.length
+      if (holding.written === 0) {
+        this.writeRecorded(index, holding.note, false)
+      } else {
+        this.replacePattern(tieInto(this.pattern, index, holding.note))
+      }
+
+      holding.written++
+    }
+  }
+
+  /**
+  Write a recorded note. All of it, with the steps it is held into, is one
+  change to take back.
+  */
+  private writeRecorded(index: number, note: number, accent: boolean): void {
+    if (index >= MAX_STEPS) {
+      return
+    }
+
+    this.history.add({
+      pattern: this.bankValue.current,
+      whole: this.pattern,
+      cursor: index,
+      what: `step ${index + 1}`,
+    })
+    this.replacePattern(
+      setStep(this.pattern, index, { on: true, note, accent, slide: false })
+    )
   }
 
   /**
@@ -1306,6 +1438,7 @@ export class BassMachine {
   pattern.
   */
   takeBack(): void {
+    this.holding = undefined
     const last = this.history.takeBack()
     if (last === undefined) {
       this.say('Nothing to take back')
@@ -1325,6 +1458,7 @@ export class BassMachine {
   press. A new change ends that: what was taken back before it stays gone.
   */
   bringBack(): void {
+    this.holding = undefined
     const last = this.history.bringBack()
     if (last === undefined) {
       this.say('Nothing to bring back')
@@ -1682,14 +1816,22 @@ export class BassMachine {
   The step a note played now belongs on: the step nearest the moment heard,
   the next one if it's closer.
   */
-  private recordStep(): { index: number; upcoming: boolean } | undefined {
+  private recordStep():
+    { index: number; upcoming: boolean; frame: number } | undefined {
     const heard = this.output.heardFrame()
     const { started } = this.engine
-    let best: { index: number; distance: number; upcoming: boolean } | undefined
+    let best:
+      | { index: number; distance: number; upcoming: boolean; frame: number }
+      | undefined
     for (const start of started) {
       const distance = Math.abs(start.frame - heard)
       if (best === undefined || distance < best.distance) {
-        best = { index: start.index, distance, upcoming: false }
+        best = {
+          index: start.index,
+          distance,
+          upcoming: false,
+          frame: start.frame,
+        }
       }
     }
 
@@ -1699,7 +1841,7 @@ export class BassMachine {
     if (best === undefined && downbeat !== undefined) {
       const distance = Math.abs(downbeat.frame - heard)
       return distance < this.engine.stepFrames / 2
-        ? { index: downbeat.index, upcoming: true }
+        ? { index: downbeat.index, upcoming: true, frame: downbeat.frame }
         : undefined
     }
 
@@ -1712,6 +1854,7 @@ export class BassMachine {
           index: (last.index + 1) % this.pattern.length,
           distance: Math.abs(next - heard),
           upcoming: true,
+          frame: next,
         }
       }
     }
