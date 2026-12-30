@@ -14,6 +14,7 @@ import { PREVIEW_LEVEL } from '../samples.js'
 import {
   KNOB_BIG_STEP,
   KNOB_INFO,
+  knobText,
   KNOB_STEP,
   KNOBS,
   SAMPLE_MODES,
@@ -86,6 +87,10 @@ export type ControlsOptions = {
   Suspend to the shell. Resolves once tBass is back.
   */
   readonly onSuspend?: () => void | Promise<void>
+  /**
+  A knob on a MIDI controller turned: its name and where it is now.
+  */
+  readonly onKnob?: (device: string, name: string, value: string) => void
 }
 
 /**
@@ -258,6 +263,13 @@ export class Controls {
       case 'knob': {
         if (!outOfSight && this.state.picker === undefined) {
           this.options.machine.setKnob(action.knob, action.value)
+          if (event.type === 'control') {
+            this.options.onKnob?.(
+              event.device,
+              KNOB_INFO[action.knob].label,
+              knobText(action.knob, action.value)
+            )
+          }
         }
 
         break

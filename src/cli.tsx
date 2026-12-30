@@ -21,6 +21,7 @@ import { followJam } from '@gfargo/tsoundkit/jam'
 import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { startApp } from '@gfargo/tsoundkit/start'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
+import { remindOfUpdate } from '@gfargo/tsoundkit/updates'
 import {
   exportTarget,
   newExport,
@@ -511,6 +512,11 @@ const leaveJam = followJam({
   button(button) {
     machine.pressButton(button)
   },
+  held: {
+    undo() {
+      machine.clearPattern()
+    },
+  },
   stop() {
     if (machine.playing) {
       machine.stop()
@@ -583,6 +589,15 @@ const onExport = async (): Promise<string> => {
   const saved = savedText(target)
   return problem === undefined ? saved : `${saved}. ${problem}.`
 }
+
+// Looked up in the background, once a day, and quiet when there's nothing new.
+void remindOfUpdate({
+  app: 'tBass',
+  from: import.meta.url,
+  say(text) {
+    machine.say(text)
+  },
+})
 
 // Ctrl+C, a kill or a closed window (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 // unmounts the app, so Ink puts the terminal back, and the patterns are

@@ -247,6 +247,22 @@ Seconds the screen waits between redraws for the filter alone: every other
 export const FILTER_REDRAW_GAP = 0.025
 
 /**
+A note played while nothing recorded, and the step it would have gone on.
+*/
+type HeardNote = {
+  slot: number
+  index: number
+  note: number
+  accent: boolean
+  frame: number
+}
+
+/**
+The most notes kept for a capture: more than anyone plays in one pattern.
+*/
+const MAX_HEARD = 256
+
+/**
 The whole of tBass apart from the screen: the bank of patterns, the engine
 that plays them, the cursor, recording, the knobs and the link to the other
 apps. The screen reads `getState` and calls the methods; the methods never
@@ -257,6 +273,10 @@ export class BassMachine {
   readonly output: AudioOutput
   private bankValue: Bank
   private recordingValue = false
+  /**
+  Notes played over the line while nothing recorded, oldest first.
+  */
+  private heardNotes: HeardNote[] = []
   private stepEntryValue = false
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
@@ -653,6 +673,11 @@ export class BassMachine {
 
       case 'click': {
         this.toggleClick()
+        break
+      }
+
+      case 'capture': {
+        this.capture()
         break
       }
 
@@ -1110,7 +1135,12 @@ export class BassMachine {
       return
     }
 
-    if (this.playing || !this.stepEntryValue) {
+    if (this.playing) {
+      this.hearForCapture(note, accent)
+      return
+    }
+
+    if (!this.stepEntryValue) {
       return
     }
 
@@ -1121,6 +1151,71 @@ export class BassMachine {
     this.say(
       `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, ${keyLabel('takeBackNote')} takes back`
     )
+  }
+
+  /**
+  Write the notes just played over the line into it, though nothing was
+  recording: those of the last time round, as one change to take back.
+  */
+  capture(): void {
+    if (this.recordingValue) {
+      this.say("It's recording already, so what you play is kept")
+      return
+    }
+
+    if (!this.playing) {
+      this.say('Play the line and play over it, then capture that')
+      return
+    }
+
+    const slot = this.bankValue.current
+    const played = this.heardNotes.filter((each) => each.slot === slot)
+    const last = played.at(-1)
+    if (last === undefined) {
+      this.say('Nothing to capture yet: play over the line first')
+      return
+    }
+
+    const from = last.frame - this.pattern.length * this.engine.stepFrames
+    const notes = played.filter(({ frame }) => frame > from)
+    this.heardNotes = []
+    this.rememberPattern(slot, 'the captured notes')
+    let { pattern } = this
+    for (const { index, note, accent } of notes) {
+      pattern = setStep(pattern, index, {
+        on: true,
+        note,
+        accent,
+        slide: false,
+      })
+    }
+
+    this.replacePattern(pattern)
+    this.say(
+      `Captured ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} into the line${this.takeBackHint}`
+    )
+  }
+
+  /**
+  Remember a note played over the line while nothing records, and the step it
+  would have gone on.
+  */
+  private hearForCapture(note: number, accent: boolean): void {
+    const target = this.recordStep()
+    if (target === undefined || target.index >= MAX_STEPS) {
+      return
+    }
+
+    this.heardNotes.push({
+      slot: this.bankValue.current,
+      index: target.index,
+      note,
+      accent,
+      frame: this.output.heardFrame(),
+    })
+    if (this.heardNotes.length > MAX_HEARD) {
+      this.heardNotes.shift()
+    }
   }
 
   /**
