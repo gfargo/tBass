@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/gfargo/tBass/compare/v0.20.0...v0.21.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* record held notes, go back to the key still held, and a fader for the volume ([#106](https://github.com/gfargo/tBass/issues/106)) ([22ca7d4](https://github.com/gfargo/tBass/commit/22ca7d4b9d01e3a374c56f5333abc94cf308b073))
+
 ## [0.20.0](https://github.com/gfargo/tBass/compare/v0.19.1...v0.20.0) (2026-12-30)
 
 
