@@ -9,7 +9,7 @@ import {
   STARTER_SOUNDS,
   starterFor,
 } from '../sound.js'
-import { makeMachine } from './helpers.js'
+import { makeMachine, RATE } from './helpers.js'
 
 const bankWith = (...lines: string[]) => {
   const base = createBank()
@@ -761,4 +761,120 @@ test('Capture writes the notes just played into the line, as one change', (t) =>
   machine.takeBack()
   t.true(machine.pattern.steps.every((step) => !step.on))
   machine.stop()
+})
+
+const held = (machine: ReturnType<typeof makeMachine>['machine']) =>
+  machine.pattern.steps
+    .slice(0, machine.pattern.length)
+    .map(({ on, note, slide }) => (on ? `${note}${slide ? '~' : ''}` : '.'))
+
+/**
+A machine recording from the top of an empty line, and a way to let steps go
+by as the poll would.
+*/
+const recording = () => {
+  const made = makeMachine(bankWith(), { countIn: 0 })
+  const { machine, output } = made
+  machine.toggleRecord()
+  const steps = (count: number) => {
+    for (let part = 0; part < count * 8; part++) {
+      output.advance(machine.engine.stepFrames / 8 / machine.engine.sampleRate)
+      machine.tick()
+    }
+  }
+
+  steps(0.125)
+  return { ...made, steps }
+}
+
+test('a key held while recording is written for as long as it is held', (t) => {
+  const { machine, steps } = recording()
+  machine.noteDown(40, true)
+  steps(4)
+  machine.noteUp(40)
+  steps(1)
+  machine.noteDown(43, false)
+  machine.noteUp(43)
+  t.deepEqual(held(machine).slice(0, 7), [
+    '40~',
+    '40~',
+    '40~',
+    '40',
+    '.',
+    '43',
+    '.',
+  ])
+  t.true(machine.pattern.steps[0]!.accent)
+  t.false(machine.pattern.steps[1]!.accent)
+  machine.takeBack()
+  machine.takeBack()
+  t.true(
+    held(machine).every((step) => step === '.'),
+    'one change each'
+  )
+  machine.bringBack()
+  t.is(held(machine)[3], '40')
+  machine.dispose()
+})
+
+test('a held note stops where the line comes round to it', (t) => {
+  const { machine, steps } = recording()
+  machine.noteDown(40, false)
+  steps(20)
+  machine.noteUp(40)
+  t.deepEqual(held(machine), [...Array.from({ length: 15 }, () => '40~'), '40'])
+  machine.dispose()
+})
+
+test('a held line sounds without a gap', (t) => {
+  const { machine, output, steps } = recording()
+  machine.noteDown(40, false)
+  steps(4)
+  machine.noteUp(40)
+  machine.stop()
+  output.advance(1)
+  output.heard = []
+  machine.play()
+  output.advance((4 * machine.engine.stepFrames) / RATE)
+  const block = Math.round(machine.engine.stepFrames / 4)
+  for (let at = block; at < 14 * block; at += block) {
+    t.true(rms(output.heard.slice(at, at + block)) > 0.005, String(at))
+  }
+
+  machine.dispose()
+})
+
+test('letting go of a key goes back to the one held under it', (t) => {
+  const { machine, steps } = recording()
+  machine.noteDown(40, false)
+  steps(2)
+  machine.noteDown(47, false)
+  steps(2)
+  machine.noteBack(40)
+  machine.noteUp(47)
+  t.true(machine.engine.voice.sounding)
+  steps(2)
+  machine.noteUp(40)
+  t.deepEqual(held(machine).slice(0, 7), [
+    '40~',
+    '40',
+    '47~',
+    '47',
+    '40~',
+    '40',
+    '.',
+  ])
+  machine.dispose()
+})
+
+test('a held note played over the line is captured as long as it was', (t) => {
+  const { machine, steps } = recording()
+  machine.toggleRecord()
+  machine.noteDown(40, false)
+  steps(3)
+  machine.noteUp(40)
+  steps(1)
+  machine.capture()
+  t.deepEqual(held(machine).slice(0, 4), ['40~', '40~', '40', '.'])
+  machine.dispose()
 })

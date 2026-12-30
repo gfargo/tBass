@@ -132,7 +132,8 @@ const helpText = (): string =>
                      name, such as --midi keystep; and which parts of it,
                      such as auto:keys or keystep:keys+knobs. In a jam,
                      auto:active plays it only while it's the app picked
-                     with the device or track buttons
+                     with the device or track buttons, and
+                     auto:active+active-knobs its knobs too
     --no-fx          Don't send to tFx (sends only while tFx is running)
     --calibrate      Measure how late your sound plays before you start: tap
                      Space along to four bars of clicks, and Enter saves the
@@ -524,6 +525,9 @@ const leaveJam = followJam({
   },
   changed({ active, app }) {
     machine.setPlayingOn(app, active)
+  },
+  level(text) {
+    machine.say(text)
   },
 })
 

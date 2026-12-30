@@ -108,6 +108,22 @@ export const setStep = (
 }
 
 /**
+The pattern with `note` held from the step before `index` into it.
+*/
+export const tieInto = (
+  pattern: Pattern,
+  index: number,
+  note: number
+): Pattern =>
+  setStep(
+    setStep(pattern, (index - 1 + pattern.length) % pattern.length, {
+      slide: true,
+    }),
+    index,
+    { on: true, note, accent: false, slide: false }
+  )
+
+/**
 The pattern with every playing step moved up or down by `semitones`, as
 far as the notes allow: a line keeps its shape, so it stops at an edge
 rather than squashing.

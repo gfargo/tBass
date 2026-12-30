@@ -4,10 +4,15 @@ import { KNOBS, type Knob } from './sound.js'
 
 /**
 The parts of a MIDI controller that play tBass, unless the `midi` setting
-names others: drum pads would sound as bass notes nobody asked for, and
-faders do nothing here.
+names others: drum pads would sound as bass notes nobody asked for. A fader
+is the volume, which `followJam` sees to.
 */
-export const MIDI_PARTS: readonly MidiGroup[] = ['keys', 'knobs', 'buttons']
+export const MIDI_PARTS: readonly MidiGroup[] = [
+  'keys',
+  'knobs',
+  'faders',
+  'buttons',
+]
 
 /**
 How far the pitch wheel bends, each way, in semitones: what most synths do.
