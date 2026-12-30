@@ -5,11 +5,12 @@ import { KEY_RELEASE_TEXT } from '@gfargo/tsoundkit/ink'
 import { normalizeKey, splitKeys, type KeyPress } from '@gfargo/tsoundkit/keys'
 import type { MidiInputEvent } from '@gfargo/tsoundkit/midi-input'
 import { SetPicker, type SetPickerState } from '@gfargo/tsoundkit/sample-sets'
+import { playKey } from '@gfargo/tsoundkit/scales'
 import { tooSmallAllows } from '@gfargo/tsoundkit/too-small'
 import type { Key } from 'ink'
 import type { BassMachine } from '../machine.js'
 import { midiAction } from '../midi.js'
-import { isEmpty } from '../pattern.js'
+import { clampNote, isEmpty } from '../pattern.js'
 import { PREVIEW_LEVEL } from '../samples.js'
 import {
   KNOB_BIG_STEP,
@@ -772,16 +773,17 @@ export class Controls {
   }
 
   /**
-  Play `note` until `key` comes up. With the sample set picker open, or
+  Play a note, or in a key the nearest one in it, until `key` comes up. With the sample set picker open, or
   `onlyHear`, it sounds and writes nothing.
   */
   private startNote(
     key: string,
-    note: number,
+    played: number,
     accent: boolean,
     onlyHear = false
   ): void {
     const { machine } = this.options
+    const note = clampNote(playKey.fit(played))
     this.held.set(key, note)
     if (onlyHear || this.state.picker !== undefined) {
       machine.hearNote(note, accent)

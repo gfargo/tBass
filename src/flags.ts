@@ -18,6 +18,7 @@ export const FLAGS = {
   sync: { type: 'boolean', default: false },
   // Left without a default, so the settings file can set it.
   midi: { type: 'string' },
+  key: { type: 'string' },
   // `--no-fx` turns it off.
   fx: { type: 'boolean', default: true },
   song: { type: 'boolean', default: false },
