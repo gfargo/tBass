@@ -1,5 +1,6 @@
 import test from 'ava'
 import { controllerShow } from '../lights.js'
+import { STARTER_SOUNDS } from '../sound.js'
 
 test('the controller says what the machine is doing', (t) => {
   const line = (state: Partial<Parameters<typeof controllerShow>[0]>) =>
@@ -10,7 +11,7 @@ test('the controller says what the machine is doing', (t) => {
       muted: false,
       songMode: false,
       queued: undefined,
-      bank: { current: 1 },
+      bank: { current: 1, sound: STARTER_SOUNDS[0]!.sound },
       ...state,
     }).screen
   t.deepEqual(line({}), ['tBass pat 2', 'stopped'])
