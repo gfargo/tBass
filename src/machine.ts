@@ -1803,6 +1803,16 @@ export class BassMachine {
     return this.sync?.status(room)
   }
 
+  /**
+  The MIDI notes heard now: the line's and the keys'.
+  */
+  get sounding(): number[] {
+    const { muted, voice, solo } = this.engine
+    return muted
+      ? []
+      : [voice.note, solo.note].filter((note) => note !== undefined)
+  }
+
   private filterPosition(): number {
     const { voice: line, solo } = this.engine
     const voice = line.sounding ? line : solo

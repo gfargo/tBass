@@ -196,6 +196,12 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 
 ![The tBass help screen, with the keys grouped into Play, Pattern, Sound and App](media/tbass-help.svg)
 
+## Playing in a key
+
+`--key "D celtic"` keeps what you play in one scale: a key next to it plays the nearest note in it, so whatever you play goes with the instrument beside you. Name a scale (`"Am"`, `"E dorian"`, `"G minor pentatonic"`, `"D kurd"`), an instrument (`"C harmonica"`, `"C harmonica 2nd"` for one played in 2nd position, `"D whistle"`, `"C kalimba"`), or the notes themselves, the main one first (`"D3 A3 C4 D4 E4 F4 G4"`). The header shows the key.
+
+In a jam, [tMusic](https://github.com/gfargo/tMusic) sets it for every app at once: `tmusic key "D celtic"`, also while the jam plays, and `tmusic key off`.
+
 ## Options
 
 ```text
@@ -208,6 +214,7 @@ tBass needs at least 46×20; anything smaller shows a note asking for more room,
 --undo           Changes Backspace can take back, 0-1000 (default 50)
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
+--key            Keep what you play in a scale: a key next to it plays the nearest note in it. A scale such as "D celtic" or "Am", an instrument such as "C harmonica" or "D whistle", or its notes, as in "D E F G A C"
 --midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep; and which parts of it, such as auto:keys or keystep:keys+knobs. In a jam, auto:active plays it only while it's the app picked with the device or track buttons
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and Enter saves the result as your latency setting, Esc skips

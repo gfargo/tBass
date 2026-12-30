@@ -1,3 +1,4 @@
+import { frequencyNote } from '@gfargo/tsoundkit/instrument'
 import { blep, fastTanh } from '@gfargo/tsoundkit/synth'
 import {
   cutoffHertz,
@@ -145,6 +146,13 @@ export class BassVoice {
 
   get sounding(): boolean {
     return this.gate || this.level > 1e-4
+  }
+
+  /**
+  The MIDI note held, or the one it slides to. Undefined once let go.
+  */
+  get note(): number | undefined {
+    return this.gate ? Math.round(frequencyNote(this.target)) : undefined
   }
 
   /**

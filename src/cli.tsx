@@ -18,6 +18,7 @@ import {
   clickTrackClock,
 } from '@gfargo/tsoundkit/calibrate'
 import { followJam } from '@gfargo/tsoundkit/jam'
+import { startInKey } from '@gfargo/tsoundkit/scales'
 import { openMidiInput } from '@gfargo/tsoundkit/midi-input'
 import { startApp } from '@gfargo/tsoundkit/start'
 import { applyTheme } from '@gfargo/tsoundkit/theme'
@@ -127,6 +128,10 @@ const helpText = (): string =>
     --count-in       Bars of clicks before recording starts, 0-${MAX_COUNT_IN} (default ${DEFAULT_COUNT_IN})
     --sync           Play in time with tPiano, tDrums, tBand or tSynth running
                      with --sync in another terminal
+    --key            Keep what you play in a scale: a key next to it plays the
+                     nearest note in it. A scale such as "D celtic" or "Am",
+                     an instrument such as "C harmonica" or "D whistle", or
+                     its notes, as in "D E F G A C"
     --midi           MIDI keyboards to play from: auto (default: every one
                      plugged in, now or later), off, or part of a device's
                      name, such as --midi keystep; and which parts of it,
@@ -213,6 +218,7 @@ const flagProblem =
   countInProblem(cli.flags.countIn) ??
   outputNameProblem(cli.flags.output) ??
   midiProblem(cli.flags.midi) ??
+  startInKey(cli.flags.key) ??
   commandProblem('--stream', cli.flags.stream)
 if (flagProblem !== undefined) {
   fail(flagProblem)
@@ -513,6 +519,7 @@ const leaveJam = followJam({
   button(button) {
     machine.pressButton(button)
   },
+  playing: () => machine.playing,
   held: {
     undo() {
       machine.clearPattern()
@@ -529,6 +536,10 @@ const leaveJam = followJam({
   level(text) {
     machine.say(text)
   },
+  key(text) {
+    machine.say(text)
+  },
+  sounding: () => machine.sounding,
 })
 
 // What went wrong as tBass started, each on its own until Esc; the help

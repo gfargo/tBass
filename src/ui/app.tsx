@@ -1,3 +1,4 @@
+import { keyPart } from '@gfargo/tsoundkit/scales'
 import { useApp, useInput, useWindowSize } from 'ink'
 import React, {
   useEffect,
@@ -340,6 +341,7 @@ export const headerParts = (
     state.click && { text: 'click', color: 'accent', drop: 2 },
     unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
     soundPart(state.sound),
+    keyPart(),
     midiPart(midi, { playing: state.playingOn }),
     fxPart(fx),
   ])
