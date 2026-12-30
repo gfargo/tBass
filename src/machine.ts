@@ -1067,6 +1067,7 @@ export class BassMachine {
   }
 
   clearPattern(): void {
+    this.holding = undefined
     const slot = this.bankValue.current
     this.rememberPattern(slot, `clearing pattern ${slot + 1}`, {
       cleared: `pattern ${slot + 1}`,
@@ -1437,6 +1438,7 @@ export class BassMachine {
   pattern.
   */
   takeBack(): void {
+    this.holding = undefined
     const last = this.history.takeBack()
     if (last === undefined) {
       this.say('Nothing to take back')
@@ -1456,6 +1458,7 @@ export class BassMachine {
   press. A new change ends that: what was taken back before it stays gone.
   */
   bringBack(): void {
+    this.holding = undefined
     const last = this.history.bringBack()
     if (last === undefined) {
       this.say('Nothing to bring back')

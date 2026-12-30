@@ -817,6 +817,17 @@ test('a key held while recording is written for as long as it is held', (t) => {
   machine.dispose()
 })
 
+test('a note taken back while its key is down stays out of the line', (t) => {
+  const { machine, steps } = recording()
+  machine.noteDown(40, false)
+  steps(2)
+  machine.takeBack()
+  steps(3)
+  machine.noteUp(40)
+  t.true(held(machine).every((step) => step === '.'))
+  machine.dispose()
+})
+
 test('a held note stops where the line comes round to it', (t) => {
   const { machine, steps } = recording()
   machine.noteDown(40, false)
