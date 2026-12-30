@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.22.0](https://github.com/gfargo/tBass/compare/v0.21.0...v0.22.0) (2026-12-30)
+
+
+### 🌟 New Features
+
+* play in one key with the jam, and share the notes that sound ([#110](https://github.com/gfargo/tBass/issues/110)) ([0cf45eb](https://github.com/gfargo/tBass/commit/0cf45eb26ea1be25d0b78adfef3e1c760842932d))
+
+
+### 📝 Documentation
+
+* link the MIDI guide, and correct what the readme says about MIDI ([#108](https://github.com/gfargo/tBass/issues/108)) ([ece8de0](https://github.com/gfargo/tBass/commit/ece8de0b8e95377fb4b02f2c11c47513d4c4f6c8))
+
 ## [0.21.0](https://github.com/gfargo/tBass/compare/v0.20.0...v0.21.0) (2026-12-30)
 
 
