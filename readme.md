@@ -97,7 +97,7 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 
 With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out. What you play while tBass is suspended (`Ctrl+Z`) is left out.
 
-In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: Device Select and Device Lock pick which, or the track buttons on one without those, and the header says `midi: on tsynth` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync --midi auto:active`.
+In a jam started by [tMusic](https://github.com/gfargo/tMusic) one controller plays every app in turn: Device Select and Device Lock pick which, or the track buttons on one without those, and the header says `midi: on tsynth` while it plays another. Stop twice stops them all. To do the same by hand, start each app with `--sync`: it takes turns by itself, and its fader works all the time. `--midi auto:all` plays it always, whichever app is picked.
 
 Capture MIDI keeps what you just played, though nothing was recording: the notes of the last time round go into the line, and Undo takes them all back.
 
@@ -215,7 +215,7 @@ In a jam, [tMusic](https://github.com/gfargo/tMusic) sets it for every app at on
 --count-in       Bars of clicks before recording starts, 0-2 (default 1)
 --sync           Play in time with tPiano, tDrums, tBand or tSynth running with --sync in another terminal
 --key            Keep what you play in a scale: a key next to it plays the nearest note in it. A scale such as "D celtic" or "Am", an instrument such as "C harmonica" or "D whistle", or its notes, as in "D E F G A C"
---midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep; and which parts of it, such as auto:keys or keystep:keys+knobs. In a jam, auto:active plays it only while it's the app picked with the device or track buttons
+--midi           MIDI keyboards to play from: auto (default: every one plugged in, now or later), off, or part of a device's name, such as --midi keystep; and which parts of it, such as auto:keys or keystep:keys+knobs. In a jam (--sync) it plays only while it's the app picked with the device or track buttons, as auto:active+active-knobs does; auto:all plays it always
 --no-fx          Don't send to tFx (sends only while tFx is running)
 --calibrate      Measure how late your sound plays before you start: tap Space along to four bars of clicks, and Enter saves the result as your latency setting, Esc skips
 --loops          With export: how many times to play the pattern or song, 1-64 (default 1)
