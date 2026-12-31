@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/gfargo/tBass/compare/v0.22.0...v0.23.0) (2026-12-31)
+
+
+### 🌟 New Features
+
+* tBass takes turns in a jam by itself ([#111](https://github.com/gfargo/tBass/issues/111)) ([b20c4ce](https://github.com/gfargo/tBass/commit/b20c4cee46fa5227c8ab0305654a97d982399a37))
+
 ## [0.22.0](https://github.com/gfargo/tBass/compare/v0.21.0...v0.22.0) (2026-12-30)
 
 
