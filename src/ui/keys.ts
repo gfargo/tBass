@@ -39,8 +39,9 @@ map. What tBass does differently, on purpose:
   step entry, where they write at the cursor instead. With the sample set
   picker open they still play, as tDrums's pads do, with the set marked
   there once it is read (the sound as it is until then), and write nothing.
-- ` opens the sample set picker, as in tPiano and tDrums, and ~ the piano
-  roll, as in tBand. While the roll is up its keys come first.
+- ` opens the sample set picker, as in tPiano and tDrums, and
+  Ctrl+E the piano roll, as in every app that has one. While the roll is
+  up its keys come first.
 - Knobs on Q to P, the wave and starter sounds on A and Shift+A, the slide
   and accent marks and four patterns are tBass's own. The song is on 6 and
   7 (with Shift), where tDrums has J and K.
