@@ -16,15 +16,15 @@ test('tBass keys differ from the shared ones only in the known ways', (t) => {
 })
 
 test('a new tBass key on a shared key would show up', (t) => {
-  const stray = { keys: [{ char: '8', shift: false }], label: 'stray' }
+  const stray = { keys: [{ char: '8', shift: true }], label: 'stray' }
   t.deepEqual(unexpectedKeyDifferences('tbass', KEYS, { ...APP_KEYS, stray }), [
     {
       status: 'unexpected',
       difference: {
         kind: 'ownKey',
         own: 'stray',
-        key: '8',
-        action: 'quantize',
+        key: '*',
+        action: 'snapLoop',
       },
     },
   ])

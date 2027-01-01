@@ -22,6 +22,7 @@ import {
   type SampleMode,
 } from '../sound.js'
 import {
+  DOUBLE_KEY,
   KEYS,
   noteOffset,
   sharedAction,
@@ -442,6 +443,14 @@ export class Controls {
 
       case 'l': {
         machine.changeLength(press.shift ? -1 : 1)
+        break
+      }
+
+      case DOUBLE_KEY: {
+        if (!press.shift) {
+          machine.doublePattern()
+        }
+
         break
       }
 

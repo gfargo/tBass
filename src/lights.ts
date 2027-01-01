@@ -1,3 +1,4 @@
+import { copyTitle } from '@gfargo/tsoundkit/copies'
 import { appScreen, type MidiShow } from '@gfargo/tsoundkit/midi-input'
 import type { MachineState } from './machine.js'
 import { starterFor } from './sound.js'
@@ -13,13 +14,16 @@ export const controllerShow = (
 ): MidiShow => {
   const starter = starterFor(state.bank.sound)?.name
   return {
-    screen: appScreen(`tBass pat ${(state.queued ?? state.bank.current) + 1}`, {
-      recording: state.playing && state.recording,
-      countingIn: state.countingIn !== undefined,
-      playing: state.playing,
-      muted: state.muted,
-      idle: state.songMode ? 'song' : 'stopped',
-    }),
+    screen: appScreen(
+      `${copyTitle('tBass')} pat ${(state.queued ?? state.bank.current) + 1}`,
+      {
+        recording: state.playing && state.recording,
+        countingIn: state.countingIn !== undefined,
+        playing: state.playing,
+        muted: state.muted,
+        idle: state.songMode ? 'song' : 'stopped',
+      }
+    ),
     ...(starter !== undefined && { picked: starter }),
   }
 }

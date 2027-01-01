@@ -36,7 +36,7 @@ test('the help names Ctrl+Y beside Backspace', (t) => {
   const backspace = keys.indexOf('Backspace')
   t.not(backspace, -1)
   t.is(keys[backspace + 1], 'Ctrl+Y')
-  const help = render(<Help width={100} height={30} />)
+  const help = render(<Help width={140} height={30} />)
   t.regex(help.lastFrame() ?? '', /Ctrl\+Y\s+bring back what was taken back/v)
   help.unmount()
 })

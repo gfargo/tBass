@@ -32,7 +32,7 @@ test('a pattern always holds the most steps and keeps its length apart', (t) => 
   t.is(pattern.length, 16)
   t.true(isEmpty(pattern))
   t.is(clampLength(0), 1)
-  t.is(clampLength(40), MAX_STEPS)
+  t.is(clampLength(80), MAX_STEPS)
 })
 
 test('line reads notes, rests, accents and slides', (t) => {

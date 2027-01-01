@@ -19,8 +19,8 @@ map. What tBass does differently, on purpose:
   Shift+Backspace and Delete do nothing of their own. Ctrl+Y brings back
   what Backspace took back, change by change, as the other apps bring back
   notes and hits.
-- There's no snap to a grid: every note is on a step already, so 8 and
-  Shift+8 are free.
+- There's no snap to a grid: every note is on a step already, so 8 doubles
+  the pattern, and Shift+8 is free.
 - Letters play notes, as in tPiano and tBand, so the click, tap and export
   stay on the shared 5, 0 and 9, and 9 writes WAV and MIDI, as in tDrums.
   Not every app has them all: tDrums keeps its click on B (its 5 picks a
@@ -101,6 +101,11 @@ step keys `.` `,` `;`.
 */
 export const STEP_ENTRY_KEY = "'"
 
+/**
+The key that plays the line twice as one pattern.
+*/
+export const DOUBLE_KEY = '8'
+
 const chars = (text: string, shift?: boolean) =>
   [...text].map((char) => ({ char, shift }))
 
@@ -122,6 +127,7 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   starters: { keys: chars('a', true), label: 'next starter sound' },
   swing: { keys: chars('f'), label: 'swing' },
   length: { keys: chars('l'), label: 'pattern length' },
+  double: { keys: chars(DOUBLE_KEY, false), label: 'double the pattern' },
   step: { keys: chars('.', false), label: 'step on / off' },
   accent: { keys: chars(',', false), label: 'accent' },
   slide: { keys: chars(';'), label: 'slide' },

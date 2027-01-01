@@ -11,7 +11,7 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 
 ![tBass playing a pattern while the cutoff is swept up, the resonance turned up, and the cutoff swept back down](media/tbass-sweep.gif)
 
-- **A step grid** of up to 32 steps, with a note, an accent and a slide on each one, and four saved patterns
+- **A step grid** of up to 64 steps, with a note, an accent and a slide on each one, and four saved patterns
 - **A song** that chains the patterns in the order you pick and loops it
 - **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
 - **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
@@ -43,39 +43,40 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 
 ![The main screen: the step grid, the shape of the line, and the five knobs](media/tbass-main.svg)
 
-| Keys                          | What they do                                                        |
-| ----------------------------- | ------------------------------------------------------------------- |
-| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                                       |
-| `[` `]`                       | Octave down / up                                                    |
-| `Space`                       | Play or stop the pattern                                            |
-| `Enter`                       | Record what you play into the pattern                               |
-| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                                      |
-| `F` / `5`                     | Swing / click                                                       |
-| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there             |
-| `6` / `^` (`Shift+6`)         | Add this pattern to the song / take the last one off                |
-| `7` / `&` (`Shift+7`)         | Play the song or one pattern / clear the song (press twice)         |
-| `←` `→` (`Shift`: a beat)     | Move the cursor                                                     |
-| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                             |
-| `.` / `,` / `;`               | Step on or off / accent / slide                                     |
-| `'`                           | Step entry on or off: notes write at the cursor                     |
-| `L` / `Shift+L`               | Longer / shorter pattern (1 to 32 steps)                            |
-| `<` `>`                       | Turn the pattern a step earlier / later                             |
-| `{` `}`                       | Transpose the pattern a semitone                                    |
-| `Backspace`                   | Take back the last change                                           |
-| `Ctrl+Y`                      | Bring back what `Backspace` took back                               |
-| `\`                           | Clear the pattern (press twice)                                     |
-| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)             |
-| `A` / `Shift+A`               | Saw, square or sample wave / next starter sound                     |
-| `` ` ``                       | Pick a sample set to play                                           |
-| `9`                           | Export the pattern (or the song) as WAV and MIDI                    |
-| `?` (or `/`)                  | Show or hide the help (`↑` `↓` or `Page Up` `Page Down`: its pages) |
-| `Esc`                         | Silence everything and hide the messages, or close the help         |
-| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                          |
-| `Ctrl+C`                      | Quit (your patterns are saved)                                      |
+| Keys                          | What they do                                                            |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| `Z S X D C V G B H N J M`     | Play a note (`Shift`: accent)                                           |
+| `[` `]`                       | Octave down / up                                                        |
+| `Space`                       | Play or stop the pattern                                                |
+| `Enter`                       | Record what you play into the pattern                                   |
+| `-` `=` (`Shift`: ±5) / `0`   | Tempo down, up / tap the tempo                                          |
+| `F` / `5`                     | Swing / click                                                           |
+| `1`–`4` / `Shift+1`–`4`       | Switch pattern when this one ends / copy this one there                 |
+| `6` / `^` (`Shift+6`)         | Add this pattern to the song / take the last one off                    |
+| `7` / `&` (`Shift+7`)         | Play the song or one pattern / clear the song (press twice)             |
+| `←` `→` (`Shift`: a beat)     | Move the cursor                                                         |
+| `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                                 |
+| `.` / `,` / `;`               | Step on or off / accent / slide                                         |
+| `'`                           | Step entry on or off: notes write at the cursor                         |
+| `L` / `Shift+L`               | Longer / shorter pattern (1 to 64 steps)                                |
+| `8`                           | Double the pattern: the line plays twice, with the second one to change |
+| `<` `>`                       | Turn the pattern a step earlier / later                                 |
+| `{` `}`                       | Transpose the pattern a semitone                                        |
+| `Backspace`                   | Take back the last change                                               |
+| `Ctrl+Y`                      | Bring back what `Backspace` took back                                   |
+| `\`                           | Clear the pattern (press twice)                                         |
+| `Q W` `E R` `T Y` `U I` `O P` | Turn a knob down / up (hold to sweep, `Shift`: further)                 |
+| `A` / `Shift+A`               | Saw, square or sample wave / next starter sound                         |
+| `` ` ``                       | Pick a sample set to play                                               |
+| `9`                           | Export the pattern (or the song) as WAV and MIDI                        |
+| `?` (or `/`)                  | Show or hide the help (`↑` `↓` or `Page Up` `Page Down`: its pages)     |
+| `Esc`                         | Silence everything and hide the messages, or close the help             |
+| `Ctrl+Z`                      | Suspend to the shell (`fg` brings it back)                              |
+| `Ctrl+C`                      | Quit (your patterns are saved)                                          |
 
 The keys tBass shares with [tDrums](https://github.com/gfargo/tDrums), [tPiano](https://github.com/gfargo/tPiano) and [tBand](https://github.com/gfargo/tBand) come from one key map in [tSoundKit](https://github.com/gfargo/tSoundKit), so `Space`, `Enter`, `Backspace`, `Ctrl+Y`, `-` `=`, `0`, `\`, `?`, `Esc` and `Ctrl+Z` are on the same keys in each. `` ` `` opens the same sample set picker as in tPiano, tDrums and tBand. `5` (the click) and `9` (export) are too, with one exception: tDrums has its click on `B`, as its `5` picks a pattern. tBand's own keys that would clash sit on the same key with `Shift`: the scale on `(`, the piano roll on `~`. A few keys work differently: `Backspace` takes back any change, not just the last note; `9` writes WAV and MIDI, as in tDrums; `\` asks to be pressed again before it clears, as in tPiano and tBand; and `/` opens the help too, as in tPiano and tDrums.
 
-`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, `Shift+7` clears the song, or `Shift+1`–`4` copies over a pattern with notes in it, the message line asks you to press the key again. The question goes after three seconds or at any other key, and holding the key down never answers it. A clear can be taken back like any other change: `Backspace` brings back what `\` or `Shift+7` cleared, and `Ctrl+Y` clears it again. Taking back a change to a pattern you aren't looking at goes to that pattern while the line is stopped, and names it while the line plays.
+`Backspace` takes back the last change, newest first: a note, a step's accent or slide, or a change to the whole pattern, such as clearing it, copying another over it, transposing it, turning it, doubling it or changing its length. It keeps the last 50 changes (`--undo` changes how many). `Ctrl+Y` brings back what `Backspace` took back, the last one taken back first, and each press brings back one more; once you change the pattern again, what was taken back before stays gone. Before `\` clears a pattern, `Shift+7` clears the song, or `Shift+1`–`4` copies over a pattern with notes in it, the message line asks you to press the key again. The question goes after three seconds or at any other key, and holding the key down never answers it. A clear can be taken back like any other change: `Backspace` brings back what `\` or `Shift+7` cleared, and `Ctrl+Y` clears it again. Taking back a change to a pattern you aren't looking at goes to that pattern while the line is stopped, and names it while the line plays.
 
 `Shift+1`–`4` copies the pattern you're on to another and stays where you are, so what's playing and song mode carry on.
 
@@ -91,7 +92,7 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 - **Knobs**: on a controller tBass knows, such as a Launchkey, MPK mini or MiniLab, the first five knobs turn the five on the screen, in the same order from the left: cutoff, resonance, env mod, decay and drive. On any other, the controller numbers MIDI sets aside for a filter work: 74 is the cutoff and 71 the resonance. A knob on the screen jumps to where yours is when you turn it.
 - **Drum pads** are left out, so they don't sound as bass notes. On a device tBass doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
 - **The pitch wheel** bends the note you hold up to two semitones each way. The line stays on pitch, and the bend isn't recorded.
-- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
+- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Holding Loop doubles the pattern, as `8` does. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
 - **Faders**: The first fader is how loud tBass plays, and its header says `vol 64%` until it is full again. In a jam each app has a fader of its own, in the order they were started, and the ninth is all of them.
 - Other knobs, the mod wheel and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
 
@@ -118,6 +119,12 @@ With the pattern stopped:
 3. Set its pitch with `↑` `↓` (`Shift`: an octave). That turns the step on and plays the note. Or press `'` for [step entry](#step-entry) and type notes with `Z`–`M`: each goes in at the cursor and the cursor moves on, so a line can be typed straight in.
 4. Press `.` to turn a step on or off, `,` to accent it and `;` to slide from it into the next note.
 5. Press `Space` to hear it, and turn the knobs while it plays.
+
+### A longer line
+
+A pattern starts with 16 steps, one bar, and holds up to 64. Press `8` to double it: the line you have is copied after itself and the cursor goes to the copy, so you can change how the second time round ends. Press it again for four bars. It works while the line plays, and sounds the same until you change something. On a controller such as a Launchkey, hold Loop.
+
+`L` and `Shift+L` make the pattern longer or shorter a step at a time. Steps past the end are kept, so a pattern made shorter and then longer again still has them.
 
 ### Soloing over the line
 
@@ -297,6 +304,8 @@ tbass --sync    # in another
 ```
 
 The first app you start leads and the others follow its tempo. Pressing `Space` waits for the next bar of the shared beat, so your line starts on a bar line with the drums. Until then the header counts down the beats, such as `starts on the next bar, in 3 beats`. A tempo change in any app reaches all of them. The header says how the link stands, such as `sync: leading (tdrums)` or `sync: following tdrums`. It shortens when the window is narrow (`sync: leading (2 apps)`, then `sync: following`, then `sync: follow`), and says `sync: leading, no other apps yet` while you're alone, `sync: joining` while it links and `sync: out of time` when the others play at a tempo tBass can't (40 to 240 BPM). tBass says when another app sets the tempo (`tdrums set the tempo to 120 BPM`), when an app joins or leaves, and when it leads because the leader quit. The apps link on the same computer, for the same user.
+
+You can play two of them: start tBass again in another terminal and it is `tBass 2`, on its screen, in the other apps and in tFx, and keeps its own patterns, in `patterns-2.json`. With `--bank` it plays the file you name, so give each its own. Each takes the lowest free number as it starts, so the one you start first is always plain tBass.
 
 ### Playing through tFx
 
