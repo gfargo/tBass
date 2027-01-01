@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/gfargo/tBass/compare/v0.23.0...v0.24.0) (2027-01-01)
+
+
+### 🌟 New Features
+
+* double a pattern with 8, up to 64 steps, and run two tBasses at once ([#113](https://github.com/gfargo/tBass/issues/113)) ([c8d9b8d](https://github.com/gfargo/tBass/commit/c8d9b8d64fbda636c33117abab2b4f6b9dbee189))
+
 ## [0.23.0](https://github.com/gfargo/tBass/compare/v0.22.0...v0.23.0) (2026-12-31)
 
 
