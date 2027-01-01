@@ -349,6 +349,30 @@ test('stopped, a pattern switch is at once; Shift copies', (t) => {
   )
 })
 
+test('holding track right copies into the next empty pattern and goes there', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2', 'g1'))
+  machine.copyToNext()
+  // The second has notes, so it is left alone.
+  t.is(machine.bank.current, 2)
+  t.deepEqual(machine.bank.patterns[2], machine.bank.patterns[0])
+  t.is(
+    machine.getState().message,
+    "Copied pattern 1 to 3, and you're on the copy"
+  )
+  machine.copyToNext()
+  t.is(machine.bank.current, 3)
+  machine.copyToNext()
+  t.is(machine.bank.current, 3)
+  t.regex(machine.getState().message ?? '', /All 4 patterns have notes/v)
+  // While the line plays the copy waits for its end, as picking one does.
+  const other = makeMachine(bankWith('c2 d2')).machine
+  other.play()
+  other.copyToNext()
+  t.is(other.bank.current, 0)
+  t.deepEqual(other.bank.patterns[1], other.bank.patterns[0])
+  other.stop()
+})
+
 test('a copy keeps song mode and what plays', (t) => {
   const { machine } = makeMachine({
     ...bankWith('c2 d2', 'e2'),

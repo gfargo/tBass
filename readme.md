@@ -60,7 +60,7 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                                 |
 | `.` / `,` / `;`               | Step on or off / accent / slide                                         |
 | `K`                           | Chords on or off: keys held together play together                      |
-| `~` (`` Shift+` ``)           | Edit the pattern on the piano roll                                      |
+| `Ctrl+E`                      | Edit the pattern on the piano roll                                      |
 | `'`                           | Step entry on or off: notes write at the cursor                         |
 | `L` / `Shift+L`               | Longer / shorter pattern (1 to 64 steps)                                |
 | `8`                           | Double the pattern: the line plays twice, with the second one to change |
@@ -96,7 +96,7 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 - **Knobs**: on a controller tBass knows, such as a Launchkey, MPK mini or MiniLab, the first five knobs turn the five on the screen, in the same order from the left: cutoff, resonance, env mod, decay and drive. On any other, the controller numbers MIDI sets aside for a filter work: 74 is the cutoff and 71 the resonance. A knob on the screen jumps to where yours is when you turn it.
 - **Drum pads** are left out, so they don't sound as bass notes. On a device tBass doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
 - **The pitch wheel** bends the note you hold up to two semitones each way. The line stays on pitch, and the bend isn't recorded.
-- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Holding Loop doubles the pattern, as `8` does. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
+- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Holding Loop doubles the pattern, as `8` does, and holding track right copies the pattern into the next empty one and goes on with the copy. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
 - **Faders**: The first fader is how loud tBass plays, and its header says `vol 64%` until it is full again. In a jam each app has a fader of its own, in the order they were started, and the ninth is all of them.
 - Other knobs, the mod wheel and the sustain pedal do nothing.
 
@@ -144,7 +144,7 @@ On the grid a step with a chord shows its lowest note and a `+`, and the line un
 
 ### The piano roll
 
-Press `~` to see the pattern on a piano roll, a row for each note, and change it there. It's the same editor as in tPiano, tSynth and tBand.
+Press `Ctrl+E` to see the pattern on a piano roll, a row for each note, and change it there. It's the same editor as in tPiano, tSynth and tBand.
 
 | Keys                         | What they do                           |
 | ---------------------------- | -------------------------------------- |
@@ -157,7 +157,7 @@ Press `~` to see the pattern on a piano roll, a row for each note, and change it
 | `I`                          | Copy them to right after themselves    |
 | `Delete`                     | Remove them                            |
 | `U` / `Y`                    | Take back a change / bring it back     |
-| `Esc`, `Enter` or `~`        | Back to the steps                      |
+| `Esc`, `Enter` or `Ctrl+E`   | Back to the steps                      |
 
 To transpose the whole line, press `Tab` and then `↑` or `↓`. A note held to the end of a step slides into the next one, and one let go halfway doesn't, so lengthening a note to a whole step is how to write a slide here.
 

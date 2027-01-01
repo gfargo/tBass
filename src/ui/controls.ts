@@ -26,7 +26,7 @@ import {
   DOUBLE_KEY,
   KEYS,
   noteOffset,
-  ROLL_KEY,
+  EDIT_KEY,
   sharedAction,
   SONG_KEYS,
   STEP_ENTRY_KEY,
@@ -83,8 +83,8 @@ const ONCE_WHILE_EDITING: ReadonlySet<string> = new Set([
   'i',
 ])
 
-const isRollKey = (press: KeyPress): boolean =>
-  press.char === ROLL_KEY && press.shift && !press.ctrl && !press.meta
+const isEditKey = (press: KeyPress): boolean =>
+  press.ctrl && !press.meta && press.char === EDIT_KEY
 
 /**
 How long after tBass is back from the shell a MIDI keyboard is left out, in
@@ -313,6 +313,18 @@ export class Controls {
     // Every key first: any other key calls off a question waiting.
     this.confirmer.key(askKey(press), press.type)
 
+    if (isEditKey(press)) {
+      if (
+        (press.type === undefined || press.type === 'press') &&
+        !this.state.showHelp &&
+        this.state.picker === undefined
+      ) {
+        machine.editNotes()
+      }
+
+      return
+    }
+
     if (this.editKey(press)) {
       return
     }
@@ -415,14 +427,6 @@ export class Controls {
       return false
     }
 
-    if (isRollKey(press)) {
-      if (press.type !== 'repeat') {
-        machine.editNotes()
-      }
-
-      return true
-    }
-
     if (
       press.type === 'repeat' &&
       ONCE_WHILE_EDITING.has(press.name ?? press.char)
@@ -443,11 +447,6 @@ export class Controls {
         machine.selectPattern(slot)
       }
 
-      return
-    }
-
-    if (isRollKey(press)) {
-      machine.editNotes()
       return
     }
 

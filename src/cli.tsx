@@ -170,7 +170,7 @@ const helpText = (): string =>
 
   Chords and the piano roll
     K has keys held together play and record as a chord, up to ${MAX_CHORD}
-    notes on a step; K again goes back to one note at a time. ~ puts the
+    notes on a step; K again goes back to one note at a time. Ctrl+E puts the
     pattern on a piano roll to edit: ← → pick a note and Tab all of them,
     then ↑ ↓ transpose, , . move, [ ] change the length, I copies, Delete
     removes, U takes back, and Esc is done.
@@ -559,6 +559,9 @@ const leaveJam = followJam({
     },
     loop() {
       machine.doublePattern()
+    },
+    nextTrack() {
+      machine.copyToNext()
     },
   },
   stop() {

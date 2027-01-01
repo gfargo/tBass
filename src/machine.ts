@@ -29,6 +29,7 @@ import {
   emptyPattern,
   HIGHEST_NOTE,
   isEmpty,
+  nextEmpty,
   LOWEST_NOTE,
   MAX_STEPS,
   noteName,
@@ -899,6 +900,33 @@ export class BassMachine {
     this.update({ ...this.bankValue, patterns })
     this.say(
       `Copied pattern ${this.bankValue.current + 1} to ${slot + 1}${this.takeBackHint}`
+    )
+  }
+
+  /**
+  Copy the pattern here into the next empty one, and go on with the copy.
+  */
+  copyToNext(): void {
+    if (this.sayIfEmpty()) {
+      return
+    }
+
+    const from = this.bankValue.current
+    const slot = nextEmpty(
+      this.bankValue.patterns.map((pattern) => isEmpty(pattern)),
+      from
+    )
+    if (slot === undefined) {
+      this.say(
+        `All ${PATTERN_SLOTS} patterns have notes: clear one to copy into`
+      )
+      return
+    }
+
+    this.copyPatternTo(slot)
+    this.selectPattern(slot)
+    this.say(
+      `Copied pattern ${from + 1} to ${slot + 1}, and you're on the copy`
     )
   }
 

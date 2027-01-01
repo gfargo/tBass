@@ -108,9 +108,10 @@ export const CHORDS_KEY = 'k'
 export const CHORDS_KEY_LABEL = 'K'
 
 /**
-The key, with Shift, that puts the pattern on the piano roll, as in tBand.
+The key, with Ctrl, that edits the pattern on the piano roll, as in every app
+that has one.
 */
-export const ROLL_KEY = '`'
+export const EDIT_KEY = 'e'
 
 /**
 The key that plays the line twice as one pattern.
@@ -144,7 +145,10 @@ export const APP_KEYS: Record<string, ActionKeys> = {
   slide: { keys: chars(';'), label: 'slide' },
   stepEntry: { keys: chars(STEP_ENTRY_KEY), label: 'step entry on / off' },
   chords: { keys: chars(CHORDS_KEY, false), label: 'chords on / off' },
-  roll: { keys: chars(ROLL_KEY, true), label: 'edit on the piano roll' },
+  roll: {
+    keys: [{ char: EDIT_KEY, ctrl: true }],
+    label: 'edit on the piano roll',
+  },
   rotate: { keys: chars(',.', true), label: 'turn the pattern' },
   songAdd: {
     keys: chars(SONG_KEYS.add),
