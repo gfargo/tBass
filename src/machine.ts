@@ -1055,7 +1055,8 @@ export class BassMachine {
     this.replacePattern(doubled)
     this.cursorValue = length
     this.say(
-      `Now ${doubled.length} steps: ${length + 1}–${doubled.length} are a copy to change${this.takeBackHint}`
+      // All of it fits in the smallest window.
+      `${length === 1 ? 'Step 2 is' : `Steps ${length + 1}–${doubled.length} are`} a copy${this.takeBackHint}`
     )
   }
 

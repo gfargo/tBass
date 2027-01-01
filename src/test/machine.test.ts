@@ -393,10 +393,7 @@ test('8 doubles the line, with the cursor on the copy', (t) => {
   t.is(machine.pattern.steps.length, MAX_STEPS)
   t.deepEqual(machine.pattern.steps.slice(4, 8), start.steps.slice(0, 4))
   t.is(machine.getState().cursor, 4)
-  t.is(
-    machine.getState().message,
-    'Now 8 steps: 5–8 are a copy to change, Backspace takes back'
-  )
+  t.is(machine.getState().message, 'Steps 5–8 are a copy, Backspace takes back')
   // A change to the copy leaves the first time round alone.
   machine.toggleStep()
   t.true(machine.pattern.steps[0]!.on)
