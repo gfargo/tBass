@@ -66,7 +66,13 @@ import {
   songText,
   type Bank,
 } from './bank.js'
-import { BassEngine, CHANNELS, clampTempo } from './engine/engine.js'
+import {
+  BassEngine,
+  CHANNELS,
+  clampTempo,
+  MAX_TEMPO,
+  MIN_TEMPO,
+} from './engine/engine.js'
 import {
   EXPORT_RATE,
   exportFormat,
@@ -227,8 +233,11 @@ if (flagProblem !== undefined) {
   fail(flagProblem)
 }
 
-if (cli.flags.tempo !== undefined && !Number.isFinite(cli.flags.tempo)) {
-  fail('--tempo must be a number of beats per minute')
+const { tempo } = cli.flags
+if (tempo !== undefined && !(tempo >= MIN_TEMPO && tempo <= MAX_TEMPO)) {
+  fail(
+    `--tempo must be a number of beats per minute from ${MIN_TEMPO} to ${MAX_TEMPO}`
+  )
 }
 
 const { values: settings, problems: settingsProblems } = readSettings()

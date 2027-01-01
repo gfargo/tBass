@@ -41,10 +41,12 @@ test('a flag that cannot be used says what it must be', (t) => {
     errorFor('--undo', '-1'),
     `--undo must be a whole number from 0 to ${MAX_UNDO_STEPS}`
   )
-  t.is(
-    errorFor('--tempo', 'fast'),
-    '--tempo must be a number of beats per minute'
-  )
+  for (const tempo of ['fast', '900']) {
+    t.is(
+      errorFor('--tempo', tempo),
+      '--tempo must be a number of beats per minute from 40 to 240'
+    )
+  }
 })
 
 test('--fx sends to tFx unless --no-fx is given', async (t) => {
