@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.1](https://github.com/gfargo/tBass/compare/v0.24.0...v0.24.1) (2027-01-01)
+
+
+### 🐞 Bug Fixes
+
+* a doubling message that fits a small window ([#115](https://github.com/gfargo/tBass/issues/115)) ([ef3959a](https://github.com/gfargo/tBass/commit/ef3959a5e0aa033bbf6e25ad4de085c187b4f2ed))
+
 ## [0.24.0](https://github.com/gfargo/tBass/compare/v0.23.0...v0.24.0) (2027-01-01)
 
 
