@@ -13,7 +13,9 @@ Write a bass line on a step grid, with a pitch, an accent and a slide on every s
 
 - **A step grid** of up to 64 steps, with a note, an accent and a slide on each one, and four saved patterns
 - **A song** that chains the patterns in the order you pick and loops it
-- **One voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
+- **Chords** of up to six notes on a step, when you turn them on, played or typed in
+- **A piano roll** for the pattern: pick notes, then transpose, move, copy, lengthen or remove them
+- **A voice** made for bass: a saw or square wave through a resonant four-pole filter, with its own envelope, accent and glide
 - **Your own sounds** as the voice: a sample set cut in [tSampler](https://github.com/gfargo/tSampler), pitched to every note and played through the same filter
 - **Five knobs** to turn while it plays: cutoff, resonance, envelope amount, decay and drive, and five starter sounds to begin from
 - **MIDI keyboards**: plug one in and play, with accents when you strike hard and its knobs on the filter
@@ -57,6 +59,8 @@ Notes sit on the bottom two letter rows, laid out like a piano: `Z` is C, `S` is
 | `←` `→` (`Shift`: a beat)     | Move the cursor                                                         |
 | `↑` `↓` (`Shift`: octave)     | Change the step's pitch                                                 |
 | `.` / `,` / `;`               | Step on or off / accent / slide                                         |
+| `K`                           | Chords on or off: keys held together play together                      |
+| `Ctrl+E`                      | Edit the pattern on the piano roll                                      |
 | `'`                           | Step entry on or off: notes write at the cursor                         |
 | `L` / `Shift+L`               | Longer / shorter pattern (1 to 64 steps)                                |
 | `8`                           | Double the pattern: the line plays twice, with the second one to change |
@@ -88,13 +92,13 @@ Plug in a MIDI keyboard, before or after you start tBass, and play: the header n
 
 - **Accents**: tBass knows only plain and accented notes. A key struck harder than velocity 100 (of 127) is an accent, as `Shift` is.
 - **Range**: steps hold notes from E0 to C5. A key past either end plays the same note in the nearest octave that fits, so C6 on a big keyboard plays C5.
-- **One note at a time**: tBass has one voice, as the basses it's after do, so it can't play chords. A new key takes over from the one held, starting its note afresh, and letting go of it glides back to the key still held under it. Hold a low note and tap others over it for a trill.
+- **One note at a time, or chords**: tBass starts as the basses it's after do, with one note at a time. A new key takes over from the one held, starting its note afresh, and letting go of it glides back to the key still held under it. Hold a low note and tap others over it for a trill. Press `K` to play [chords](#chords) instead.
 - **Knobs**: on a controller tBass knows, such as a Launchkey, MPK mini or MiniLab, the first five knobs turn the five on the screen, in the same order from the left: cutoff, resonance, env mod, decay and drive. On any other, the controller numbers MIDI sets aside for a filter work: 74 is the cutoff and 71 the resonance. A knob on the screen jumps to where yours is when you turn it.
 - **Drum pads** are left out, so they don't sound as bass notes. On a device tBass doesn't know, that means notes on MIDI channel 10; put a keyboard set to it on another channel.
 - **The pitch wheel** bends the note you hold up to two semitones each way. The line stays on pitch, and the bend isn't recorded.
-- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Holding Loop doubles the pattern, as `8` does. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
+- **The buttons** work the line on a controller tBass knows by name, such as a Launchkey: Play, Stop, Record (as `Enter`) and Loop, which stops recording and lets the line play on. Holding Loop doubles the pattern, as `8` does, and holding track right copies the pattern into the next empty one and goes on with the copy. Where it has them, Click and Undo do what `5` and `Backspace` do, holding Undo clears the pattern, up and down change the starter sound, ▶ (scene launch) plays from the top and Stop Solo Mute turns the sound off and on. Quantise does nothing, as notes always land on steps.
 - **Faders**: The first fader is how loud tBass plays, and its header says `vol 64%` until it is full again. In a jam each app has a fader of its own, in the order they were started, and the ninth is all of them.
-- Other knobs, the mod wheel and the sustain pedal do nothing. With one voice there's nothing for a pedal to hold under the next note.
+- Other knobs, the mod wheel and the sustain pedal do nothing.
 
 With the sample set list or the help open, or the window too small, its keys still sound but write nothing, and its knobs do nothing. Notes end when you let go, even in a terminal that doesn't report key releases. `Esc` stops a note still held, and so does pulling the keyboard out. What you play while tBass is suspended (`Ctrl+Z`) is left out.
 
@@ -126,9 +130,40 @@ A pattern starts with 16 steps, one bar, and holds up to 64. Press `8` to double
 
 `L` and `Shift+L` make the pattern longer or shorter a step at a time. Steps past the end are kept, so a pattern made shorter and then longer again still has them.
 
+### Chords
+
+Press `K` and keys held together play together, up to six at once; the header says `chords`. Press `K` again for one note at a time, where a new key takes over and letting go glides back. tBass remembers which you were on.
+
+With chords on:
+
+- Recording adds the keys you hold to what the step already plays, so you can also build a chord up over a few rounds. A chord struck together is one change for `Backspace` to take back.
+- [Step entry](#step-entry) puts keys held together on one step. The first key goes in and the cursor moves on, and any more you press before letting go join it.
+- `↑` and `↓` move the whole chord, and so do `{` and `}`.
+
+On the grid a step with a chord shows its lowest note and a `+`, and the line under it names the rest: `step 1: C2 E2 G2 (C major)`. A slide between chords holds the notes they share and glides the others, lowest to lowest. Every note has a filter of its own, and a chord is turned down to be about as loud as one note.
+
+### The piano roll
+
+Press `Ctrl+E` to see the pattern on a piano roll, a row for each note, and change it there. It's the same editor as in tPiano, tSynth and tBand.
+
+| Keys                         | What they do                           |
+| ---------------------------- | -------------------------------------- |
+| `←` `→` (`Shift`: pick more) | Pick the note before / after           |
+| `Tab`                        | Pick every note, or go back to one     |
+| `↑` `↓` (`Shift`: octave)    | Move them up / down a semitone         |
+| `,` `.`                      | Move them a step earlier / later       |
+| `[` `]`                      | Shorten / lengthen them by half a step |
+| `{` `}`                      | Take their accent off / accent them    |
+| `I`                          | Copy them to right after themselves    |
+| `Delete`                     | Remove them                            |
+| `U` / `Y`                    | Take back a change / bring it back     |
+| `Esc`, `Enter` or `Ctrl+E`   | Back to the steps                      |
+
+To transpose the whole line, press `Tab` and then `↑` or `↓`. A note held to the end of a step slides into the next one, and one let go halfway doesn't, so lengthening a note to a whole step is how to write a slide here.
+
 ### Soloing over the line
 
-While the line plays and recording is off, the note keys and a MIDI keyboard play over it, on a voice of their own with the same sound and knobs. The line goes on under your solo, and nothing you play is written. While recording, a key takes the line's place instead, as each step holds one note.
+While the line plays and recording is off, the note keys and a MIDI keyboard play over it, on a voice of their own with the same sound and knobs. The line goes on under your solo, and nothing you play is written. While recording, a key takes the line's place instead, as each step holds one note. With [chords](#chords) on it joins the line.
 
 ### Held notes
 
@@ -243,7 +278,7 @@ To skip typing the same flags every time, put them in `settings.json` in the sam
   "playerBuffer": 2,
   "exportFolder": "~/Music",
   "theme": "light",
-  "keys": { "record": "Ctrl+R", "playStop": ["Space", "k"] }
+  "keys": { "record": "Ctrl+R", "playStop": ["Space", "Ctrl+P"] }
 }
 ```
 
@@ -267,7 +302,13 @@ Every key is optional, and a flag typed on the command line wins over the file. 
 `keys` maps an action's name to a key, or to a list of keys, written as the help writes them: `Enter`, `Space`, `Esc`, `Tab`, `Backspace`, `Delete`, an arrow (`Up` or `↑`), or a letter, digit or symbol, with `Ctrl+`, `Alt+` or `Shift+` in front.
 
 ```json
-{ "keys": { "record": "Ctrl+R", "playStop": ["Space", "k"], "help": "Ctrl+H" } }
+{
+  "keys": {
+    "record": "Ctrl+R",
+    "playStop": ["Space", "Ctrl+P"],
+    "help": "Ctrl+H"
+  }
+}
 ```
 
 These actions can be moved: `record`, `playStop`, `takeBackNote` (`Backspace`), `bringBack` (`Ctrl+Y`), `clear`, `tempoDown`, `tempoUp`, `tapTempo`, `click`, `exportMidi`, `sampleSets`, `help` and `silence` (`Esc`). The footer, the help and the messages show the keys you chose. What can't be moved:

@@ -100,7 +100,13 @@ import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
 import { ACCENT_VELOCITY, MIDI_PARTS } from './midi.js'
-import { HIGHEST_NOTE, LOWEST_NOTE, MAX_STEPS, noteName } from './pattern.js'
+import {
+  HIGHEST_NOTE,
+  LOWEST_NOTE,
+  MAX_CHORD,
+  MAX_STEPS,
+  noteName,
+} from './pattern.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
 /**
@@ -162,9 +168,16 @@ const helpText = (): string =>
     For a longer one, 8 doubles it: the line plays twice, and the second
     time is there to change. A pattern holds up to ${MAX_STEPS} steps.
 
+  Chords and the piano roll
+    K has keys held together play and record as a chord, up to ${MAX_CHORD}
+    notes on a step; K again goes back to one note at a time. Ctrl+E puts the
+    pattern on a piano roll to edit: ← → pick a note and Tab all of them,
+    then ↑ ↓ transpose, , . move, [ ] change the length, I copies, Delete
+    removes, U takes back, and Esc is done.
+
   MIDI keyboards
     A MIDI keyboard plays the bass as the note keys do, one note at a
-    time. A key struck harder than velocity ${ACCENT_VELOCITY} is an accent. Notes past
+    time until K turns chords on. A key struck harder than velocity ${ACCENT_VELOCITY} is an accent. Notes past
     ${noteName(LOWEST_NOTE)} to ${noteName(HIGHEST_NOTE)} play in the nearest octave there. Its first five knobs,
     from the left, turn the cutoff, resonance, env mod, decay and drive.
     Drum pads are left out: --midi auto:keys+pads+knobs plays them too.
@@ -546,6 +559,9 @@ const leaveJam = followJam({
     },
     loop() {
       machine.doublePattern()
+    },
+    nextTrack() {
+      machine.copyToNext()
     },
   },
   stop() {

@@ -1,4 +1,5 @@
 import type { SoundState } from '@gfargo/tsoundkit/header'
+import { NoteEditor, type NoteEditKey } from '@gfargo/tsoundkit/note-edit'
 import type { JamButton } from '@gfargo/tsoundkit/jam'
 import { MessageBoard } from '@gfargo/tsoundkit/messages'
 import { slicesDirectory } from '@gfargo/tsoundkit/slices'
@@ -10,7 +11,7 @@ import {
   UndoHistory,
 } from '@gfargo/tsoundkit/undo'
 import { createAudioWorker } from '@gfargo/tsoundkit/worker'
-import { keyLabel } from './ui/keys.js'
+import { CHORDS_KEY_LABEL as CHORDS_KEY, keyLabel } from './ui/keys.js'
 import { PATTERN_SLOTS, SONG_LENGTH, songText, type Bank } from './bank.js'
 import {
   type BassEngine,
@@ -20,20 +21,28 @@ import {
   SWINGS,
 } from './engine/engine.js'
 import type { AudioOutput } from './output.js'
+import { PatternNotes, PLAIN_LOUDNESS, stepOfNote } from './pattern-notes.js'
 import {
+  addNote,
   clampLength,
   clampNote,
   emptyPattern,
   HIGHEST_NOTE,
   isEmpty,
+  nextEmpty,
   LOWEST_NOTE,
   MAX_STEPS,
   noteName,
+  putStep,
+  roomFor,
+  stepNotes,
+  stepOf,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
   double,
   rotate,
   setStep,
+  chordText,
   tieInto,
   transpose,
   type Pattern,
@@ -96,6 +105,10 @@ export type MachineState = {
   readonly step: number | undefined
   readonly cursor: number
   readonly octave: number
+  /**
+  Keys held together play and record as a chord.
+  */
+  readonly chords: boolean
   readonly click: boolean
   readonly muted: boolean
   /**
@@ -276,6 +289,11 @@ type HeldNote = {
 }
 
 /**
+Seconds in which three keys go down together when a chord is meant.
+*/
+const CHORD_SECONDS = 0.08
+
+/**
 The most notes kept for a capture: more than anyone plays in one pattern.
 */
 const MAX_HEARD = 256
@@ -296,10 +314,28 @@ export class BassMachine {
   */
   private heardNotes: HeardNote[] = []
   /**
-  The key held down while recording, written into the line step by step for as
-  long as it is held.
+  The keys held down while recording, written into the line step by step for as
+  long as they are held: one, unless chords are on.
   */
-  private holding: HeldNote | undefined
+  private holding: HeldNote[] = []
+  /**
+  The last note recorded, which those struck with it are taken back with, and
+  the pattern as it was left.
+  */
+  private struck: { index: number; frame: number; left: Pattern } | undefined
+  /**
+  In step entry, the step the keys still down went in at: one more joins them.
+  */
+  private entry: { index: number; readonly notes: Set<number> } | undefined
+  /**
+  When the last keys went down, to tell a chord played with chords off.
+  */
+  private downs: number[] = []
+  /**
+  The pattern's notes on a piano roll, and what edits them there.
+  */
+  readonly notes: PatternNotes
+  readonly editor: NoteEditor
   private stepEntryValue = false
   private cursorValue = 0
   private octaveValue = DEFAULT_OCTAVE
@@ -352,7 +388,9 @@ export class BassMachine {
   A step a note was just recorded on before it was reached: the note is
   already sounding from the key, so the step stays quiet when it comes.
   */
-  private skipOnce: { slot: number; index: number } | undefined
+  private skipOnce:
+    { slot: number; index: number; notes: readonly number[] } | undefined
+
   /**
   The sound of your own that Shift+A stepped away from, to come back to
   after the last starter sound.
@@ -379,6 +417,16 @@ export class BassMachine {
     this.engine.voice.sound = this.bankValue.sound
     this.engine.setTempo(this.bankValue.tempo)
     this.engine.swing = this.bankValue.swing
+    this.engine.chords = this.bankValue.chords
+    this.notes = new PatternNotes(this)
+    this.editor = new NoteEditor(this.notes, {
+      lowest: LOWEST_NOTE,
+      highest: HIGHEST_NOTE,
+      label: noteName,
+      hear: ({ midi, velocity }) => {
+        this.audition([midi], velocity > PLAIN_LOUDNESS)
+      },
+    })
     this.engine.onPatternEnd = () => {
       this.patternEnded()
     }
@@ -389,8 +437,11 @@ export class BassMachine {
       const skip =
         this.skipOnce?.slot === this.bankValue.current &&
         this.skipOnce.index === index
+          ? this.skipOnce.notes
+          : undefined
       this.skipOnce = undefined
-      return skip
+      // With chords on, what else the step holds still plays.
+      return skip === undefined ? false : this.chords ? skip : true
     }
 
     if (options.sync) {
@@ -419,6 +470,17 @@ export class BassMachine {
 
   get playing(): boolean {
     return this.engine.playing
+  }
+
+  get recording(): boolean {
+    return this.recordingValue
+  }
+
+  /**
+  Whether keys held together play and record as a chord.
+  */
+  get chords(): boolean {
+    return this.bankValue.chords
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -841,6 +903,33 @@ export class BassMachine {
     )
   }
 
+  /**
+  Copy the pattern here into the next empty one, and go on with the copy.
+  */
+  copyToNext(): void {
+    if (this.sayIfEmpty()) {
+      return
+    }
+
+    const from = this.bankValue.current
+    const slot = nextEmpty(
+      this.bankValue.patterns.map((pattern) => isEmpty(pattern)),
+      from
+    )
+    if (slot === undefined) {
+      this.say(
+        `All ${PATTERN_SLOTS} patterns have notes: clear one to copy into`
+      )
+      return
+    }
+
+    this.copyPatternTo(slot)
+    this.selectPattern(slot)
+    this.say(
+      `Copied pattern ${from + 1} to ${slot + 1}, and you're on the copy`
+    )
+  }
+
   private selectNow(slot: number): void {
     this.queuedValue = undefined
     if (slot === this.bankValue.current) {
@@ -1014,13 +1103,93 @@ export class BassMachine {
   }
 
   /**
-  Move the note at the cursor up or down, and play it.
+  Move the note or chord at the cursor up or down, and play it.
   */
   nudgePitch(semitones: number): void {
     const step = this.pattern.steps[this.cursorValue]!
-    const note = clampNote(step.note + semitones)
-    this.editStep(this.cursorValue, { note, on: true })
-    this.audition(note, step.accent)
+    const room = roomFor(stepNotes(step), semitones)
+    const notes = stepNotes(step).map((note) => note + room)
+    this.editStep(this.cursorValue, {
+      note: notes[0]!,
+      above: notes.slice(1),
+      on: true,
+    })
+    this.audition(notes, step.accent)
+  }
+
+  /**
+  Have keys held together play as a chord, or go back to one at a time.
+  */
+  toggleChords(): void {
+    const chords = !this.chords
+    this.holding = []
+    this.entry = undefined
+    this.engine.chords = chords
+    this.update({ ...this.bankValue, chords })
+    this.say(
+      chords
+        ? 'Chords: keys held together play and record together'
+        : 'One note at a time: a new key takes over, and letting go glides back'
+    )
+  }
+
+  /**
+  Put the pattern on the piano roll to edit its notes, or go back to the steps.
+  */
+  editNotes(): void {
+    this.stepEntryValue = false
+    this.say(this.editor.toggle())
+    this.changed()
+  }
+
+  /**
+  A key while the piano roll is up. Whether the editor took it. The cursor goes
+  along, so the steps show the same place afterwards.
+  */
+  editKey(key: NoteEditKey): boolean {
+    const result = this.editor.press(key)
+    if (result === 'other') {
+      return false
+    }
+
+    const { picked } = this.editor
+    if (picked !== undefined) {
+      this.cursorValue = Math.min(stepOfNote(picked), this.pattern.length - 1)
+    }
+
+    if (result.say !== undefined) {
+      this.say(result.say)
+    }
+
+    this.changed()
+    return true
+  }
+
+  /**
+  For the piano roll: put `pattern` in place of this one, as one change.
+  */
+  replaceNotes(pattern: Pattern): void {
+    this.rememberPattern(this.bankValue.current, 'the edit')
+    this.replacePattern(pattern)
+  }
+
+  /**
+  For the piano roll: take back or bring back a change to this pattern only.
+  */
+  undoHere(way: 'back' | 'again'): boolean {
+    const { current } = this.bankValue
+    const isHere = (change: Recorded) =>
+      'pattern' in change && change.pattern === current
+    const change =
+      way === 'back'
+        ? this.history.takeBack({ matches: isHere })
+        : this.history.bringBack({ matches: isHere })
+    if (change === undefined) {
+      return false
+    }
+
+    this.swap(change)
+    return true
   }
 
   changeLength(by: number): void {
@@ -1093,7 +1262,7 @@ export class BassMachine {
   }
 
   clearPattern(): void {
-    this.holding = undefined
+    this.holding = []
     const slot = this.bankValue.current
     this.rememberPattern(slot, `clearing pattern ${slot + 1}`, {
       cleared: `pattern ${slot + 1}`,
@@ -1138,6 +1307,7 @@ export class BassMachine {
     }
 
     this.stepEntryValue = !this.stepEntryValue
+    this.entry = undefined
     this.say(
       this.stepEntryValue
         ? "Step entry: notes go in at the cursor. ' ends it"
@@ -1172,21 +1342,36 @@ export class BassMachine {
   */
   noteDown(note: number, accent: boolean): void {
     this.soundKey(note, accent)
+    this.hintChords()
     if (this.playing && this.recordingValue) {
       const target = this.recordStep()
       if (target !== undefined) {
+        const slot = this.bankValue.current
         this.writeRecorded(target.index, note, accent)
-        this.holding = {
-          note,
-          slot: this.bankValue.current,
-          index: target.index,
-          frame: target.frame,
-          written: 1,
-        }
+        this.holding = [
+          ...(this.chords ? this.holding : []),
+          {
+            note,
+            slot,
+            index: target.index,
+            frame: target.frame,
+            written: 1,
+          },
+        ]
         // Played a little early: the key is heard now, not again on the step.
-        this.skipOnce = target.upcoming
-          ? { slot: this.bankValue.current, index: target.index }
-          : undefined
+        const { skipOnce: skip } = this
+        if (target.upcoming) {
+          this.skipOnce = {
+            slot,
+            index: target.index,
+            notes:
+              skip?.slot === slot && skip.index === target.index
+                ? [...skip.notes, note]
+                : [note],
+          }
+        } else if (!this.chords) {
+          this.skipOnce = undefined
+        }
       }
 
       return
@@ -1201,10 +1386,27 @@ export class BassMachine {
       return
     }
 
+    const { entry } = this
+    if (entry !== undefined && entry.notes.size > 0 && this.chords) {
+      entry.notes.add(note)
+      const { index } = entry
+      this.history.add({
+        pattern: this.bankValue.current,
+        index,
+        step: this.pattern.steps[index]!,
+      })
+      this.replacePattern(addNote(this.pattern, index, note, accent))
+      this.say(
+        `${chordText(this.pattern.steps[index]!)} on step ${index + 1}, ${keyLabel('takeBackNote')} takes back`
+      )
+      return
+    }
+
     // A step's slide stays: it's its own key, and Shift gives the accent.
     const index = this.cursorValue
     this.writeNote(index, note, accent, this.pattern.steps[index]!.slide)
     this.cursorValue = (index + 1) % this.pattern.length
+    this.entry = { index, notes: new Set([note]) }
     this.say(
       `${noteName(note)}${accent ? ' accent' : ''} on step ${index + 1}, ${keyLabel('takeBackNote')} takes back`
     )
@@ -1239,23 +1441,24 @@ export class BassMachine {
     this.rememberPattern(slot, 'the captured notes')
     let { pattern } = this
     for (const { index, note, accent } of notes) {
-      pattern = setStep(pattern, index, {
-        on: true,
-        note,
-        accent,
-        slide: false,
-      })
+      pattern = this.chords
+        ? addNote(pattern, index, note, accent)
+        : putStep(pattern, index, stepOf([note], { accent }))
     }
 
-    // Those held on hold the steps up to the next note.
+    // Those held on hold the steps up to the next note, or under it in chords.
     const starts = new Set(notes.map(({ index }) => index))
     for (const { index, note, steps = 1 } of notes) {
       const { length } = pattern
-      const next = Array.from({ length }, (_, by) => by + 1).find((by) =>
-        starts.has((index + by) % length)
-      )
+      const next = this.chords
+        ? undefined
+        : Array.from({ length }, (_, by) => by + 1).find((by) =>
+            starts.has((index + by) % length)
+          )
       for (let by = 1; by < Math.min(steps, next ?? length); by++) {
-        pattern = tieInto(pattern, (index + by) % length, note)
+        pattern = tieInto(pattern, (index + by) % length, note, {
+          along: this.chords,
+        })
       }
     }
 
@@ -1302,11 +1505,12 @@ export class BassMachine {
 
   /**
   Play a key's note. One being recorded takes the line's voice, as it will
-  once it's a step; any other has a voice of its own, and the line plays on.
+  once it's a step; any other has a voice of its own, and the line plays on. So
+  does one recorded with chords on, as it joins what its step plays.
   */
   private soundKey(note: number, accent: boolean): void {
     const frame = this.output.playFrame()
-    if (this.playing && this.recordingValue) {
+    if (this.playing && this.recordingValue && !this.chords) {
       this.engine.noteDown(note, accent, frame)
     } else {
       this.engine.soloDown(note, accent, frame)
@@ -1315,9 +1519,10 @@ export class BassMachine {
 
   noteUp(note: number): void {
     const frame = this.output.playFrame()
-    if (this.holding?.note === note) {
+    this.entry?.notes.delete(note)
+    if (this.holding.some((held) => held.note === note)) {
       this.writeHeld()
-      this.holding = undefined
+      this.holding = this.holding.filter((held) => held.note !== note)
     }
 
     const heard = this.heardNotes.findLast((each) => each.note === note)
@@ -1339,75 +1544,114 @@ export class BassMachine {
   /**
   Go back to `note`, still held under the key that just came up. Recording, it
   goes into the line only if it is held on, so that keys let go of one after
-  another don't each write a note.
+  another don't each write a note. With chords on it never stopped.
   */
   noteBack(note: number): void {
+    if (this.chords) {
+      return
+    }
+
     this.engine.noteBack(note, this.output.playFrame())
     const target =
       this.playing && this.recordingValue ? this.recordStep() : undefined
-    this.holding = target && {
-      note,
-      slot: this.bankValue.current,
-      index: target.index,
-      frame: target.frame,
-      written: 0,
+    this.holding =
+      target === undefined
+        ? []
+        : [
+            {
+              note,
+              slot: this.bankValue.current,
+              index: target.index,
+              frame: target.frame,
+              written: 0,
+            },
+          ]
+  }
+
+  /**
+  Write the steps the held keys have lasted into: one is once the key is still
+  down past its middle. It ends a step short of going right round.
+  */
+  private writeHeld(): void {
+    if (this.holding.length === 0) {
+      return
+    }
+
+    this.holding =
+      this.playing && this.recordingValue
+        ? this.holding.filter(({ slot }) => slot === this.bankValue.current)
+        : []
+    const { stepFrames } = this.engine
+    const heard = this.output.heardFrame()
+    for (const held of this.holding) {
+      while (
+        held.written < this.pattern.length &&
+        heard >= held.frame + (held.written + 0.5) * stepFrames
+      ) {
+        const index = (held.index + held.written) % this.pattern.length
+        if (held.written === 0) {
+          this.writeRecorded(index, held.note, false)
+        } else {
+          this.replacePattern(
+            tieInto(this.pattern, index, held.note, { along: this.chords })
+          )
+        }
+
+        held.written++
+      }
     }
   }
 
   /**
-  Write the steps the held key has lasted into: one is once the key is still
-  down past its middle. It ends a step short of going right round.
+  Say how to play chords, once, when three keys go down together with chords
+  off: only the last of them is heard.
   */
-  private writeHeld(): void {
-    const { holding } = this
-    if (holding === undefined) {
+  private hintChords(): void {
+    const now = this.now()
+    this.downs = [...this.downs.filter((at) => now - at < CHORD_SECONDS), now]
+    if (this.chords || this.downs.length < 3) {
       return
     }
 
-    if (
-      !this.playing ||
-      !this.recordingValue ||
-      holding.slot !== this.bankValue.current
-    ) {
-      this.holding = undefined
-      return
-    }
-
-    const { stepFrames } = this.engine
-    const heard = this.output.heardFrame()
-    while (
-      holding.written < this.pattern.length &&
-      heard >= holding.frame + (holding.written + 0.5) * stepFrames
-    ) {
-      const index = (holding.index + holding.written) % this.pattern.length
-      if (holding.written === 0) {
-        this.writeRecorded(index, holding.note, false)
-      } else {
-        this.replacePattern(tieInto(this.pattern, index, holding.note))
+    this.messages.notice(
+      `One note at a time here: ${CHORDS_KEY} plays chords`,
+      {
+        once: 'chords',
       }
-
-      holding.written++
-    }
+    )
   }
 
   /**
   Write a recorded note. All of it, with the steps it is held into, is one
-  change to take back.
+  change to take back, and so is a chord struck together.
   */
   private writeRecorded(index: number, note: number, accent: boolean): void {
     if (index >= MAX_STEPS) {
       return
     }
 
-    this.history.add({
-      pattern: this.bankValue.current,
-      whole: this.pattern,
-      cursor: index,
-      what: `step ${index + 1}`,
-    })
+    const frame = this.output.heardFrame()
+    const { struck } = this
+    const together =
+      this.chords &&
+      struck?.index === index &&
+      struck.left === this.pattern &&
+      frame - struck.frame < this.engine.stepFrames / 2
+    if (!together) {
+      this.history.add({
+        pattern: this.bankValue.current,
+        whole: this.pattern,
+        cursor: index,
+        what: `step ${index + 1}`,
+      })
+    }
+
     this.replacePattern(
-      setStep(this.pattern, index, { on: true, note, accent, slide: false })
+      this.chords
+        ? addNote(this.pattern, index, note, accent)
+        : putStep(this.pattern, index, stepOf([note], { accent }))
     )
+    this.struck = { index, frame, left: this.pattern }
   }
 
   /**
@@ -1464,7 +1708,7 @@ export class BassMachine {
   pattern.
   */
   takeBack(): void {
-    this.holding = undefined
+    this.holding = []
     const last = this.history.takeBack()
     if (last === undefined) {
       this.say('Nothing to take back')
@@ -1484,7 +1728,7 @@ export class BassMachine {
   press. A new change ends that: what was taken back before it stays gone.
   */
   bringBack(): void {
-    this.holding = undefined
+    this.holding = []
     const last = this.history.bringBack()
     if (last === undefined) {
       this.say('Nothing to bring back')
@@ -1712,7 +1956,7 @@ export class BassMachine {
     }
 
     const used = this.bankValue.patterns.flatMap((pattern) =>
-      pattern.steps.filter((step) => step.on).map((step) => step.note)
+      pattern.steps.filter((step) => step.on).flatMap((step) => stepNotes(step))
     )
     const notes = [
       ...new Set([
@@ -1833,10 +2077,8 @@ export class BassMachine {
   The MIDI notes heard now: the line's and the keys'.
   */
   get sounding(): number[] {
-    const { muted, voice, solo } = this.engine
-    return muted
-      ? []
-      : [voice.note, solo.note].filter((note) => note !== undefined)
+    const { muted, line, keys } = this.engine
+    return muted ? [] : [...line.notes, ...keys.notes]
   }
 
   private filterPosition(): number {
@@ -1911,7 +2153,7 @@ export class BassMachine {
     const step = this.pattern.steps[index]!
     this.history.add({ pattern: this.bankValue.current, index, step })
     this.replacePattern(
-      setStep(this.pattern, index, { on: true, note, accent, slide })
+      putStep(this.pattern, index, stepOf([note], { accent, slide }))
     )
   }
 
@@ -1921,12 +2163,18 @@ export class BassMachine {
     this.replacePattern(setStep(this.pattern, index, change))
   }
 
-  private audition(note: number, accent: boolean): void {
+  private audition(notes: readonly number[], accent: boolean): void {
     if (this.playing) {
       return
     }
 
     const frame = this.output.playFrame()
+    const [note] = notes
+    if (note === undefined || notes.length > 1) {
+      this.engine.strike(notes, accent, frame, this.engine.stepFrames)
+      return
+    }
+
     this.engine.noteDown(note, accent, frame)
     this.engine.noteUp(note, frame + this.engine.stepFrames)
   }
@@ -1985,7 +2233,7 @@ export class BassMachine {
       change.whole = now
       change.cursor = this.cursorValue
     } else {
-      patterns[change.pattern] = setStep(now, change.index, change.step)
+      patterns[change.pattern] = putStep(now, change.index, change.step)
       cursor = change.index
       what = `step ${change.index + 1}`
       change.step = now.steps[change.index]!
@@ -2030,6 +2278,7 @@ export class BassMachine {
       step: this.heardStep(),
       cursor: this.cursorValue,
       octave: this.octaveValue,
+      chords: this.chords,
       click: this.engine.click,
       muted: this.engine.muted,
       playingOn: this.playingOn,

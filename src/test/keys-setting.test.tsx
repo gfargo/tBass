@@ -76,7 +76,7 @@ test.serial(
     const file = settingsFile({
       keys: {
         record: 'Ctrl+R',
-        playStop: ['k', 'Space'],
+        playStop: ['Ctrl+P', 'Space'],
         takeBackNote: 'Delete',
       },
     })
@@ -86,7 +86,7 @@ test.serial(
 
     t.is(
       helpFooter(undefined, 98),
-      'ZSXDC… notes  ←→↑↓ edit  . step  K play  Ctrl+R rec  ? help'
+      'ZSXDC… notes  ←→↑↓ edit  . step  Ctrl+P play  Ctrl+R rec  ? help'
     )
     t.true(pickerFooter(60).includes('Esc close'))
     t.regex(emptyText(100), /Ctrl\+R to record/v)
@@ -96,17 +96,17 @@ test.serial(
       rows.find(([, what]) => what.startsWith('record')),
       ['Ctrl+R', 'record (counts in from a stop)']
     )
-    t.is(rows.find(([, what]) => what === 'play / stop')?.[0], 'K, Space')
+    t.is(rows.find(([, what]) => what === 'play / stop')?.[0], 'Ctrl+P, Space')
 
     // The screen shows them too, and the machine's messages name the key.
     const { machine } = makeMachine(createBank())
     const app = render(<App machine={machine} />)
     await delay(20)
-    t.regex(plain(app.lastFrame()), /K play {2}Ctrl\+R rec/v)
+    t.regex(plain(app.lastFrame()), /Ctrl\+P play {2}Ctrl\+R rec/v)
     machine.play()
     machine.toggleStepEntry()
     await delay(20)
-    t.regex(plain(app.lastFrame()), /K stops the line/v)
+    t.regex(plain(app.lastFrame()), /Ctrl\+P stops the line/v)
     app.unmount()
   }
 )

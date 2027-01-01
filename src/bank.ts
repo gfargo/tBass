@@ -5,9 +5,10 @@ import { configDirectory } from '@gfargo/tsoundkit/settings'
 import { clampTempo, DEFAULT_TEMPO, SWINGS } from './engine/engine.js'
 import {
   clampLength,
-  clampNote,
   DEFAULT_LENGTH,
   emptyPattern,
+  stepNotes,
+  stepOf,
   MAX_STEPS,
   REST,
   type Pattern,
@@ -50,9 +51,18 @@ export type Bank = {
   The song: pattern slots (from 0) to play in order, then from the top.
   */
   readonly song: readonly number[]
+  /**
+  Whether keys held together play and record as a chord.
+  */
+  readonly chords: boolean
 }
 
-const BANK_VERSION = 1
+/**
+The newest file this reads. A bank with no chords is still written as version
+1, which a tBass from before them opens too; one with chords isn't, so that
+it can't drop them and save over the file.
+*/
+const BANK_VERSION = 2
 
 /**
 Where patterns are kept unless `--bank` says otherwise.
@@ -62,7 +72,8 @@ export const defaultBankPath = (): string =>
 
 /**
 Write a line from note names: a note such as `c2`, `d#2` or `a#1`, `.` for
-a rest, and after a note `!` for an accent and `~` for a slide.
+a rest, and after a note `!` for an accent and `~` for a slide. A chord has a
+`+` between its notes, such as `c2+e2+g2!`.
 */
 export const line = (text: string): Pattern => {
   const pattern = emptyPattern()
@@ -73,9 +84,10 @@ export const line = (text: string): Pattern => {
       continue
     }
 
-    const match = /^(?<name>[a-g]#?)(?<octave>-?\d)(?<marks>[!~]*)$/v.exec(
-      word.toLowerCase()
-    )
+    const match =
+      /^(?<notes>[a-g]#?-?\d(?:\+[a-g]#?-?\d)*)(?<marks>[!~]*)$/v.exec(
+        word.toLowerCase()
+      )
     if (!match?.groups) {
       throw new Error(`Can't read the step "${word}"`)
     }
@@ -94,14 +106,15 @@ export const line = (text: string): Pattern => {
       'a#',
       'b',
     ]
-    const { name, octave, marks } = match.groups
-    const note = names.indexOf(name!) + (Number(octave) + 1) * 12
-    steps[index] = {
-      on: true,
-      note: clampNote(note),
-      accent: marks!.includes('!'),
-      slide: marks!.includes('~'),
-    }
+    const { notes, marks } = match.groups
+    steps[index] = stepOf(
+      notes!.split('+').map((each) => {
+        const name = each.replace(/-?\d$/v, '')
+        const octave = Number(each.slice(name.length))
+        return names.indexOf(name) + (octave + 1) * 12
+      }),
+      { accent: marks!.includes('!'), slide: marks!.includes('~') }
+    )
   }
 
   return { steps, length: words.length }
@@ -125,6 +138,7 @@ export const createBank = (): Bank => ({
   swing: 0.5,
   sound: DEFAULT_SOUND,
   song: [],
+  chords: false,
 })
 
 /**
@@ -135,12 +149,20 @@ export const songText = (song: readonly number[]): string =>
 
 /**
 The bank as JSON, with each step written short: [note, accent, slide] for
-a note and `null` for a rest, so the file stays small and easy to read.
+a note, with a list of the notes above it for a chord, and `null` for a rest,
+so the file stays small and easy to read.
 */
 export const serializeBank = (bank: Bank): string => {
   const patterns = bank.patterns.map((pattern) => {
     const steps = pattern.steps.map((step) =>
-      step.on ? [step.note, step.accent ? 1 : 0, step.slide ? 1 : 0] : null
+      step.on
+        ? [
+            step.note,
+            step.accent ? 1 : 0,
+            step.slide ? 1 : 0,
+            ...(step.above === undefined ? [] : [step.above]),
+          ]
+        : null
     )
     // Rests after the last note needn't be written.
     while (steps.length > 0 && steps.at(-1) === null) {
@@ -149,14 +171,18 @@ export const serializeBank = (bank: Bank): string => {
 
     return { length: pattern.length, steps }
   })
+  const hasChords = bank.patterns.some(({ steps }) =>
+    steps.some((step) => step.on && stepNotes(step).length > 1)
+  )
   return `${JSON.stringify(
     {
-      version: BANK_VERSION,
+      version: hasChords ? BANK_VERSION : 1,
       tempo: bank.tempo,
       swing: bank.swing,
       current: bank.current,
       sound: bank.sound,
       song: bank.song,
+      ...(bank.chords && { chords: true }),
       patterns,
     },
     undefined,
@@ -172,13 +198,16 @@ const readStep = (value: unknown): Step => {
     return REST
   }
 
-  const [note, accent, slide] = value as unknown[]
-  return {
-    on: true,
-    note: clampNote(Number.isFinite(note) ? (note as number) : REST.note),
-    accent: Boolean(accent),
-    slide: Boolean(slide),
-  }
+  const [note, accent, slide, above] = value as unknown[]
+  return stepOf(
+    [
+      Number.isFinite(note) ? (note as number) : REST.note,
+      ...(Array.isArray(above) ? (above as unknown[]) : []).filter(
+        (each): each is number => Number.isFinite(each)
+      ),
+    ],
+    { accent: Boolean(accent), slide: Boolean(slide) }
+  )
 }
 
 const readPattern = (value: unknown): Pattern => {
@@ -289,6 +318,7 @@ export const parseBank = (text: string): Bank => {
     swing,
     sound: readSound(data['sound']),
     song,
+    chords: data['chords'] === true,
   }
 }
 

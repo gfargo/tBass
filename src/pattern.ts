@@ -1,3 +1,4 @@
+import { chordName } from '@gfargo/tsoundkit/chords'
 import { NOTE_NAMES } from '@gfargo/tsoundkit/instrument'
 
 /**
@@ -7,9 +8,14 @@ turning it back on brings the note back.
 export type Step = {
   readonly on: boolean
   /**
-  MIDI note number.
+  MIDI note number: the lowest, when the step holds a chord.
   */
   readonly note: number
+  /**
+  The other notes of a chord, lowest first, each higher than `note`. Left out
+  for a single note.
+  */
+  readonly above?: readonly number[]
   /**
   Louder, with the filter opening further.
   */
@@ -48,6 +54,11 @@ Where a new step's note starts: C2.
 */
 export const DEFAULT_NOTE = 36
 
+/**
+The most notes a step holds.
+*/
+export const MAX_CHORD = 6
+
 export const clampNote = (note: number): number =>
   Math.min(HIGHEST_NOTE, Math.max(LOWEST_NOTE, Math.round(note)))
 
@@ -84,13 +95,93 @@ export const noteName = (note: number): string =>
   `${NOTE_NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`
 
 /**
+What a step plays, in words: `C2`, or `C2 E2 G2 (C major)` for a chord.
+*/
+export const chordText = (step: Step): string => {
+  const notes = stepNotes(step)
+  const names = notes.map((note) => noteName(note)).join(' ')
+  const chord = notes.length > 2 ? chordName(notes) : undefined
+  return chord === undefined ? names : `${names} (${chord})`
+}
+
+/**
 A note's frequency in hertz.
 */
 export const noteFrequency = (note: number): number =>
   440 * 2 ** ((note - 69) / 12)
 
 /**
-A copy of `pattern` with step `index` changed.
+Every note a step plays, lowest first. A rest's are kept too, for turning it
+back on.
+*/
+export const stepNotes = ({ note, above }: Step): readonly number[] =>
+  above === undefined ? [note] : [note, ...above]
+
+/**
+`notes` as a step keeps them: in range, each once and lowest first, as many as
+a step holds.
+*/
+const asChord = (
+  notes: readonly number[]
+): Pick<Step, 'note'> & { above?: readonly number[] } => {
+  const [note = DEFAULT_NOTE, ...above] = [
+    ...new Set(notes.map((each) => clampNote(each))),
+  ]
+    .toSorted((a, b) => a - b)
+    .slice(0, MAX_CHORD)
+  return above.length === 0 ? { note } : { note, above }
+}
+
+/**
+A step that plays `notes`, in place of whatever was there.
+*/
+export const stepOf = (
+  notes: readonly number[],
+  { accent = false, slide = false }: { accent?: boolean; slide?: boolean } = {}
+): Step => ({ on: true, ...asChord(notes), accent, slide })
+
+/**
+`pattern` with `step` in place of step `index`.
+*/
+export const putStep = (
+  pattern: Pattern,
+  index: number,
+  step: Step
+): Pattern => {
+  if (index < 0 || index >= MAX_STEPS) {
+    return pattern
+  }
+
+  const steps = [...pattern.steps]
+  steps[index] = step
+  return { ...pattern, steps }
+}
+
+/**
+`pattern` with `note` played along with what step `index` plays already.
+*/
+export const addNote = (
+  pattern: Pattern,
+  index: number,
+  note: number,
+  accent = false
+): Pattern => {
+  const step = pattern.steps[index]
+  return putStep(
+    pattern,
+    index,
+    step?.on
+      ? stepOf([...stepNotes(step), note], {
+          accent: step.accent || accent,
+          slide: step.slide,
+        })
+      : stepOf([note], { accent })
+  )
+}
+
+/**
+A copy of `pattern` with step `index` changed. A chord stays one unless `note`
+or `above` is given.
 */
 export const setStep = (
   pattern: Pattern,
@@ -101,27 +192,42 @@ export const setStep = (
     return pattern
   }
 
-  const steps = [...pattern.steps]
-  const step = { ...steps[index]!, ...change }
-  steps[index] = { ...step, note: clampNote(step.note) }
-  return { ...pattern, steps }
+  const { above: kept, ...before } = pattern.steps[index]!
+  const { above = change.note === undefined ? kept : undefined, ...rest } =
+    change
+  const step = { ...before, ...rest }
+  return putStep(pattern, index, {
+    ...step,
+    ...asChord([step.note, ...(above ?? [])]),
+  })
 }
 
 /**
-The pattern with `note` held from the step before `index` into it.
+The pattern with `note` held from the step before `index` into it, in place of
+what that plays, or `along` with it.
 */
 export const tieInto = (
   pattern: Pattern,
   index: number,
-  note: number
-): Pattern =>
-  setStep(
-    setStep(pattern, (index - 1 + pattern.length) % pattern.length, {
-      slide: true,
-    }),
-    index,
-    { on: true, note, accent: false, slide: false }
-  )
+  note: number,
+  { along = false }: { along?: boolean } = {}
+): Pattern => {
+  const held = setStep(pattern, (index - 1 + pattern.length) % pattern.length, {
+    slide: true,
+  })
+  return along
+    ? addNote(held, index, note)
+    : putStep(held, index, stepOf([note]))
+}
+
+/**
+How far `notes` can move towards `semitones` with all of them still in range,
+so that they keep their shape.
+*/
+export const roomFor = (notes: readonly number[], semitones: number): number =>
+  semitones > 0
+    ? Math.min(semitones, HIGHEST_NOTE - Math.max(...notes))
+    : Math.max(semitones, LOWEST_NOTE - Math.min(...notes))
 
 /**
 The pattern with every playing step moved up or down by `semitones`, as
@@ -134,11 +240,10 @@ export const transpose = (pattern: Pattern, semitones: number): Pattern => {
     return pattern
   }
 
-  const notes = used.map((step) => step.note)
-  const room =
-    semitones > 0
-      ? Math.min(semitones, HIGHEST_NOTE - Math.max(...notes))
-      : Math.max(semitones, LOWEST_NOTE - Math.min(...notes))
+  const room = roomFor(
+    used.flatMap((step) => stepNotes(step)),
+    semitones
+  )
   if (room === 0) {
     return pattern
   }
@@ -147,8 +252,10 @@ export const transpose = (pattern: Pattern, semitones: number): Pattern => {
   return {
     ...pattern,
     steps: pattern.steps.map((step) => ({
-      ...step,
-      note: clampNote(step.note + room),
+      on: step.on,
+      ...asChord(stepNotes(step).map((note) => note + room)),
+      accent: step.accent,
+      slide: step.slide,
     })),
   }
 }
@@ -190,6 +297,24 @@ export const double = (pattern: Pattern): Pattern | undefined => {
   }
 }
 
+/**
+The next empty pattern after `from`, round to the first again, or undefined
+when every one has something in it.
+*/
+export const nextEmpty = (
+  empty: readonly boolean[],
+  from: number
+): number | undefined => {
+  for (let step = 1; step < empty.length; step++) {
+    const slot = (from + step) % empty.length
+    if (empty[slot] === true) {
+      return slot
+    }
+  }
+
+  return undefined
+}
+
 export const isEmpty = (pattern: Pattern): boolean =>
   pattern.steps.slice(0, pattern.length).every((step) => !step.on)
 
@@ -203,7 +328,7 @@ export const noteRange = (
   const notes = pattern.steps
     .slice(0, pattern.length)
     .filter((step) => step.on)
-    .map((step) => step.note)
+    .flatMap((step) => stepNotes(step))
   return notes.length === 0
     ? undefined
     : { low: Math.min(...notes), high: Math.max(...notes) }
@@ -232,39 +357,33 @@ The fraction of a step a note without slide is held for.
 export const GATE = 0.5
 
 export const playedNotes = (pattern: Pattern): PlayedNote[] => {
-  const { length } = pattern
-  const notes: PlayedNote[] = []
-  let index = 0
-  while (index < length) {
-    const step = pattern.steps[index]!
-    if (!step.on) {
-      index++
-      continue
-    }
-
-    let end = index
-    let held = step
-    // Slides into the same pitch tie the notes together.
-    while (
-      held.slide &&
-      end + 1 < length &&
-      pattern.steps[end + 1]!.on &&
-      pattern.steps[end + 1]!.note === step.note
-    ) {
-      end++
-      held = pattern.steps[end]!
-    }
-
-    const slidesOn =
-      held.slide && end + 1 < length && pattern.steps[end + 1]!.on
-    notes.push({
-      start: index,
-      note: step.note,
-      accent: step.accent,
-      steps: end - index + (slidesOn || held.slide ? 1 : GATE),
-    })
-    index = end + 1
+  const steps = pattern.steps.slice(0, pattern.length)
+  const plays = (index: number, note: number): boolean => {
+    const step = steps[index]
+    return step?.on === true && stepNotes(step).includes(note)
   }
 
-  return notes
+  return steps.flatMap((step, start) => {
+    if (!step.on) {
+      return []
+    }
+
+    const before = steps[start - 1]
+    return stepNotes(step)
+      .filter((note) => !(before?.slide && plays(start - 1, note)))
+      .map((note) => {
+        // Slides into the same pitch tie the notes together.
+        let end = start
+        while (steps[end]!.slide && plays(end + 1, note)) {
+          end++
+        }
+
+        return {
+          start,
+          note,
+          accent: step.accent,
+          steps: end - start + (steps[end]!.slide ? 1 : GATE),
+        }
+      })
+  })
 }
