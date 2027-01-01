@@ -1,7 +1,7 @@
 {
   "name": "@gfargo/tbass",
   "version": "0.23.0",
-  "description": "A bass synth for your terminal: a line of up to 32 steps with a pitch, an accent and a slide on every step, and a filter you sweep while it plays. Built with React and Ink.",
+  "description": "A bass synth for your terminal: a line of up to 64 steps with a pitch, an accent and a slide on every step, and a filter you sweep while it plays. Built with React and Ink.",
   "license": "MIT",
   "repository": "github:gfargo/tBass",
   "homepage": "https://github.com/gfargo/tBass#readme",
@@ -48,7 +48,7 @@
     "music"
   ],
   "dependencies": {
-    "@gfargo/tsoundkit": "^0.44.0",
+    "@gfargo/tsoundkit": "^0.45.0",
     "ink": "^8.0.0",
     "meow": "^14.1.0",
     "react": "^19.3.0"

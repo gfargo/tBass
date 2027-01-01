@@ -86,8 +86,8 @@ test('the package, readme and --help agree on the pattern length', (t) => {
   const { description } = JSON.parse(
     fs.readFileSync(path.join(root, 'package.json'), 'utf8')
   ) as { description: string }
-  t.regex(description, /up to 32 steps/v)
-  t.regex(readme, /up to 32 steps/v)
+  t.regex(description, /up to 64 steps/v)
+  t.regex(readme, /up to 64 steps/v)
   t.notRegex(description, /16-step/v)
 })
 

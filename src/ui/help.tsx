@@ -1,5 +1,5 @@
 import type { KeyMap } from '@gfargo/tsoundkit/keymap'
-import { keysFor, labelFor } from './keys.js'
+import { DOUBLE_KEY, keysFor, labelFor } from './keys.js'
 import { COLORS } from './theme.js'
 
 const shared = (action: keyof KeyMap): readonly [string, string] => [
@@ -40,6 +40,7 @@ export const helpSections = (): ReadonlyArray<
       ['.', 'step on / off'],
       [',  ;', 'accent, slide'],
       ['L  Shift+L', 'longer / shorter'],
+      [DOUBLE_KEY, 'double it'],
       ['< >', 'turn the pattern a step'],
       ['{ }', 'transpose a semitone'],
       shared('takeBackNote'),
@@ -86,7 +87,7 @@ export const HELP_NOTES = [
 What a MIDI keyboard does here, under the help's keys.
 */
 export const midiNote = (devices: readonly string[]): string =>
-  `MIDI: ${devices.join(', ')} plays the bass as the note keys do, with an accent when struck hard. Its first five knobs turn the ones here, from the left, its first fader is the volume, its pitch wheel bends, and its transport buttons play and record. Recording keeps a note as long as you hold it.`
+  `MIDI: ${devices.join(', ')} plays the bass as the note keys do, with an accent when struck hard. Its first five knobs turn the ones here, from the left, its first fader is the volume, its pitch wheel bends, and its transport buttons play and record. Holding Loop doubles the pattern. Recording keeps a note as long as you hold it.`
 
 /**
 The help's own parts for tSoundKit's `useHelp` and `appHelp`: the keys,

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { claimCopy, copyFile } from '@gfargo/tsoundkit/copies'
 import { Autosaver, saveProblems } from '@gfargo/tsoundkit/autosave'
 import {
   boundKeysHelp,
@@ -93,7 +94,7 @@ import { COLORS } from './ui/theme.js'
 import { helpSections } from './ui/help.js'
 import { APP_KEYS, KEYS } from './ui/keys.js'
 import { ACCENT_VELOCITY, MIDI_PARTS } from './midi.js'
-import { HIGHEST_NOTE, LOWEST_NOTE, noteName } from './pattern.js'
+import { HIGHEST_NOTE, LOWEST_NOTE, MAX_STEPS, noteName } from './pattern.js'
 
 /* eslint-disable unicorn/no-incorrect-template-string-interpolation -- the help shows literal {rate} placeholders */
 /**
@@ -152,6 +153,8 @@ const helpText = (): string =>
     With the pattern stopped, move to a step with ← →, set its pitch with
     ↑ ↓ (or press ' and type notes with Z–M), then . turns it on or off,
     , accents it and ; slides it into the next note. ${firstKey('playStop')} plays the line.
+    For a longer one, 8 doubles it: the line plays twice, and the second
+    time is there to change. A pattern holds up to ${MAX_STEPS} steps.
 
   MIDI keyboards
     A MIDI keyboard plays the bass as the note keys do, one note at a
@@ -238,7 +241,15 @@ const options = startOptions(settings, {
   midi: cli.flags.midi,
 })
 
-const bankFile = path.resolve(cli.flags.bank ?? defaultBankPath())
+// A second tBass goes by a name of its own, and keeps its own patterns. An
+// export reads the first's, or those in --bank.
+if (cli.input.length === 0) {
+  await claimCopy(SYNC_APP)
+}
+
+const bankFile = path.resolve(
+  cli.flags.bank ?? copyFile(SYNC_APP, defaultBankPath())
+)
 const loaded = loadBank(bankFile)
 let { bank } = loaded
 if (cli.flags.tempo !== undefined) {
@@ -523,6 +534,9 @@ const leaveJam = followJam({
   held: {
     undo() {
       machine.clearPattern()
+    },
+    loop() {
+      machine.doublePattern()
     },
   },
   stop() {

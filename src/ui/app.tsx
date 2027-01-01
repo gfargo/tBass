@@ -1,3 +1,4 @@
+import { copyTitle } from '@gfargo/tsoundkit/copies'
 import { keyPart } from '@gfargo/tsoundkit/scales'
 import { useApp, useInput, useWindowSize } from 'ink'
 import React, {
@@ -323,7 +324,7 @@ export const headerParts = (
   const { bank } = state
   const swing = Math.round(bank.swing * 100)
   const parts = sharedParts([
-    { text: 'tBass', bold: true, color: COLORS.brand },
+    { text: copyTitle('tBass'), bold: true, color: COLORS.brand },
     state.playing || !state.stepEntry
       ? playPart({ playing: state.playing, wait: state.barWait })
       : { text: '■ step entry', bold: true, color: 'accent' },

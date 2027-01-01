@@ -31,6 +31,7 @@ import {
   noteName,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
+  double,
   rotate,
   setStep,
   tieInto,
@@ -1032,6 +1033,30 @@ export class BassMachine {
     this.replacePattern({ ...this.pattern, length })
     this.cursorValue = Math.min(this.cursorValue, length - 1)
     this.say(`Pattern length ${length} ${length === 1 ? 'step' : 'steps'}`)
+  }
+
+  /**
+  Play the line twice as one pattern, with the cursor on the second time round
+  so that it can go another way.
+  */
+  doublePattern(): void {
+    if (this.sayIfEmpty()) {
+      return
+    }
+
+    const { length } = this.pattern
+    const doubled = double(this.pattern)
+    if (doubled === undefined) {
+      this.say(`A pattern holds ${MAX_STEPS} steps at most`)
+      return
+    }
+
+    this.rememberPattern(this.bankValue.current, 'the doubling')
+    this.replacePattern(doubled)
+    this.cursorValue = length
+    this.say(
+      `Now ${doubled.length} steps: ${length + 1}–${doubled.length} are a copy to change${this.takeBackHint}`
+    )
   }
 
   rotate(by: number): void {

@@ -32,7 +32,7 @@ export type Pattern = {
 /**
 Steps a pattern holds and can play, and how many it starts with.
 */
-export const MAX_STEPS = 32
+export const MAX_STEPS = 64
 export const DEFAULT_LENGTH = 16
 export const STEPS_PER_BEAT = 4
 export const BEATS_PER_BAR = 4
@@ -171,6 +171,23 @@ export const rotate = (pattern: Pattern, by: number): Pattern => {
   }
 
   return { ...pattern, steps }
+}
+
+/**
+The pattern at twice its length, with the line played again in the second half
+for changing there, or undefined when that is more than a pattern holds.
+*/
+export const double = (pattern: Pattern): Pattern | undefined => {
+  const { length } = pattern
+  if (length * 2 > MAX_STEPS) {
+    return undefined
+  }
+
+  const line = pattern.steps.slice(0, length)
+  return {
+    steps: [...line, ...line, ...pattern.steps.slice(length * 2)],
+    length: length * 2,
+  }
 }
 
 export const isEmpty = (pattern: Pattern): boolean =>

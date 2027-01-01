@@ -1,7 +1,7 @@
 import test from 'ava'
 import { rms } from '@gfargo/tsoundkit/testing'
 import { createBank, line } from '../bank.js'
-import { emptyPattern } from '../pattern.js'
+import { emptyPattern, MAX_STEPS } from '../pattern.js'
 import {
   clampKnob,
   DEFAULT_SOUND,
@@ -383,6 +383,40 @@ test('length, transpose and turning the pattern', (t) => {
   t.is(machine.pattern.steps[1]!.note, 48)
   machine.clearPattern()
   t.true(machine.pattern.steps.every((step) => !step.on))
+})
+
+test('8 doubles the line, with the cursor on the copy', (t) => {
+  const { machine } = makeMachine(bankWith('c2 d2! . f2~'))
+  const start = machine.pattern
+  machine.doublePattern()
+  t.is(machine.pattern.length, 8)
+  t.is(machine.pattern.steps.length, MAX_STEPS)
+  t.deepEqual(machine.pattern.steps.slice(4, 8), start.steps.slice(0, 4))
+  t.is(machine.getState().cursor, 4)
+  t.is(
+    machine.getState().message,
+    'Now 8 steps: 5–8 are a copy to change, Backspace takes back'
+  )
+  // A change to the copy leaves the first time round alone.
+  machine.toggleStep()
+  t.true(machine.pattern.steps[0]!.on)
+  t.false(machine.pattern.steps[4]!.on)
+  machine.takeBack()
+  machine.takeBack()
+  t.is(machine.getState().message, 'Took back the doubling')
+  t.deepEqual(machine.pattern, start)
+  for (const length of [8, 16, 32, 64]) {
+    machine.doublePattern()
+    t.is(machine.pattern.length, length)
+  }
+
+  machine.doublePattern()
+  t.is(machine.pattern.length, 64)
+  t.is(machine.getState().message, 'A pattern holds 64 steps at most')
+  machine.selectPattern(3)
+  machine.clearPattern()
+  machine.doublePattern()
+  t.is(machine.getState().message, 'Pattern 4 is empty')
 })
 
 test('Backspace takes back whole-pattern changes in order', (t) => {
