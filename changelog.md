@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.25.0](https://github.com/gfargo/tBass/compare/v0.24.1...v0.25.0) (2027-01-01)
+
+
+### 🌟 New Features
+
+* chords, and a piano roll to edit the pattern on ([#117](https://github.com/gfargo/tBass/issues/117)) ([3f2cfba](https://github.com/gfargo/tBass/commit/3f2cfba5bd1ae3623e93507e6e96ca26188bb46f))
+
 ## [0.24.1](https://github.com/gfargo/tBass/compare/v0.24.0...v0.24.1) (2027-01-01)
 
 
