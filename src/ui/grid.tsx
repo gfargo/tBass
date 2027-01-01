@@ -46,6 +46,12 @@ What a step's cell says: the note name, or a dot for a rest.
 export const cellText = (step: Step): string =>
   (step.on ? noteName(step.note) : '·').padEnd(CELL_WIDTH - 1)
 
+/**
+What follows a step's note: `+` when it is the lowest of a chord.
+*/
+export const chordMark = (step: Step): string =>
+  step.on && step.above !== undefined ? '+' : ' '
+
 export type GridProps = {
   readonly pattern: Pattern
   /**
@@ -243,7 +249,7 @@ function Cell({
       >
         {cellText(step)}
       </Text>
-      <Text> </Text>
+      <Text color={COLORS.slide}>{chordMark(step)}</Text>
       {(index + 1) % STEPS_PER_BEAT === 0 ? ' ' : ''}
     </Text>
   )

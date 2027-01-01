@@ -36,17 +36,25 @@ import {
   type MidiInput,
   type MidiInputEvent,
 } from '@gfargo/tsoundkit/midi-input'
+import { NOTE_EDIT_HINTS } from '@gfargo/tsoundkit/note-edit'
 import { cellWidth } from '@gfargo/tsoundkit/text'
 import { CannotSuspendError, suspendToShell } from '@gfargo/tsoundkit/terminal'
 import { isTooSmall, TooSmallScreen } from '@gfargo/tsoundkit/too-small'
 import type { BassMachine, MachineState } from '../machine.js'
-import { isEmpty, noteName, type Step } from '../pattern.js'
+import {
+  chordText,
+  isEmpty,
+  noteName,
+  stepNotes,
+  type Step,
+} from '../pattern.js'
 import { Controls } from './controls.js'
 import { KEYS, keyLabel, SONG_KEYS } from './keys.js'
 import Grid, { Contour, LINES_PER_ROW, rowWidth } from './grid.js'
 import { HELP, HELP_NOTES, helpSections, midiNote } from './help.js'
 import Knobs from './knobs.js'
 import Picker from './picker.js'
+import Roll from './roll.js'
 import { COLORS } from './theme.js'
 
 /**
@@ -218,7 +226,7 @@ export default function App({
   const stepEntryOn = state.stepEntry && !state.playing
 
   const footer = footerFor(
-    viewFor(showHelp, picker !== undefined, stepEntryOn),
+    viewFor(showHelp, picker !== undefined, machine.editor.active, stepEntryOn),
     inner,
     help.pages
   )
@@ -234,6 +242,20 @@ export default function App({
       {showHelp ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
           <HelpScreen {...help.props} />
+        </Box>
+      ) : picker === undefined && machine.editor.active ? (
+        <Box flexDirection="column" flexGrow={1} overflow="hidden">
+          <Box marginTop={1} flexShrink={0}>
+            <PatternLine state={state} inner={inner} />
+          </Box>
+          <Box marginTop={1} flexShrink={0}>
+            <Roll
+              machine={machine}
+              playhead={playhead}
+              width={inner}
+              height={height - 7}
+            />
+          </Box>
         </Box>
       ) : picker === undefined ? (
         <Box flexDirection="column" flexGrow={1} overflow="hidden">
@@ -257,7 +279,7 @@ export default function App({
               {stepText(
                 state.cursor,
                 cursorStep,
-                samplePlays(state, cursorStep.note)
+                stepNotes(cursorStep).every((note) => samplePlays(state, note))
               )}
               {`   keys ${stepEntryOn ? 'write' : 'play'} ${noteName(state.octave * 12 + 12)}–${noteName(state.octave * 12 + 23)}`}
             </Text>
@@ -338,6 +360,7 @@ export const headerParts = (
       rolling: state.playing && state.barWait === undefined,
       countInDrop: 3.5,
     }),
+    state.chords && { text: 'chords', color: 'accent', drop: 2.5 },
     state.muted && { text: 'muted', bold: true, color: 'warning' },
     state.click && { text: 'click', color: 'accent', drop: 2 },
     unlessDefault(swing, 50, { text: `swing ${swing}%`, drop: 1 }),
@@ -558,14 +581,27 @@ export const pickerFooter = (inner: number): string => {
   )
 }
 
-type View = 'main' | 'help' | 'picker' | 'step entry'
+type View = 'main' | 'help' | 'picker' | 'roll' | 'step entry'
 
 /**
-What the keys line is for: the help or the picker when open, else step
-entry while it's on, else the main keys.
+What the keys line is for: the help, the picker or the roll when open, else
+step entry while it's on, else the main keys.
 */
-const viewFor = (help: boolean, picker: boolean, stepEntry: boolean): View =>
-  help ? 'help' : picker ? 'picker' : stepEntry ? 'step entry' : 'main'
+const viewFor = (
+  help: boolean,
+  picker: boolean,
+  roll: boolean,
+  stepEntry: boolean
+): View =>
+  help
+    ? 'help'
+    : picker
+      ? 'picker'
+      : roll
+        ? 'roll'
+        : stepEntry
+          ? 'step entry'
+          : 'main'
 
 /**
 The keys line in step entry, in as much room as there is. Exported for
@@ -589,6 +625,10 @@ the main keys, the last three with Ctrl+C where it fits.
 const footerFor = (view: View, inner: number, helpPages: number): string => {
   if (view === 'help') {
     return helpFooter(helpPages, inner)
+  }
+
+  if (view === 'roll') {
+    return fitFirst(NOTE_EDIT_HINTS, inner)
   }
 
   const keys =
@@ -631,7 +671,7 @@ export const stepText = (index: number, step: Step, plays = true): string => {
   const marks = [step.accent ? 'accent' : '', step.slide ? 'slide' : '']
     .filter(Boolean)
     .join(', ')
-  return `step ${index + 1}: ${noteName(step.note)}${marks === '' ? '' : `, ${marks}`}`
+  return `step ${index + 1}: ${chordText(step)}${marks === '' ? '' : `, ${marks}`}`
 }
 
 /**

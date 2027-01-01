@@ -19,6 +19,7 @@ export const helpSections = (): ReadonlyArray<
     'Play',
     [
       ['Z–M  S–J', 'play (Shift: accent)'],
+      ['K', 'chords / one note at a time'],
       ['[ ]', 'octave down / up'],
       shared('playStop'),
       shared('record'),
@@ -39,6 +40,7 @@ export const helpSections = (): ReadonlyArray<
       ['↑ ↓', 'pitch (Shift: an octave)'],
       ['.', 'step on / off'],
       [',  ;', 'accent, slide'],
+      ['~', 'edit on the piano roll'],
       ['L  Shift+L', 'longer / shorter'],
       [DOUBLE_KEY, 'double it'],
       ['< >', 'turn the pattern a step'],
@@ -81,6 +83,7 @@ export const HELP_NOTES = [
   'To write a line: ← → to a step, ↑ ↓ for its pitch, then . on or off, , accent and ; slide.',
   'Hold a knob key to sweep it while the pattern plays.',
   'A slide glides into the next note and holds the note under it.',
+  'On the piano roll (~): ← → pick a note, Shift or Tab more of them, then ↑ ↓ transpose, , . move, [ ] shorten or lengthen, { } accent, I copy, Delete remove and U undo. Esc goes back.',
 ]
 
 /**

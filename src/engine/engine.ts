@@ -1,6 +1,7 @@
 import { clickSounds } from '@gfargo/tsoundkit/click'
 import {
   GATE,
+  stepNotes,
   STEPS_PER_BAR,
   STEPS_PER_BEAT,
   type Pattern,
@@ -8,7 +9,8 @@ import {
 } from '../pattern.js'
 import type { SampleSource } from '../samples.js'
 import { DEFAULT_SOUND, type Sound } from '../sound.js'
-import { BassVoice } from './voice.js'
+import type { BassVoice } from './voice.js'
+import { VoiceGroup } from './voices.js'
 
 export const CHANNELS = 2
 
@@ -79,16 +81,30 @@ export class BassEngine {
   frame = 0
   readonly voice: BassVoice
   /**
+  `voice` and those that play the other notes of the line's chords.
+  */
+  readonly line: VoiceGroup
+  /**
   The keys' own voice, with the same sound and knobs, so a solo plays over
   the line rather than in place of it.
   */
   readonly solo: BassVoice
+  /**
+  `solo` and those that play the other keys held, with `chords` on.
+  */
+  readonly keys: VoiceGroup
+  /**
+  Whether keys held together sound together. Otherwise each new key takes over
+  from the one before.
+  */
+  chords = false
   /**
   A third voice for the keys while the sample set picker is open: it plays
   the set marked there, through the voice's own knobs, over the line and
   the voice. It plays only with a `source`.
   */
   readonly hearing: BassVoice
+  private readonly hearingKeys: VoiceGroup
   click = false
   /**
   Whether the sound is off. The line plays on behind it, unheard.
@@ -109,9 +125,10 @@ export class BassEngine {
   onPatternEnd?: () => void
   /**
   Asked as each step is reached: true leaves the step out this once, for a
-  note recorded just before it that is already sounding.
+  note recorded just before it that is already sounding, and notes leave out
+  only those.
   */
-  skipStep?: (index: number) => boolean
+  skipStep?: (index: number) => boolean | readonly number[]
   /**
   Each step as it starts, for the screen and for recording.
   */
@@ -169,10 +186,8 @@ export class BassEngine {
   */
   private soloLive: number | undefined
   /**
-  The note held on the hearing voice, and the sound it last took the
-  knobs from.
+  The sound the hearing voice last took the knobs from.
   */
-  private hearLive: number | undefined
   private hearingSound: Sound | undefined
 
   constructor(
@@ -180,11 +195,14 @@ export class BassEngine {
     pattern: () => Pattern,
     sound: Sound = DEFAULT_SOUND
   ) {
-    this.voice = new BassVoice(sampleRate)
+    this.line = new VoiceGroup(sampleRate)
+    this.voice = this.line.first
     this.voice.sound = sound
-    this.solo = new BassVoice(sampleRate)
+    this.keys = new VoiceGroup(sampleRate)
+    this.solo = this.keys.first
     this.solo.sound = sound
-    this.hearing = new BassVoice(sampleRate)
+    this.hearingKeys = new VoiceGroup(sampleRate)
+    this.hearing = this.hearingKeys.first
     this.pattern = pattern
     this.clicks = clickSounds(sampleRate)
   }
@@ -295,7 +313,7 @@ export class BassEngine {
     this.events = this.events.filter((event) => event.keep)
     this.holding = false
     if (this.live === undefined) {
-      this.voice.noteOff()
+      this.line.off()
     }
   }
 
@@ -349,9 +367,9 @@ export class BassEngine {
       () => {
         this.live = note
         if (this.voice.sounding && this.holding) {
-          this.voice.slideTo(note, accent, true)
+          this.line.slide([note], accent, true)
         } else {
-          this.voice.noteOn(note, accent, true)
+          this.line.play([note], accent, true)
         }
       },
       true
@@ -359,15 +377,38 @@ export class BassEngine {
   }
 
   /**
+  Play `notes` together in place of the line at `frame`, for `frames`.
+  */
+  strike(
+    notes: readonly number[],
+    accent: boolean,
+    frame: number,
+    frames: number
+  ): void {
+    this.schedule(frame, () => {
+      this.line.play(notes, accent)
+    })
+    this.schedule(frame + frames, () => {
+      if (!this.playingValue && this.live === undefined) {
+        this.line.off()
+      }
+    })
+  }
+
+  /**
   A note from the keyboard over the line, on a voice of its own: play `note`
-  at `frame` until `noteUp`.
+  at `frame` until `noteUp`. With `chords` on it joins the keys held.
   */
   soloDown(note: number, accent: boolean, frame = this.frame): void {
     this.schedule(
       frame,
       () => {
         this.soloLive = note
-        this.solo.noteOn(note, accent, true)
+        if (this.chords) {
+          this.keys.press(note, accent, true)
+        } else {
+          this.keys.play([note], accent, true)
+        }
       },
       true
     )
@@ -383,10 +424,10 @@ export class BassEngine {
       () => {
         if (this.live !== undefined) {
           this.live = note
-          this.voice.slideTo(note, false, true)
+          this.line.slide([note], false, true)
         } else if (this.soloLive !== undefined) {
           this.soloLive = note
-          this.solo.slideTo(note, false, true)
+          this.keys.slide([note], false, true)
         }
       },
       true
@@ -402,15 +443,13 @@ export class BassEngine {
       () => {
         if (this.live === note) {
           this.live = undefined
-          this.voice.noteOff()
+          this.line.off()
         }
 
-        if (this.soloLive !== note) {
-          return
+        this.keys.release(note)
+        if (this.soloLive === note) {
+          this.soloLive = undefined
         }
-
-        this.soloLive = undefined
-        this.solo.noteOff()
       },
       true
     )
@@ -426,8 +465,7 @@ export class BassEngine {
       return
     }
 
-    this.hearLive = undefined
-    this.hearing.silence()
+    this.hearingKeys.silence()
   }
 
   /**
@@ -438,8 +476,11 @@ export class BassEngine {
     this.schedule(
       frame,
       () => {
-        this.hearLive = note
-        this.hearing.noteOn(note, accent, true)
+        if (this.chords) {
+          this.hearingKeys.press(note, accent, true)
+        } else {
+          this.hearingKeys.play([note], accent, true)
+        }
       },
       true
     )
@@ -449,12 +490,7 @@ export class BassEngine {
     this.schedule(
       frame,
       () => {
-        if (this.hearLive !== note) {
-          return
-        }
-
-        this.hearLive = undefined
-        this.hearing.noteOff()
+        this.hearingKeys.release(note)
       },
       true
     )
@@ -507,11 +543,10 @@ export class BassEngine {
     this.events = []
     this.live = undefined
     this.holding = false
-    this.voice.silence()
+    this.line.silence()
     this.soloLive = undefined
-    this.solo.silence()
-    this.hearLive = undefined
-    this.hearing.silence()
+    this.keys.silence()
+    this.hearingKeys.silence()
     this.clickVoices = []
     this.previews = []
   }
@@ -529,7 +564,7 @@ export class BassEngine {
   /**
   A grid line is reached: play its step, with swing on every second one.
   */
-  private line(): void {
+  private gridLine(): void {
     this.firstSoundLine ??= this.nextLine
     if (this.nextCount < 0) {
       this.countLine()
@@ -602,7 +637,8 @@ export class BassEngine {
 
     // A step already heard from the key that recorded it stays quiet. Asked
     // at every step, so a skip only ever waits on this one.
-    if (this.skipStep?.(index) === true && this.live === undefined) {
+    const skip = this.skipStep?.(index) ?? false
+    if (skip === true && this.live === undefined) {
       this.holding = false
       return
     }
@@ -612,9 +648,14 @@ export class BassEngine {
       return
     }
 
-    if (!step?.on) {
+    const notes = step?.on
+      ? stepNotes(step).filter(
+          (note) => typeof skip === 'boolean' || !skip.includes(note)
+        )
+      : []
+    if (step === undefined || notes.length === 0) {
       if (this.holding) {
-        this.voice.noteOff()
+        this.line.off()
         this.holding = false
       }
 
@@ -622,26 +663,26 @@ export class BassEngine {
     }
 
     if (this.holding) {
-      this.voice.slideTo(step.note, step.accent)
+      this.line.slide(notes, step.accent)
     } else {
-      this.voice.noteOn(step.note, step.accent)
+      this.line.play(notes, step.accent)
     }
 
     this.holding = step.slide
     if (!step.slide) {
       this.schedule(this.frame + GATE * this.stepFrames, () => {
         if (!this.holding && this.live === undefined) {
-          this.voice.noteOff()
+          this.line.off()
         }
       })
     }
   }
 
   private renderVoice(offset: number, count: number): void {
-    this.voice.render(this.mono, offset, count)
+    this.line.render(this.mono, offset, count)
     this.solo.sound = this.voice.sound
     this.solo.source = this.voice.source
-    this.solo.render(this.mono, offset, count)
+    this.keys.render(this.mono, offset, count)
     if (this.hearing.source === undefined) {
       return
     }
@@ -653,7 +694,7 @@ export class BassEngine {
       this.hearing.sound = { ...this.voice.sound, wave: 'sample' }
     }
 
-    this.hearing.render(this.mono, offset, count)
+    this.hearingKeys.render(this.mono, offset, count)
   }
 
   /**
@@ -684,7 +725,7 @@ export class BassEngine {
       cursor = next
       this.frame = cursor
       if (lineAt <= eventAt) {
-        this.line()
+        this.gridLine()
       } else {
         this.events.shift()!.run()
       }

@@ -22,9 +22,11 @@ import {
   type SampleMode,
 } from '../sound.js'
 import {
+  CHORDS_KEY,
   DOUBLE_KEY,
   KEYS,
   noteOffset,
+  ROLL_KEY,
   sharedAction,
   SONG_KEYS,
   STEP_ENTRY_KEY,
@@ -68,6 +70,21 @@ export type PickerState = SetPickerState<SampleMode>
 The keys, besides Esc, that close the picker: the one that opens it.
 */
 const PICKER_CLOSE_KEYS = ['`']
+
+/**
+What a held key does only once while the roll is up: the rest repeats.
+*/
+const ONCE_WHILE_EDITING: ReadonlySet<string> = new Set([
+  'delete',
+  'backspace',
+  'escape',
+  'return',
+  'tab',
+  'i',
+])
+
+const isRollKey = (press: KeyPress): boolean =>
+  press.char === ROLL_KEY && press.shift && !press.ctrl && !press.meta
 
 /**
 How long after tBass is back from the shell a MIDI keyboard is left out, in
@@ -296,6 +313,10 @@ export class Controls {
     // Every key first: any other key calls off a question waiting.
     this.confirmer.key(askKey(press), press.type)
 
+    if (this.editKey(press)) {
+      return
+    }
+
     const offset = press.ctrl || press.meta ? undefined : noteOffset(press.char)
     // A key's release always reaches the tracker, so a note held while the
     // help opens still ends when the key is let go. With the sample set
@@ -377,6 +398,41 @@ export class Controls {
     this.other(press)
   }
 
+  /**
+  While the roll is up, its keys come before what they do otherwise. The ones
+  that turn knobs, play and work the transport go on as ever.
+  */
+  private editKey(press: KeyPress): boolean {
+    const { machine } = this.options
+    if (
+      !machine.editor.active ||
+      this.state.showHelp ||
+      this.state.picker !== undefined ||
+      press.type === 'release' ||
+      press.ctrl ||
+      press.meta
+    ) {
+      return false
+    }
+
+    if (isRollKey(press)) {
+      if (press.type !== 'repeat') {
+        machine.editNotes()
+      }
+
+      return true
+    }
+
+    if (
+      press.type === 'repeat' &&
+      ONCE_WHILE_EDITING.has(press.name ?? press.char)
+    ) {
+      return true
+    }
+
+    return machine.editKey(press)
+  }
+
   private other(press: KeyPress): void {
     const { machine } = this.options
     if (/^[1-4]$/v.test(press.char)) {
@@ -390,7 +446,20 @@ export class Controls {
       return
     }
 
+    if (isRollKey(press)) {
+      machine.editNotes()
+      return
+    }
+
     switch (press.char) {
+      case CHORDS_KEY: {
+        if (!press.shift) {
+          machine.toggleChords()
+        }
+
+        break
+      }
+
       case '.': {
         if (press.shift) {
           machine.rotate(1)
